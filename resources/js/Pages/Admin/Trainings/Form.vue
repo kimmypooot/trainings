@@ -18,6 +18,7 @@ const props = defineProps({
     statuses: { type: Array, required: true },
     modes: { type: Array, required: true },
     curricula: { type: Array, required: true },
+    pillars: { type: Array, default: () => [] },
     experts: { type: Array, default: () => [] },
     expertsUrl: { type: String, default: '/admin/smes' },
 });
@@ -41,6 +42,7 @@ const form = useForm({
     training_code: props.training?.training_code ?? '',
     description: props.training?.description ?? '',
     category: props.training?.category ?? '',
+    pillar: props.training?.pillar ?? '',
     venue: props.training?.venue ?? '',
     venue_details: props.training?.venue_details ?? '',
     meeting_link: props.training?.meeting_link ?? '',
@@ -258,13 +260,22 @@ const submit = () => {
                             :error="form.errors.description"
                         />
 
-                        <AppSelect
-                            v-model="form.mode"
-                            label="Delivery Mode"
-                            :options="modes"
-                            :error="form.errors.mode"
-                            required
-                        />
+                        <div class="grid gap-5 sm:grid-cols-2">
+                            <AppSelect
+                                v-model="form.mode"
+                                label="Delivery Mode"
+                                :options="modes"
+                                :error="form.errors.mode"
+                                required
+                            />
+                            <AppSelect
+                                v-model="form.pillar"
+                                label="Training Pillar"
+                                :options="pillars"
+                                placeholder="Not specified"
+                                :error="form.errors.pillar"
+                            />
+                        </div>
                     </div>
                 </AppCard>
 

@@ -119,6 +119,17 @@ describe('the staff guide', () => {
         expect(sectionsFor({ role: 'admin', collects_payments: false })).not.toContain('payments');
     });
 
+    /*
+     * The process maps show every lane — participant, TIMS, Field Office,
+     * HRD — because knowing what happens on the other side of a hand-off is
+     * the point. A role that could not see them would see only its own lane.
+     */
+    it('gives every staff role the process maps', () => {
+        for (const role of ['field-office', 'collecting-officer', 'admin', 'management', 'superadmin']) {
+            expect(sectionsFor({ role, collects_payments: false })).toContain('process-maps');
+        }
+    });
+
     it('leaves nobody with an empty guide', () => {
         for (const role of ['superadmin', 'admin', 'management', 'field-office', 'collecting-officer']) {
             expect(sectionsFor({ role }).length).toBeGreaterThan(2);

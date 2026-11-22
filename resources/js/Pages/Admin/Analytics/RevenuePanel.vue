@@ -129,7 +129,7 @@ const trendRows = computed(() =>
                 PRIME-HRM discount granted to {{ revenue.discounted_count }} participant(s)
             </p>
             <div class="mt-2 overflow-x-auto">
-                <table class="w-full text-left text-sm">
+                <table class="data-table w-full text-left text-sm">
                     <thead class="border-b border-csc-line text-xs uppercase">
                         <tr>
                             <th scope="col" class="py-2 pr-4 font-semibold text-csc-ink-muted">Participant</th>

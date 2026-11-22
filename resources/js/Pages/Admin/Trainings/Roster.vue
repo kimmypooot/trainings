@@ -18,6 +18,7 @@ import AppTextarea from '@/Components/AppTextarea.vue';
 // must agree on, because for a while they did not: Record Payment, Cancel, the
 // OR number and the evaluation count all existed only in the table.
 import RosterActions from '@/Components/RosterActions.vue';
+import RosterPayment from '@/Components/RosterPayment.vue';
 import RosterDocument from '@/Components/RosterDocument.vue';
 import RosterEvaluation from '@/Components/RosterEvaluation.vue';
 // Issuing a door owns its own world — a form, a clipboard, and a code that
@@ -293,6 +294,8 @@ const onlyNotCheckedInToday = ref(Boolean(props.filters.not_checked_in));
 const docFilter = ref(props.filters.document ?? 'all');
 // And the evaluations tab's own filter — see evaluationChips.
 const evalFilter = ref(props.filters.evaluation ?? 'all');
+// The payment chips on Participants — see paymentChips.
+const payFilter = ref(props.filters.payment ?? 'all');
 
 const sortKey = ref(props.filters.sort ?? null);
 const sortDir = ref(props.filters.direction ?? 'asc');
@@ -319,6 +322,7 @@ const { filtering, apply } = useFilters({
         status: statusFilter.value !== 'all' ? statusFilter.value : undefined,
         document: docFilter.value !== 'all' ? docFilter.value : undefined,
         evaluation: evalFilter.value !== 'all' ? evalFilter.value : undefined,
+        payment: payFilter.value !== 'all' ? payFilter.value : undefined,
         not_checked_in: onlyNotCheckedInToday.value ? 1 : undefined,
         sort: sortKey.value ?? undefined,
         direction: sortKey.value ? sortDir.value : undefined,
@@ -335,7 +339,7 @@ const { filtering, apply } = useFilters({
  */
 const applyNow = () => apply({ immediate: true });
 
-watch([statusFilter, docFilter, evalFilter, onlyNotCheckedInToday], applyNow);
+watch([statusFilter, docFilter, evalFilter, payFilter, onlyNotCheckedInToday], applyNow);
 
 // The training day that is happening right now, if any. The "not checked in
 // today" view has nothing to say on a day the training is not running.
@@ -450,6 +454,21 @@ const evaluationChips = [
 
 const evaluationCounts = computed(() => props.counts.evaluation ?? {});
 
+/*
+ * Where each participant stands on the fee, in the words the Field Office used
+ * in OTRS. Unpaid leads because it is the follow-up list — OTRS kept it on its
+ * own "unpaid participants" page. Which bucket a row is in is decided by
+ * RosterFilter::paymentState(), so the count and the rows cannot disagree.
+ */
+const paymentChips = [
+    { value: 'unpaid', label: 'Unpaid' },
+    { value: 'for-verification', label: 'For Verification' },
+    { value: 'paid', label: 'Paid' },
+    { value: 'promissory', label: 'Promissory Note' },
+];
+
+const paymentCounts = computed(() => props.counts.payment ?? {});
+
 function toggleSort(key) {
     if (sortKey.value === key) {
         sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
@@ -478,7 +497,8 @@ const hasActiveFilters = computed(
         statusFilter.value !== 'all' ||
         onlyNotCheckedInToday.value ||
         docFilter.value !== 'all' ||
-        evalFilter.value !== 'all'
+        evalFilter.value !== 'all' ||
+        payFilter.value !== 'all'
 );
 
 const clearFilters = () => {
@@ -487,6 +507,7 @@ const clearFilters = () => {
     onlyNotCheckedInToday.value = false;
     docFilter.value = 'all';
     evalFilter.value = 'all';
+    payFilter.value = 'all';
 
     // Five watched refs, one visit: the watchers each queue an apply and
     // useFilters clears the pending timer on every call, so the five collapse
@@ -601,6 +622,7 @@ watch(tab, (value) => {
 
     if (value !== 'participants') {
         docFilter.value = 'all';
+        payFilter.value = 'all';
         selected.value = new Set();
     }
 
@@ -616,12 +638,16 @@ watch(tab, (value) => {
  */
 const shows = computed(() => ({
     /*
-     * The checkboxes exist for the bulk bar, and every bulk action — approve,
-     * waitlist, reject, complete, move to another run — is HRD's. A reader who
-     * cannot apply one is offered no selection to apply it to.
+     * The checkboxes exist for the bulk bar. Approve, waitlist, reject,
+     * complete and move are HRD's; recording one payment for a group is the
+     * Field Office's too. A reader who can apply neither is offered no
+     * selection to apply it to.
      */
-    select: tab.value === 'participants' && props.can.manage_roster,
+    select: tab.value === 'participants' && (props.can.manage_roster || props.can.record_payment),
     document: props.training.is_supervisory && tab.value === 'participants',
+    // OTRS's proof-of-payment screen, on the roster: who has paid, what is
+    // waiting to be checked, and the decision on the row itself.
+    payment: props.training.payment_required && tab.value === 'participants',
     attendance: tab.value === 'attendance',
     evaluation: props.training.collects_evaluations && tab.value === 'evaluations',
     actions: tab.value === 'participants',
@@ -635,14 +661,12 @@ const rosterCardTitle = computed(() => ({
 
 const rosterCardSubtitle = computed(() => ({
     /*
-     * The subtitle names what is actually in front of *this* reader. Payments
-     * are a designation, not a role — a field office that has not been made a
-     * collecting officer gets no Record Payment button and no Revenue panel, so
-     * promising "and payments" listed a thing that is not on their screen and
-     * sent them looking for it.
+     * The subtitle names what is actually in front of *this* reader — a
+     * reader who does not handle payments sees the payment column but cannot
+     * act on it, so it is not promised as something to do.
      */
-    participants: props.can.record_payment
-        ? 'Registrations, supporting documents and payments.'
+    participants: props.can.record_payment && props.training.payment_required
+        ? 'Registrations and payments. Check each proof and mark it paid on the row.'
         : 'Registrations and supporting documents.',
     attendance: 'Mark the day in front of you. Nothing here changes a payment.',
     evaluations: 'Who has submitted, and who still owes a form.',
@@ -657,8 +681,14 @@ const rosterCardSubtitle = computed(() => ({
  *
  * Only rows a bulk action could actually apply to are selectable — a checkbox
  * beside a cancelled registration is a promise the server will refuse to keep.
+ * For HRD that is a pending or approved registration; for anyone who handles
+ * payments it is also a row a payment can still be recorded against.
  */
-const selectable = computed(() => rows.value.filter((r) => ['pending', 'approved'].includes(r.status)));
+const isSelectableRow = (registration) =>
+    (props.can.manage_roster && ['pending', 'approved'].includes(registration.status)) ||
+    canRecordPayment(registration);
+
+const selectable = computed(() => rows.value.filter(isSelectableRow));
 
 const selected = ref(new Set());
 
@@ -701,17 +731,27 @@ const toggleAll = () => {
 };
 
 const selectedRows = computed(() => rows.value.filter((r) => selected.value.has(r.id)));
-const selectedPending = computed(() => selectedRows.value.filter((r) => r.status === 'pending').length);
-const selectedApproved = computed(() => selectedRows.value.filter((r) => r.status === 'approved').length);
+const selectedPending = computed(() =>
+    props.can.manage_roster ? selectedRows.value.filter((r) => r.status === 'pending').length : 0
+);
+const selectedApproved = computed(() =>
+    props.can.manage_roster ? selectedRows.value.filter((r) => r.status === 'approved').length : 0
+);
+const selectedPayable = computed(() => selectedRows.value.filter(canRecordPayment));
 
 const applying = ref(false);
 
 const sendBulk = (action, remarks = null) => {
     applying.value = true;
 
+    // Only the rows this decision applies to. A selection can now also hold
+    // rows picked for a group payment — a completed participant still owing on
+    // a promissory note — and those are not HRD's to approve or complete.
+    const applies = action === 'completed' ? 'approved' : 'pending';
+
     router.post(
         `/admin/trainings/${props.training.id}/registrations/bulk`,
-        { action, ids: [...selected.value], remarks },
+        { action, ids: selectedRows.value.filter((r) => r.status === applies).map((r) => r.id), remarks },
         {
             preserveScroll: true,
             onSuccess: closePrompt,
@@ -764,7 +804,9 @@ const startTransfer = () => {
 };
 
 const submitTransfer = () => {
-    transferForm.ids = [...selected.value];
+    transferForm.ids = selectedRows.value
+        .filter((r) => ['pending', 'approved'].includes(r.status))
+        .map((r) => r.id);
 
     transferForm.post(`/admin/trainings/${props.training.id}/registrations/transfer`, {
         preserveScroll: true,
@@ -868,15 +910,145 @@ const submitPayment = () => {
     });
 };
 
-// Only where there is a fee, the viewer may post one, and nothing is already
-// standing against it — a pending upload is reviewed on the payments screen,
-// not overwritten here.
+// Only where there is a fee, the viewer may post one, and the participant still
+// owes it: unpaid, or holding only a promissory note — paying the note off at
+// the counter is the commonest way that money arrives. A proof waiting for
+// verification is decided on the row, not recorded over.
 const canRecordPayment = (registration) =>
     props.can.record_payment &&
     props.training.payment_required &&
-    !registration.payment.settled &&
-    !registration.payment.awaiting_review &&
-    registration.status !== 'cancelled';
+    registration.status !== 'cancelled' &&
+    ['unpaid', 'promissory'].includes(registration.payment.state);
+
+/*
+ * Deciding on a submitted proof from the row — Mark as paid or Return. Both
+ * post to the payments queue's own review endpoint, so verifying here and
+ * verifying there are one action: the OR number and date are required for
+ * real money, and the server says so if they are missing.
+ */
+const markingPaid = ref(null);
+
+const markPaidForm = useForm({
+    decision: 'verified',
+    or_number: '',
+    or_date: '',
+    remarks: '',
+    prime_hrm_discount: false,
+});
+
+const startMarkPaid = (registration) => {
+    markPaidForm.reset();
+    markPaidForm.clearErrors();
+    markPaidForm.or_date = today();
+    markingPaid.value = registration;
+};
+
+const submitMarkPaid = () =>
+    markPaidForm.post(`/admin/payments/${markingPaid.value.payment.pending.id}/review`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            markingPaid.value = null;
+            markPaidForm.reset();
+        },
+    });
+
+const returnPayment = (registration) =>
+    askFor({
+        title: `Return ${registration.name}'s payment`,
+        description:
+            'The participant sees this reason on their payments page and can correct the payment and send it again.',
+        label: 'What needs correcting',
+        confirmLabel: 'Return payment',
+        minLength: 5,
+        onConfirm: (remarks) =>
+            post(`/admin/payments/${registration.payment.pending.id}/review`, { decision: 'rejected', remarks }),
+    });
+
+/*
+ * One participant's payment history — OTRS's timeline. Fetched when asked for
+ * rather than carried on every row, because it is opened a few times a day
+ * and the roster ships twenty-five rows on every filter.
+ */
+const history = ref(null);
+
+const openHistory = async (registration) => {
+    history.value = { name: registration.name, events: null, error: null };
+
+    try {
+        const response = await fetch(`/admin/registrations/${registration.id}/payment-history`, {
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+        });
+
+        if (!response.ok) {
+            throw new Error(String(response.status));
+        }
+
+        const body = await response.json();
+
+        if (history.value) {
+            history.value = { name: body.name, events: body.events, error: null };
+        }
+    } catch {
+        if (history.value) {
+            history.value = { ...history.value, events: [], error: 'The history could not be loaded. Try again.' };
+        }
+    }
+};
+
+const historyTone = {
+    success: 'bg-success',
+    danger: 'bg-danger',
+    neutral: 'bg-csc-ink-subtle',
+};
+
+/*
+ * One payment for several participants — an agency's LDDAP for a group, or one
+ * OR issued to a delegation. The same fields as a single counter payment,
+ * entered once; the server records one payment per participant under it.
+ */
+const groupPaying = ref(false);
+
+const groupForm = useForm({
+    ids: [],
+    amount: '',
+    payment_method: 'lddap',
+    payment_date: '',
+    reference_number: '',
+    or_number: '',
+    or_date: '',
+    collecting_officer_id: '',
+    remarks: '',
+});
+
+const groupMethodIsSettlement = computed(() => groupForm.payment_method !== 'promissory');
+const groupMethodCollectsReference = computed(
+    () => props.paymentMethods.find((method) => method.value === groupForm.payment_method)
+        ?.collects_reference ?? false
+);
+
+const startGroupPayment = () => {
+    groupForm.reset();
+    groupForm.clearErrors();
+    groupForm.amount = props.training.payment_amount ?? '';
+    groupForm.payment_method = props.paymentMethods.some((m) => m.value === 'lddap') ? 'lddap' : 'cash';
+    groupForm.payment_date = today();
+    groupForm.or_date = today();
+    groupPaying.value = true;
+};
+
+const submitGroupPayment = () => {
+    groupForm.ids = selectedPayable.value.map((r) => r.id);
+
+    groupForm.post(`/admin/trainings/${props.training.id}/payments/group`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            groupPaying.value = false;
+            selected.value = new Set();
+            groupForm.reset();
+        },
+    });
+};
 
 /*
  * The attendance sheet is the same page in print — the interactive chrome
@@ -1270,6 +1442,41 @@ const printedAt = new Date().toLocaleString();
                             </span>
                         </button>
                     </div>
+
+                    <!--
+                        The fee, on a paid training. Unpaid is the Field
+                        Office's follow-up list and For Verification is the
+                        work waiting on it, which is why those two lead.
+                    -->
+                    <div
+                        v-if="shows.payment"
+                        class="flex flex-wrap items-center gap-1.5 border-t border-csc-line pt-3"
+                    >
+                        <span class="mr-1 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">
+                            Payment
+                        </span>
+                        <button
+                            v-for="chip in [{ value: 'all', label: 'All' }, ...paymentChips]"
+                            :key="chip.value"
+                            type="button"
+                            class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                            :class="
+                                payFilter === chip.value
+                                    ? 'bg-csc-blue text-white shadow-sm'
+                                    : 'bg-csc-blue-tint/60 text-csc-ink-muted hover:text-csc-ink'
+                            "
+                            :aria-pressed="payFilter === chip.value"
+                            @click="payFilter = chip.value"
+                        >
+                            {{ chip.label }}
+                            <span
+                                class="ml-1 text-xs"
+                                :class="payFilter === chip.value ? 'text-white/80' : 'text-csc-ink-subtle'"
+                            >
+                                {{ paymentCounts[chip.value] ?? 0 }}
+                            </span>
+                        </button>
+                    </div>
                 </div>
 
                 <AppEmptyState
@@ -1351,13 +1558,26 @@ const printedAt = new Date().toLocaleString();
                             Mark {{ selectedApproved }} Complete
                         </AppButton>
                         <AppButton
-                            v-if="transferTargets.length"
+                            v-if="can.manage_roster && transferTargets.length"
                             size="sm"
                             variant="ghost"
                             icon="calendar"
                             @click="startTransfer"
                         >
                             Move to Another Training
+                        </AppButton>
+                        <!--
+                            One receipt for the group — an agency's LDDAP, or
+                            one OR for a delegation. Counts only the rows that
+                            still owe, so the number is what will be recorded.
+                        -->
+                        <AppButton
+                            v-if="selectedPayable.length"
+                            size="sm"
+                            icon="card"
+                            @click="startGroupPayment"
+                        >
+                            Record Payment for {{ selectedPayable.length }}
                         </AppButton>
                     </div>
                 </div>
@@ -1367,7 +1587,7 @@ const printedAt = new Date().toLocaleString();
                     :class="filteringClass(filtering)"
                     :aria-busy="filtering"
                 >
-                    <table class="w-full min-w-160 text-left text-sm">
+                    <table class="data-table w-full min-w-160 text-left text-sm">
                         <thead class="border-y border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
                             <tr>
                                 <th v-if="shows.select" scope="col" class="w-10 py-3 pl-5">
@@ -1426,6 +1646,9 @@ const printedAt = new Date().toLocaleString();
                                         Document{{ sortIndicator('supervisory_document.status_label') }}
                                     </button>
                                 </th>
+                                <th v-if="shows.payment" scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
+                                    Payment
+                                </th>
                                 <th v-if="shows.attendance" scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
                                     Attendance
                                     <span
@@ -1482,7 +1705,7 @@ const printedAt = new Date().toLocaleString();
                             >
                                 <td v-if="shows.select" class="py-3.5 pl-5">
                                     <input
-                                        v-if="['pending', 'approved'].includes(registration.status)"
+                                        v-if="isSelectableRow(registration)"
                                         type="checkbox"
                                         class="size-4 rounded border-csc-line text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                                         :checked="isSelected(registration.id)"
@@ -1518,6 +1741,18 @@ const printedAt = new Date().toLocaleString();
                                         :name="registration.name"
                                         layout="row"
                                         @decide="(decision) => decideDocument(registration, decision)"
+                                    />
+                                </td>
+                                <td v-if="shows.payment" class="px-5 py-3.5 align-top">
+                                    <RosterPayment
+                                        :registration="registration"
+                                        layout="row"
+                                        :can-act="can.record_payment"
+                                        :can-record="canRecordPayment(registration)"
+                                        @mark-paid="startMarkPaid"
+                                        @return="returnPayment"
+                                        @record="startPayment"
+                                        @history="openHistory"
                                     />
                                 </td>
                                 <td v-if="shows.attendance" class="px-5 py-3.5">
@@ -1573,12 +1808,10 @@ const printedAt = new Date().toLocaleString();
                                         :registration="registration"
                                         layout="row"
                                         :can-manage="can.manage_roster"
-                                        :can-record-payment="canRecordPayment(registration)"
                                         :cancellable="isCancellable(registration)"
                                         @decide="decide"
                                         @complete="markComplete"
                                         @issue="releaseCertificate"
-                                        @record-payment="startPayment"
                                         @cancel="cancelRegistration"
                                     />
                                 </td>
@@ -1608,7 +1841,7 @@ const printedAt = new Date().toLocaleString();
                     >
                         <div class="flex items-start gap-3">
                             <input
-                                v-if="shows.select && ['pending', 'approved'].includes(registration.status)"
+                                v-if="shows.select && isSelectableRow(registration)"
                                 type="checkbox"
                                 class="mt-0.5 size-4 rounded border-csc-line text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                                 :checked="isSelected(registration.id)"
@@ -1646,6 +1879,22 @@ const printedAt = new Date().toLocaleString();
                                     <RosterEvaluation :evaluation="registration.evaluation" layout="card" />
                                 </div>
                             </div>
+                        </div>
+
+                        <div v-if="shows.payment" class="mt-3 border-t border-csc-line pt-3">
+                            <p class="mb-1.5 text-2xs font-semibold tracking-wide text-csc-ink-subtle uppercase">
+                                Payment
+                            </p>
+                            <RosterPayment
+                                :registration="registration"
+                                layout="card"
+                                :can-act="can.record_payment"
+                                :can-record="canRecordPayment(registration)"
+                                @mark-paid="startMarkPaid"
+                                @return="returnPayment"
+                                @record="startPayment"
+                                @history="openHistory"
+                            />
                         </div>
 
                         <div v-if="shows.attendance && isMarkable(registration)" class="mt-3 border-t border-csc-line pt-3">
@@ -1690,12 +1939,10 @@ const printedAt = new Date().toLocaleString();
                                 :registration="registration"
                                 layout="card"
                                 :can-manage="can.manage_roster"
-                                :can-record-payment="canRecordPayment(registration)"
                                 :cancellable="isCancellable(registration)"
                                 @decide="decide"
                                 @complete="markComplete"
                                 @issue="releaseCertificate"
-                                @record-payment="startPayment"
                                 @cancel="cancelRegistration"
                             />
                         </div>
@@ -1781,7 +2028,7 @@ const printedAt = new Date().toLocaleString();
                         PRIME-HRM discount granted to {{ revenue.discounted_count }} participant(s)
                     </p>
                     <div class="mt-2 overflow-x-auto">
-                        <table class="w-full text-left text-sm">
+                        <table class="data-table w-full text-left text-sm">
                             <thead class="border-b border-csc-line text-xs uppercase">
                                 <tr>
                                     <th scope="col" class="py-2 pr-4 font-semibold text-csc-ink-muted">Participant</th>
@@ -1831,7 +2078,7 @@ const printedAt = new Date().toLocaleString();
                 class="print:hidden"
             >
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
+                    <table class="data-table w-full text-left text-sm">
                         <thead class="border-b border-csc-line text-xs uppercase">
                             <tr>
                                 <th scope="col" class="py-2 pr-4 font-semibold text-csc-ink-muted">Field Office</th>
@@ -2204,6 +2451,7 @@ const printedAt = new Date().toLocaleString();
                         label="OR Date"
                         type="date"
                         :error="paymentForm.errors.or_date"
+                        required
                     />
                 </div>
 
@@ -2232,6 +2480,229 @@ const printedAt = new Date().toLocaleString();
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="ghost" @click="paying = null">Cancel</AppButton>
                     <AppButton type="submit" :loading="paymentForm.processing">Record Payment</AppButton>
+                </div>
+            </form>
+        </AppModal>
+
+        <!--
+            Mark as paid, on the row. The same decision as the payments queue's
+            Verify, posted to the same endpoint: the OR number and date are
+            required for real money and not asked for on a promissory note.
+        -->
+        <AppModal
+            :open="markingPaid !== null"
+            :title="markingPaid?.payment.pending?.is_promissory ? 'Accept the promissory note' : 'Mark as paid'"
+            :subtitle="
+                markingPaid?.payment.pending
+                    ? `${markingPaid.name} sent ₱${money(markingPaid.payment.pending.amount)} by ${markingPaid.payment.pending.method}, dated ${markingPaid.payment.pending.payment_date}.`
+                    : ''
+            "
+            @close="markingPaid = null"
+        >
+            <form v-if="markingPaid" class="space-y-4" @submit.prevent="submitMarkPaid">
+                <a
+                    v-if="markingPaid.payment.pending?.proof_url"
+                    :href="markingPaid.payment.pending.proof_url"
+                    target="_blank"
+                    rel="noopener"
+                    class="inline-flex items-center gap-1.5 rounded text-sm font-medium text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                >
+                    Open the proof in a new tab
+                </a>
+
+                <div v-if="!markingPaid.payment.pending?.is_promissory" class="grid gap-4 sm:grid-cols-2">
+                    <AppInput
+                        v-model="markPaidForm.or_number"
+                        label="OR Number"
+                        hint="From the official receipt issued for this payment."
+                        :error="markPaidForm.errors.or_number"
+                        required
+                    />
+                    <AppInput
+                        v-model="markPaidForm.or_date"
+                        label="OR Date"
+                        type="date"
+                        :error="markPaidForm.errors.or_date"
+                        required
+                    />
+                </div>
+                <p v-else class="rounded-lg border border-csc-line bg-csc-blue-tint/30 p-3 text-sm text-csc-ink-muted">
+                    A promissory note has no official receipt yet. Record the payment when the participant
+                    actually pays.
+                </p>
+
+                <label
+                    v-if="!markingPaid.payment.pending?.is_promissory"
+                    class="flex items-start gap-3 rounded-lg border border-csc-line bg-csc-blue-tint/30 p-3 text-sm text-csc-ink"
+                >
+                    <input
+                        v-model="markPaidForm.prime_hrm_discount"
+                        type="checkbox"
+                        class="mt-0.5 size-4 shrink-0 rounded border-csc-line accent-csc-blue"
+                    />
+                    <span class="leading-relaxed">
+                        Paid under the PRIME-HRM 20% discount — this is the discounted fee, not the full one.
+                    </span>
+                </label>
+                <p v-if="markPaidForm.errors.prime_hrm_discount" class="text-xs font-medium text-danger">
+                    {{ markPaidForm.errors.prime_hrm_discount }}
+                </p>
+
+                <AppTextarea
+                    v-model="markPaidForm.remarks"
+                    label="Remarks"
+                    :rows="2"
+                    hint="Optional. Kept on the payment record."
+                    :error="markPaidForm.errors.remarks"
+                />
+
+                <p v-if="markPaidForm.errors.payment" class="text-xs font-medium text-danger">
+                    {{ markPaidForm.errors.payment }}
+                </p>
+
+                <div class="flex justify-end gap-2">
+                    <AppButton type="button" variant="ghost" @click="markingPaid = null">Cancel</AppButton>
+                    <AppButton type="submit" :loading="markPaidForm.processing">
+                        {{ markingPaid.payment.pending?.is_promissory ? 'Accept Note' : 'Mark as Paid' }}
+                    </AppButton>
+                </div>
+            </form>
+        </AppModal>
+
+        <!-- One participant's payment history, oldest first. -->
+        <AppModal
+            :open="history !== null"
+            title="Payment history"
+            :subtitle="history?.name ?? ''"
+            @close="history = null"
+        >
+            <p v-if="history && history.events === null" class="py-6 text-center text-sm text-csc-ink-subtle">
+                Loading…
+            </p>
+            <p v-else-if="history?.error" class="text-sm text-danger">{{ history.error }}</p>
+            <p v-else-if="history && history.events.length === 0" class="text-sm text-csc-ink-subtle">
+                Nothing has been recorded against this participant's fee yet.
+            </p>
+            <ol v-else-if="history" class="space-y-4">
+                <li v-for="(event, index) in history.events" :key="index" class="flex gap-3">
+                    <span
+                        class="mt-1.5 size-2.5 shrink-0 rounded-full"
+                        :class="historyTone[event.tone] ?? historyTone.neutral"
+                        aria-hidden="true"
+                    />
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium text-csc-ink">{{ event.label }}</p>
+                        <p class="text-xs text-csc-ink-subtle">
+                            {{ event.at }}<template v-if="event.by"> · {{ event.by }}</template>
+                        </p>
+                        <p v-if="event.detail" class="mt-0.5 text-xs text-csc-ink-muted">{{ event.detail }}</p>
+                    </div>
+                </li>
+            </ol>
+
+            <template #footer>
+                <AppButton size="sm" variant="ghost" @click="history = null">Close</AppButton>
+            </template>
+        </AppModal>
+
+        <!--
+            One payment for the selected group. Each participant still gets
+            their own payment record under it; anyone already paid or with a
+            proof waiting is skipped and named in the message afterwards.
+        -->
+        <AppModal
+            :open="groupPaying"
+            :title="`Record one payment for ${selectedPayable.length} participant(s)`"
+            subtitle="For an agency paying for a group in one LDDAP or one receipt. Each participant is recorded as paid under the same OR."
+            @close="groupPaying = false"
+        >
+            <form class="space-y-4" @submit.prevent="submitGroupPayment">
+                <ul class="max-h-32 overflow-y-auto rounded-lg border border-csc-line bg-csc-blue-tint/30 px-3 py-2 text-xs text-csc-ink-muted">
+                    <li v-for="row in selectedPayable" :key="row.id">{{ row.name }}</li>
+                </ul>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <AppInput
+                        v-model="groupForm.amount"
+                        label="Amount per participant"
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        :hint="`Total ₱${money(Number(groupForm.amount || 0) * selectedPayable.length)}`"
+                        :error="groupForm.errors.amount"
+                        required
+                    />
+                    <AppSelect
+                        v-model="groupForm.payment_method"
+                        label="Payment Method"
+                        :options="paymentMethods"
+                        :error="groupForm.errors.payment_method"
+                        required
+                    />
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <AppInput
+                        v-model="groupForm.payment_date"
+                        label="Date Received"
+                        type="date"
+                        :error="groupForm.errors.payment_date"
+                        required
+                    />
+                    <AppInput
+                        v-if="groupMethodCollectsReference"
+                        v-model="groupForm.reference_number"
+                        label="Reference Number (optional)"
+                        hint="The LDDAP, transfer or cheque number."
+                        :error="groupForm.errors.reference_number"
+                    />
+                </div>
+
+                <div v-if="groupMethodIsSettlement" class="grid gap-4 sm:grid-cols-2">
+                    <AppInput
+                        v-model="groupForm.or_number"
+                        label="OR Number"
+                        hint="The one receipt covering the group."
+                        :error="groupForm.errors.or_number"
+                        required
+                    />
+                    <AppInput
+                        v-model="groupForm.or_date"
+                        label="OR Date"
+                        type="date"
+                        :error="groupForm.errors.or_date"
+                        required
+                    />
+                </div>
+
+                <AppSelect
+                    v-if="groupMethodIsSettlement"
+                    v-model="groupForm.collecting_officer_id"
+                    label="Collecting Officer"
+                    :options="collectingOfficers"
+                    placeholder="You — the officer recording this"
+                    :error="groupForm.errors.collecting_officer_id"
+                />
+
+                <AppTextarea
+                    v-model="groupForm.remarks"
+                    label="Remarks"
+                    :rows="2"
+                    hint="Optional. Kept on each participant's payment."
+                    :error="groupForm.errors.remarks"
+                />
+
+                <p class="text-xs text-csc-ink-subtle">
+                    PRIME-HRM discounts are per participant — record those individually.
+                </p>
+
+                <p v-if="groupForm.errors.ids" class="text-xs font-medium text-danger">{{ groupForm.errors.ids }}</p>
+
+                <div class="flex justify-end gap-2">
+                    <AppButton type="button" variant="ghost" @click="groupPaying = false">Cancel</AppButton>
+                    <AppButton type="submit" :loading="groupForm.processing">
+                        Record {{ selectedPayable.length }} Payment(s)
+                    </AppButton>
                 </div>
             </form>
         </AppModal>

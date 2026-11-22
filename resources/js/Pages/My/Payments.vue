@@ -376,7 +376,7 @@ const submitPhysicalOr = () =>
                     "Owed" tile beside it is saying about the same person.
                 -->
                 <AppStatTile
-                    label="Verified"
+                    label="Paid"
                     :value="'PHP ' + money(verified)"
                     icon="check-circle"
                     :tone="verified > 0 ? 'success' : 'brand'"
@@ -602,7 +602,7 @@ const submitPhysicalOr = () =>
                                     Ref {{ payment.reference_number }}
                                 </p>
                             </div>
-                            <AppBadge :status="payment.status" />
+                            <AppBadge :status="payment.status" :label="payment.status_label" />
                         </div>
 
                         <p v-if="payment.rejection_reason" class="mt-3 text-sm text-danger">

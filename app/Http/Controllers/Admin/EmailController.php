@@ -97,6 +97,8 @@ class EmailController extends Controller
             'sectors.*' => ['string'],
             'regions' => ['array'],
             'regions.*' => ['string'],
+            'payments' => ['array'],
+            'payments.*' => ['string', Rule::in(array_keys(AnnouncementAudience::PAYMENT_STATES))],
         ];
     }
 
@@ -110,6 +112,7 @@ class EmailController extends Controller
             'statuses' => $validated['statuses'] ?? [],
             'sectors' => $validated['sectors'] ?? [],
             'regions' => $validated['regions'] ?? [],
+            'payments' => $validated['payments'] ?? [],
         ];
     }
 

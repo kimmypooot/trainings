@@ -26,6 +26,8 @@ import AppButton from '@/Components/AppButton.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppGuide from '@/Components/AppGuide.vue';
 import AppIcon from '@/Components/AppIcon.vue';
+import AppProcessMap from '@/Components/AppProcessMap.vue';
+import { processMaps } from '@/processMaps';
 
 const props = defineProps({
     uploadLimits: { type: Array, required: true },
@@ -43,6 +45,13 @@ const office = computed(() => page.props.office ?? {});
 // describing the option as open to everyone and leaving the refusal
 // unexplained.
 const officeRegion = office.value.region ?? 'this region';
+
+/*
+ * The process maps, worded for this office — the same six the staff guide
+ * shows, so a participant and the officer they are talking to are looking at
+ * the same picture of who does what. Each sits in the section it explains.
+ */
+const maps = processMaps(office.value);
 
 /*
  * The guide's contents.
@@ -134,11 +143,15 @@ const sections = [
             },
             {
                 heading: 'Send your proof of payment',
-                body: 'After depositing, use Record Payment and attach a photo or PDF of the deposit slip. Make sure the amount, date and reference number are all readable — a blurry or cropped photo is the most common reason a payment sits unverified.',
+                body: 'After paying, use Record Payment and attach a photo or PDF of the deposit slip or transfer. Make sure the amount, date and reference number are all readable — a blurry or cropped photo is the most common reason a payment is returned.',
             },
             {
                 heading: 'Wait for verification',
-                body: 'Your payment shows as pending until a CSC collecting officer matches it against the bank statement. You do not need to do anything while it is pending. If there is a problem, the reason appears on the payment itself.',
+                body: 'Your payment shows For Verification until your Field Office or CSC checks it against the bank record. You do not need to do anything meanwhile. Once it is accepted it shows Paid, with the official receipt number, and your slot is confirmed.',
+            },
+            {
+                heading: 'If your payment is returned',
+                body: 'A payment marked Returned shows the reason. Correct what it asks — the amount, the date, or a clearer photo — and send it again from the same row. You do not need to start a new payment.',
             },
             {
                 /*
@@ -151,6 +164,27 @@ const sections = [
                  */
                 heading: 'If you need the printed receipt',
                 body: `CSC issues an official receipt for every verified payment. This option is for participants outside ${officeRegion} who cannot come to the counter for it — ask for it on the Official Receipts page and attach proof that you have paid the courier fee. Participants inside the region are expected to collect the printed copy in person.`,
+            },
+        ],
+    },
+    {
+        id: 'agency-requests',
+        title: 'Requesting a training for your agency',
+        icon: 'building',
+        summary: 'For agency representatives: asking CSC to run a training for your office.',
+        keywords: ['agency', 'request', 'in-house', 'letter', 'letter of request', 'confirmation form', 'training request'],
+        steps: [
+            {
+                heading: 'File the request',
+                body: 'On Agency Requests, enter the training you need, the dates and venue you propose, how many will attend, and attach your Letter of Request. The request gets its own reference code.',
+            },
+            {
+                heading: 'Return the confirmation form',
+                body: 'CSC replies with a response letter, the requirements and a blank confirmation form. Sign it and upload it with the dates and venue as agreed — that confirms the training.',
+            },
+            {
+                heading: 'Close it after the training',
+                body: 'Upload the Certificate of Actual Duties Rendered, the signed attendance sheet, the participant list and the proof of payment. What you upload is kept even if some are still missing. CSC verifies the payment to close the request.',
             },
         ],
     },
@@ -255,8 +289,8 @@ const sections = [
                 a: 'Almost always the file is too large or the wrong type — see the table under "Uploading documents". A phone photo can exceed the limit; taking the picture at a lower resolution, or saving it as a PDF, usually solves it.',
             },
             {
-                q: 'My payment still says pending.',
-                a: 'That is normal until a collecting officer matches it against the bank statement, which is not instant. You do not need to resend it. If something is wrong, the reason appears on the payment itself.',
+                q: 'My payment still says For Verification.',
+                a: 'That is normal until your Field Office or CSC checks it against the bank record, which is not instant. You do not need to resend it. If something is wrong, it is marked Returned with the reason.',
             },
             {
                 q: 'My name or agency is wrong on my record.',
@@ -321,6 +355,19 @@ const contacts = computed(() =>
                 </AppAlert>
             </template>
 
+            <!--
+                The process maps. Each sits in the section it explains, under a
+                heading that says what it is for, so a participant meets the
+                picture where the question is rather than on a page of diagrams.
+            -->
+            <template #extra-getting-started>
+                <div class="mt-5 border-t border-csc-line pt-4">
+                    <p class="mb-1 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">How signing up works</p>
+                    <p class="mb-3 text-sm text-csc-ink-muted">{{ maps.account.summary }}</p>
+                    <AppProcessMap :map="maps.account" id="help-account" />
+                </div>
+            </template>
+
             <!-- What each registration badge means, using the real badge. -->
             <template #extra-registering>
                 <div class="mt-5 border-t border-csc-line pt-4">
@@ -335,6 +382,37 @@ const contacts = computed(() =>
                             <dd class="text-sm leading-relaxed text-csc-ink-muted">{{ row.means }}</dd>
                         </div>
                     </dl>
+                </div>
+                <div class="mt-5 border-t border-csc-line pt-4">
+                    <p class="mb-1 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">How registering works</p>
+                    <p class="mb-3 text-sm text-csc-ink-muted">{{ maps.registration.summary }}</p>
+                    <AppProcessMap :map="maps.registration" id="help-registration" />
+                </div>
+                <div class="mt-5 border-t border-csc-line pt-4">
+                    <p class="mb-1 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">How withdrawing works</p>
+                    <p class="mb-3 text-sm text-csc-ink-muted">{{ maps.cancellation.summary }}</p>
+                    <AppProcessMap :map="maps.cancellation" id="help-cancellation" />
+                </div>
+            </template>
+
+            <template #extra-payments>
+                <div class="mt-5 border-t border-csc-line pt-4">
+                    <p class="mb-1 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">How a payment is checked</p>
+                    <p class="mb-3 text-sm text-csc-ink-muted">{{ maps.payment.summary }}</p>
+                    <AppProcessMap :map="maps.payment" id="help-payment" />
+                </div>
+                <div class="mt-5 border-t border-csc-line pt-4">
+                    <p class="mb-1 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">How a mailed receipt works</p>
+                    <p class="mb-3 text-sm text-csc-ink-muted">{{ maps['physical-or'].summary }}</p>
+                    <AppProcessMap :map="maps['physical-or']" id="help-physical-or" />
+                </div>
+            </template>
+
+            <template #extra-agency-requests>
+                <div class="mt-5 border-t border-csc-line pt-4">
+                    <p class="mb-1 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">How an agency request works</p>
+                    <p class="mb-3 text-sm text-csc-ink-muted">{{ maps['training-request'].summary }}</p>
+                    <AppProcessMap :map="maps['training-request']" id="help-training-request" />
                 </div>
             </template>
 

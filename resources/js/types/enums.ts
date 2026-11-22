@@ -178,6 +178,15 @@ export const trainingModeValues = [
 
 export type TrainingMode = (typeof trainingModeValues)[number];
 
+export const trainingPillarValues = [
+    'OD and Strategic Management',
+    'Leadership',
+    'Public Service Values',
+    'Digital Enablement',
+] as const;
+
+export type TrainingPillar = (typeof trainingPillarValues)[number];
+
 export const trainingStatusValues = [
     'draft',
     'published',

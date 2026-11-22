@@ -17,7 +17,7 @@ const props = defineProps({
     filters: { type: Object, default: () => ({}) },
     trainings: { type: Array, default: () => [] },
     audiences: { type: Array, default: () => [] },
-    audienceFilters: { type: Object, default: () => ({ sectors: [], regions: [] }) },
+    audienceFilters: { type: Object, default: () => ({ sectors: [], regions: [], payments: [] }) },
     variables: { type: Array, default: () => [] },
     templates: { type: Array, default: () => [] },
     categories: { type: Array, default: () => [] },
@@ -32,6 +32,7 @@ const form = useForm({
     statuses: ['approved'],
     sectors: [],
     regions: [],
+    payments: [],
 });
 
 const submit = () =>
@@ -55,6 +56,7 @@ const audienceParams = computed(() => ({
     statuses: form.statuses,
     sectors: form.sectors,
     regions: form.regions,
+    payments: form.payments,
     subject: form.subject,
     message: form.message,
 }));
@@ -116,6 +118,7 @@ const testForm = useForm({
     statuses: [],
     sectors: [],
     regions: [],
+    payments: [],
     subject: '',
     message: '',
     email: '',
@@ -129,6 +132,7 @@ const openSendTest = () => {
     testForm.statuses = [...form.statuses];
     testForm.sectors = [...form.sectors];
     testForm.regions = [...form.regions];
+    testForm.payments = [...form.payments];
     testForm.subject = form.subject;
     testForm.message = form.message;
     testForm.email = usePage().props.auth?.user?.email ?? '';
@@ -210,6 +214,36 @@ const deleteTemplate = (template) =>
                         </div>
                         <p v-if="form.errors.statuses" class="mt-1.5 text-xs font-medium text-danger">
                             {{ form.errors.statuses }}
+                        </p>
+                    </fieldset>
+
+                    <!--
+                        Payment, as OTRS addressed it: the meeting link to Paid
+                        and Promissory Note only, a reminder to Unpaid. The same
+                        four states the roster shows, so "Unpaid" here is the
+                        same people as the roster's Unpaid chip.
+                    -->
+                    <fieldset v-if="audienceFilters.payments?.length">
+                        <legend class="mb-1.5 text-sm font-medium text-csc-ink">
+                            Payment <span class="font-normal text-csc-ink-subtle">(everyone, if none picked)</span>
+                        </legend>
+                        <div class="flex flex-wrap gap-x-5 gap-y-2">
+                            <label
+                                v-for="state in audienceFilters.payments"
+                                :key="state.value"
+                                class="flex items-center gap-2 text-sm text-csc-ink"
+                            >
+                                <input
+                                    v-model="form.payments"
+                                    type="checkbox"
+                                    :value="state.value"
+                                    class="size-4 rounded border-csc-line text-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
+                                />
+                                {{ state.label }}
+                            </label>
+                        </div>
+                        <p v-if="form.errors['payments.0']" class="mt-1.5 text-xs font-medium text-danger">
+                            {{ form.errors['payments.0'] }}
                         </p>
                     </fieldset>
 
@@ -399,7 +433,7 @@ const deleteTemplate = (template) =>
                 />
 
                 <div v-else class="-mx-5 overflow-x-auto sm:-mx-6">
-                    <table class="w-full min-w-160 text-left text-sm">
+                    <table class="data-table w-full min-w-160 text-left text-sm">
                         <thead class="border-y border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
                             <tr>
                                 <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Recipient</th>

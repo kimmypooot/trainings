@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Enums\RegistrationStatus;
 use App\Enums\Role;
+use App\Enums\TrainingPillar;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\FieldOffice;
 use App\Models\Payment;
@@ -347,7 +349,7 @@ class AnalyticsReportTest extends TestCase
             'payment_method' => PaymentMethod::Cash,
         ]);
 
-        $this->actingAs($this->staffFor($this->officeA))
+        $this->actingAs($this->staffFor($this->officeA, Role::Management))
             ->get('/admin/analytics?view=training&training_id='.$training->getKey())
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
@@ -357,7 +359,7 @@ class AnalyticsReportTest extends TestCase
                 ->where('trainingReport.breakdown.total', 1)
             );
 
-        $this->actingAs($this->staffFor($this->officeA))
+        $this->actingAs($this->staffFor($this->officeA, Role::Management))
             ->get('/admin/analytics?view=period&period=annual&year='.now()->year)
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('periodReport.revenue', null)
@@ -426,7 +428,7 @@ class AnalyticsReportTest extends TestCase
         $this->assertStringNotContainsString('OR-B-1', $csv);
 
         // Staff who cannot touch money are shut out of the download entirely.
-        $this->actingAs($this->staffFor($this->officeA))
+        $this->actingAs($this->staffFor($this->officeA, Role::Management))
             ->get('/admin/exports/reports/revenue?view=training&training_id='.$training->getKey())
             ->assertForbidden();
     }
@@ -485,6 +487,87 @@ class AnalyticsReportTest extends TestCase
 
         $this->assertStringContainsString('ALPHA MINE', $csv);
         $this->assertStringNotContainsString('BRAVO THEIRS', $csv);
+    }
+
+    // --- Training pillars ----------------------------------------------------
+
+    /**
+     * Only a Completed registration is a civil servant trained; a person who
+     * finished two runs under one pillar is one civil servant in that row but
+     * two completions; and a run with no pillar lands in "Not specified" so the
+     * table still reconciles.
+     */
+    public function test_the_period_report_counts_civil_servants_trained_per_pillar(): void
+    {
+        $month = CarbonImmutable::now()->startOfMonth();
+        $leadershipA = Training::factory()->create(['starts_at' => $month->addDays(3), 'pillar' => TrainingPillar::Leadership->value]);
+        $leadershipB = Training::factory()->create(['starts_at' => $month->addDays(5), 'pillar' => TrainingPillar::Leadership->value]);
+        $digital = Training::factory()->create(['starts_at' => $month->addDays(7), 'pillar' => TrainingPillar::DigitalEnablement->value]);
+        $legacy = Training::factory()->create(['starts_at' => $month->addDays(9), 'pillar' => null]);
+
+        $twice = $this->registrationIn($this->officeA, $leadershipA, 'ALPHA TWICE');
+        $twice->update(['status' => RegistrationStatus::Completed]);
+        Registration::factory()->create([
+            'user_id' => $twice->user_id,
+            'training_id' => $leadershipB->getKey(),
+            'status' => RegistrationStatus::Completed,
+        ]);
+        Registration::factory()->create([
+            'user_id' => $twice->user_id,
+            'training_id' => $digital->getKey(),
+            'status' => RegistrationStatus::Completed,
+        ]);
+        // Approved but not finished: registered, not trained.
+        $this->registrationIn($this->officeA, $digital, 'ALPHA APPROVED');
+        $this->registrationIn($this->officeA, $legacy, 'ALPHA LEGACY')
+            ->update(['status' => RegistrationStatus::Completed]);
+
+        $this->actingAs($this->admin())
+            ->get('/admin/analytics?view=period&period=monthly&year='.$month->year.'&month='.$month->month)
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('periodReport.byPillar.rows', fn ($rows) => collect($rows)->keyBy('pillar')->map(
+                    fn ($row) => [$row['trainings'], $row['completions'], $row['civil_servants']]
+                )->all() === [
+                    'OD and Strategic Management' => [0, 0, 0],
+                    'Leadership' => [2, 2, 1],
+                    'Public Service Values' => [0, 0, 0],
+                    'Digital Enablement' => [1, 1, 1],
+                    'Not specified' => [1, 1, 1],
+                ])
+                // Two people trained in all, however many rows they appear in.
+                ->where('periodReport.byPillar.uniqueTrained', 2)
+            );
+    }
+
+    public function test_the_pillar_report_and_its_export_are_scoped_to_the_field_office(): void
+    {
+        $month = CarbonImmutable::now()->startOfMonth();
+        $training = Training::factory()->create(['starts_at' => $month->addDays(3), 'pillar' => TrainingPillar::PublicServiceValues->value]);
+
+        $this->registrationIn($this->officeA, $training, 'ALPHA MINE')->update(['status' => RegistrationStatus::Completed]);
+        $this->registrationIn($this->officeB, $training, 'BRAVO ONE')->update(['status' => RegistrationStatus::Completed]);
+        $this->registrationIn($this->officeB, $training, 'BRAVO TWO')->update(['status' => RegistrationStatus::Completed]);
+
+        $query = 'period=monthly&year='.$month->year.'&month='.$month->month;
+        $staff = $this->staffFor($this->officeA);
+
+        $this->actingAs($staff)
+            ->get('/admin/analytics?view=period&'.$query)
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('periodReport.byPillar.rows.2.pillar', 'Public Service Values')
+                ->where('periodReport.byPillar.rows.2.civil_servants', 1)
+            );
+
+        $csv = $this->body($this->actingAs($staff)->get('/admin/exports/reports/pillars?'.$query)->assertOk());
+        // The writer opens with a UTF-8 byte-order mark so Excel reads the
+        // file as UTF-8; it is not part of the first heading.
+        $csv = preg_replace('/^\xEF\xBB\xBF/', '', $csv);
+        $lines = array_map('str_getcsv', array_filter(explode("\n", trim($csv))));
+
+        $this->assertSame(['Period', 'Training Pillar', 'Trainings Conducted', 'Completions', 'Civil Servants Trained'], $lines[0]);
+        $this->assertSame([$month->format('F Y'), 'Public Service Values', '1', '1', '1'], $lines[3]);
+        $this->assertSame([$month->format('F Y'), 'Total', '1', '1', '1'], end($lines));
     }
 
     public function test_the_training_report_names_the_full_run_not_just_its_first_day(): void

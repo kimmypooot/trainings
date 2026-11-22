@@ -107,6 +107,11 @@ class CertificateVerificationController extends Controller
                 // Already in the address bar; shown so a printed copy of this
                 // page carries the code it was checked against.
                 'code' => $certificate->verification_code,
+                // The date only — the reason is the office's, not the public's.
+                'revoked' => $certificate->isRevoked()
+                    ? ['at' => $certificate->revoked_at?->format('d F Y')]
+                    : null,
+                'legacy' => false,
             ],
             /*
              * When this check was run — not a property of the certificate.

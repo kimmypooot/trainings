@@ -37,16 +37,18 @@ php artisan tims:invite-evaluations --date=2026-01-31 --dry-run
 php artisan tims:import-google-avatar user@example.com --force
 php artisan tims:backup            # db + storage/app/private into one zip
 php artisan tims:restore <archive> # put one back; --database= to rehearse onto a scratch db
+php artisan tims:complete-ended-trainings --dry-run   # what tonight's run would mark Completed
+php artisan tims:import-otrs-certificates --dry-run   # OTRS cut-over; see docs/deployment.md §8
 php artisan tims:doctor            # post-deploy: is this deployment configured for production?
 ```
 
-The three `tims:*` jobs are scheduled in `routes/console.php` (reminders 08:00, evaluation invites 17:30, backup 02:00), every one of them `withoutOverlapping` — a slow run must never be started underneath itself. `tims:types` is not one of them: it is a build-time generator, not a job.
+The four `tims:*` jobs are scheduled in `routes/console.php` (reminders 08:00, evaluation invites 17:30, backup 02:00, completing ended trainings 00:30), every one of them `withoutOverlapping` — a slow run must never be started underneath itself. `tims:types` is not one of them: it is a build-time generator, not a job.
 
 **Deployment lives in `docs/deployment.md`, and two of its steps are the ones that fail silently.** Without a supervised `queue:work`, no participant ever receives an email — `ParticipantNotification` is `ShouldQueue`, as are certificate release and announcements — and nothing errors; the `jobs` table just grows. Without one cron entry running `schedule:run`, none of the three scheduled jobs run at all, including the backup. Neither had been written down. `tims:doctor` now checks both (the queue by looking for jobs stale past 15 minutes, the scheduler by inferring it from whether a recent archive exists), along with `APP_DEBUG`, `APP_URL`, cookie flags, warm caches, mail transport, backup encryption and destination, storage permissions, and **response compression** — the third setting of that same shape, written down in `public/.htaccess` and inert until `mod_deflate` is loaded, which a stock XAMPP does not do. That check asks the running site over HTTP, so it is production-only (nothing local reads `.htaccess`) and treats an unreachable host as a warning rather than a failure: a gate that fails for reasons unrelated to what it checks is one people learn to bypass; it exits non-zero so a deploy can gate on it. **`tims:backup` refuses to run in production without `BACKUP_PASSWORD` or with a `BACKUP_PATH` inside the application directory** — both were previously documented and neither enforced, and the default was the unsafe one. The archive is AES-256 so any ordinary tool opens it with the password: a recovery that needs the application that is currently broken is not a recovery. `tims:restore` is the counterpart that makes the RPO/RTO measurable rather than assumed.
 
 **CI runs eight gates** (`.github/workflows/ci.yml`): `composer audit`, `npm audit --audit-level=high`, Pint, `tims:types --check`, PHPStan, PHPUnit on a MySQL service, `vue-tsc`, and the Vite build. The two audits are the only gates that can fail without anybody touching the code — an advisory is published, not committed — which is why they run on every build rather than living in somebody's memory. Two of them are easy to misread:
 
-- **PHPStan is level 5 against a baseline**, so it reports only what is *newly* broken. `phpstan-baseline.neon` records the findings that existed when it was last regenerated (1,239 the day it landed, then 1,207, then 1,188, then 776, then 620, now 527) — nearly all of them one thing, Eloquent's generics resolving `->get()` to `Collection<Model>` so every property read off the result looks undefined. The two batches that went away were the same cause twice, and it is worth knowing: Larastan reads casts from the `$casts` *property*, and this codebase uses the `casts()` *method*, so a cast column resolves to its raw database type. First that was `$user->role`, which came back as `string` and made every `->isStaff()`, `->label()` and role comparison in the app look wrong; a `@property Role $role` docblock on `User` fixed 22. Then the same thing on `ScanLink`, where three `immutable_datetime` columns resolved to `string` and every `->format()`, `->isFuture()` and `->getTimestamp()` on a scanning link read as a method call on a string — plus its two `BelongsTo` relations resolving to the generic `Model`, so `$link->training->title` looked undefined. A `@property`/`@property-read` block on `ScanLink` fixed 19 more, and the same treatment on `Registration`, `Profile`, `ActivityLog` and the rest of `User` fixed a further 412 — `Registration` alone accounted for 269, because it is the most-used model in the application and every `->user->name` and `->status->label()` in the codebase was reading as an error. Then `Training` for a further 156 — its `starts_at`/`ends_at` read as strings, so every `->format()` and `->diffForHumans()` on a run, in the roster header, the catalogue, the certificates and the dashboard, looked like a method call on a string; that one also surfaced three real findings underneath (a ternary whose null branch could never be taken, a `?->` on a NOT NULL column, and `SubjectMatterExpert::trainings()` resolving its rows to the base `Model`), all fixed rather than baselined. Then `Payment` for a further 93, surfaced by adding one method that compared `$payment->status` to a `PaymentStatus` case — the column read as `string`, so the comparison was reported as always false, and the three baselined copies of that same comparison elsewhere had been sitting there as evidence of the cause nobody had followed up. **The docblock goes *above* the `#[Fillable]` attribute, not between it and the class** — a doc comment after an attribute group is not the class's doc comment, and the whole fix silently does nothing. Both are statements of what the casts already do, not suppressions — a wrong call still fails. **If a model uses `casts()` and its columns are being read as strings, that is the fix, and it is worth doing rather than baselining.** **Regenerate the baseline the same way if this happens again** — fixing a cause makes its entries unmatched, and an unmatched entry fails the build rather than passing quietly: temporarily drop the `phpstan-baseline.neon` include from `phpstan.neon`, run `--generate-baseline`, restore the include. Levels were measured before picking one (0 → 8, 2 → 910, 3 → 938, 4 → 1,111, 5 → 1,246); the note in `phpstan.neon` carries them so the cost of ratcheting up is known rather than guessed. The `DB::transaction()` entries in `ignoreErrors` are a framework-stub false positive — all six call sites were read, every closure ends in an explicit `return` — and they are ignored rather than baselined on purpose: a baseline entry is a promise to come back and fix something, and there is nothing there to fix.
+- **PHPStan is level 5 against a baseline**, so it reports only what is *newly* broken. `phpstan-baseline.neon` records the findings that existed when it was last regenerated (1,239 the day it landed, then 1,207, then 1,188, then 776, then 620, then 527, then 453, now 438) — nearly all of them one thing, Eloquent's generics resolving `->get()` to `Collection<Model>` so every property read off the result looks undefined. The two batches that went away were the same cause twice, and it is worth knowing: Larastan reads casts from the `$casts` *property*, and this codebase uses the `casts()` *method*, so a cast column resolves to its raw database type. First that was `$user->role`, which came back as `string` and made every `->isStaff()`, `->label()` and role comparison in the app look wrong; a `@property Role $role` docblock on `User` fixed 22. Then the same thing on `ScanLink`, where three `immutable_datetime` columns resolved to `string` and every `->format()`, `->isFuture()` and `->getTimestamp()` on a scanning link read as a method call on a string — plus its two `BelongsTo` relations resolving to the generic `Model`, so `$link->training->title` looked undefined. A `@property`/`@property-read` block on `ScanLink` fixed 19 more, and the same treatment on `Registration`, `Profile`, `ActivityLog` and the rest of `User` fixed a further 412 — `Registration` alone accounted for 269, because it is the most-used model in the application and every `->user->name` and `->status->label()` in the codebase was reading as an error. Then `Training` for a further 156 — its `starts_at`/`ends_at` read as strings, so every `->format()` and `->diffForHumans()` on a run, in the roster header, the catalogue, the certificates and the dashboard, looked like a method call on a string; that one also surfaced three real findings underneath (a ternary whose null branch could never be taken, a `?->` on a NOT NULL column, and `SubjectMatterExpert::trainings()` resolving its rows to the base `Model`), all fixed rather than baselined. Then `Payment` for a further 93, surfaced by adding one method that compared `$payment->status` to a `PaymentStatus` case — the column read as `string`, so the comparison was reported as always false, and the three baselined copies of that same comparison elsewhere had been sitting there as evidence of the cause nobody had followed up. Then `Registration::payments()` for the rest of that batch — the relation carried no generic, so every `$registration->payments` resolved to `Collection<Model>` and each payment read off it looked undefined; a `@return HasMany<Payment, $this>` and a matching `@property-read` on `Registration` cleared it, surfaced by the roster payment desk reading five more properties off those rows. **The docblock goes *above* the `#[Fillable]` attribute, not between it and the class** — a doc comment after an attribute group is not the class's doc comment, and the whole fix silently does nothing. Both are statements of what the casts already do, not suppressions — a wrong call still fails. **If a model uses `casts()` and its columns are being read as strings, that is the fix, and it is worth doing rather than baselining.** **Regenerate the baseline the same way if this happens again** — fixing a cause makes its entries unmatched, and an unmatched entry fails the build rather than passing quietly: temporarily drop the `phpstan-baseline.neon` include from `phpstan.neon`, run `--generate-baseline`, restore the include. Levels were measured before picking one (0 → 8, 2 → 910, 3 → 938, 4 → 1,111, 5 → 1,246); the note in `phpstan.neon` carries them so the cost of ratcheting up is known rather than guessed. The `DB::transaction()` entries in `ignoreErrors` are a framework-stub false positive — all six call sites were read, every closure ends in an explicit `return` — and they are ignored rather than baselined on purpose: a baseline entry is a promise to come back and fix something, and there is nothing there to fix.
 - **The build is not a correctness check for Vue.** It catches syntax, not semantics: a `defineProps` whose result is never bound to `props` compiles clean, ships, and renders a blank page. That happened here. A green build means "it compiled", never "it works" — which is what the type checking is slowly closing.
 
 Dev DB and the test suite run on MySQL under XAMPP (dev `csc_tims-db`, tests `csc_tims_test`); `tests/TestCase.php` auto-creates the test database, so `composer test` needs no manual SQL — but MySQL must be running. `phpunit.xml` pins queue to `sync` and mail to `array`, so queued notifications execute inline in tests.
@@ -85,7 +87,7 @@ Seeded demo logins (password `Password123`): `superadmin@csc.gov.ph`, `admin@csc
 - **`AgencySeeder` adopts a row that already holds the name, rather than inserting a second one.** The screen made a collision reachable that the file-only workflow could not: the office adds an agency the source list lacks, the list is later regenerated and now has it under a code no row carries, so the seeder looks that code up, misses, and inserts — against a **unique** `agencies.name`. That does not duplicate quietly, it kills the seed part-applied with a constraint violation naming a column nobody was thinking about. Reproduced before the fix was written; `AgencyManagementTest::test_a_hand_added_agency_is_adopted_when_the_source_list_catches_up` is the guard and fails with the exact production error when the fallback is removed. Note what the `ui-<id>` code on a hand-added row is *not*: it marks provenance and gives the row a stable key, and it cannot prevent this, because the seeder matches the **file's** rows by their own code and never consults a database row's.
 
 
-**Roles** (`App\Enums\Role`): participant, field-office, collecting-officer, admin, management, superadmin. `Role::staff()` / `isStaff()` / `financial()` are the predicates; `Role::financial()` is who reaches money screens by job title, with everyone else needing the collecting-officer designation.
+**Roles** (`App\Enums\Role`): participant, field-office, collecting-officer, admin, management, superadmin. `Role::staff()` / `isStaff()` / `financial()` are the predicates; **The Field Office handles payments by role**, within its own jurisdiction: verifying proof, issuing ORs, counter payments, refund review, the payments and revenue exports. It used to need the collecting-officer designation, and an office whose account was never ticked had no Payments menu — its participants' proof sat in "Awaiting Verification" with nobody able to see it, and nothing said why. `User::collectsPayments()` is now Field Office + `Role::financial()` (admin, superadmin) + the designation for anyone else. Two things stay narrower on purpose: the region's bank deposit details are HRD-only (`managesPaymentSettings()`, and a route-level `admin|superadmin` gate on `payments.settings` — any designated collector could rewrite that account before), and a refund payee's full account number is still the designation's (`seesBankDetails()`). Management views statistics and touches no money; tests that need a "staff without money" actor use Management, not a Field Office account.
 
 **Field-office scoping is the main security invariant.** A `field-office` user sees only participants of their own office; everyone else sees the region. `User::isScopedToFieldOffice()` / `scopedFieldOfficeId()` drive this, and the scoped id resolves to `0` (matching nothing) when unassigned — failing closed. Scoping is applied inside each controller query, and `tests/Feature/ExportScopingTest.php` and `FieldOfficeScopingTest.php` are the guard on it. Any new list, export, or detail view must apply the same filter and grow a test there.
 
@@ -114,6 +116,8 @@ The station is offline-first: `public/scanner-sw.js` plus `resources/js/scanner/
 **SME evaluations are keyed to a training *day*, not a training.** `SubjectMatterExpert` is reference data (like a field office: deactivate, never delete — `sme_evaluations` restricts the delete). Experts are attached to a run through `training_subject_matter_expert`, whose `days` column narrows an expert to particular day numbers, with null meaning the whole run — read it via `Training::daysForExpert()` / `expertsForDay()`, never directly. A session that carries over is rated *once, at its end*: an expert is evaluated on the last day of each unbroken stretch they are present for (`expertsEvaluatedOnDay()`), so a two-day run with one expert throughout collects one form on day 2, not two. `Training::evaluationDays()` is therefore the denominator for response rates — never `duration_days`. A submission is one `TrainingDayEvaluation` per (registration, day), unique in the database, owning one `SmeEvaluation` per expert; `SmeEvaluationService` owns every rule (which days are open, who may be rated, the aggregates) so the list, the form and the POST cannot disagree. Certificates' signature line is `signatory_name` — the old `facilitator_name` renamed — and is deliberately not one of the experts.
 
 **Certificates** are rendered to PDF once at release (dompdf) and stored on the private `local` disk, then served through an authorising controller — a template change must not alter documents already in circulation. Public, throttled verification lives at `/verify/{code}`.
+
+**A certificate can be revoked, and OTRS's still verify.** `CertificateService::revoke()` (HRD only, reason required, final — there is no reinstate) keeps the row and the number: the public verify page still finds it and says *revoked* with the date but never the reason, because a certificate that vanished would read to an employer exactly like a forgery. Revoked means no participant download, no resend, no regenerate. Certificates OTRS issued live in `legacy_certificates`, filled by `tims:import-otrs-certificates` (keyed on the number, so re-runnable) and answered at OTRS's own path, `/verify-certificate.php`, by `LegacyCertificateController` — by `token` for newer QR codes and by the whole normalised query string for older ones, so whatever is printed on the paper resolves. They are a separate table on purpose: OTRS participants have no accounts and its trainings no rows here. Cut-over steps, including why the old host must redirect rather than be pointed at TIMS (`trustHosts()`), are in docs/deployment.md §8. `OtrsCarryOverTest` is the guard.
 
 **Private files** (certificates, payment proofs, agency documents, registration outputs) always go through a download controller; never expose them via the `public` disk.
 
@@ -167,6 +171,8 @@ The station is offline-first: `public/scanner-sw.js` plus `resources/js/scanner/
 
 - **Contextual help goes through `AppHelpLink`, and it links to a section rather than to the guide.** `/help#payments`, never `/help` — help that lands somebody at the top of a five-thousand-pixel page has not helped them. The component exists so the pairing is made once rather than six screens inventing their own link, and it is deliberately understated: it sits above content the reader came for and is useful to a minority of visits, so it reads as an aside rather than a button. A prominent help affordance on every screen is an application admitting its screens are confusing.
 
+- **Both guides carry swimlane process maps of the six public services** (participant registration, registering for a training, proof of payment, request for training, physical OR, cancellation). `processMaps.js` holds them as data — lanes, a phase strip, numbered steps on a grid of columns, routed arrows — and `AppProcessMap.vue` draws one in the app's own tokens with the same steps as a "step by step" table beneath, so the picture and the text cannot disagree. Each map sits in the section it explains (participant guide), and the staff guide adds "How the public services flow" with all six for every staff role — showing a Field Office only its own lane would hide what happens after its hand-off. Two things to keep: the wording follows the screens' own labels (For Verification / Paid / Returned, My Payments, Requests), so **a label change moves the map too**; and the region comes from the shared `office` prop, never a literal, because `OfficeIdentityTest` scans `resources/js`. `processMaps.test.js` guards the layout — no two steps in one cell, no label wider than its box, and no arrow running through a step it does not join — which is how a hand-placed grid fails silently.
+
 - **"Physical OR" is the staff queue's name; participants meet it as "Official Receipts".** The abbreviation is finance's and a participant cannot be expected to expand it, but the staff screen keeps it because that is what the office calls the queue. Only the participant-facing label, page title and empty state changed — the route, the nav `key`, the request code and the admin label are all untouched. The guide follows the label rather than teaching the abbreviation, and that coupling is the point: **if this label moves again, the line in `Pages/Help/Index.vue` moves with it**, because a guide naming a menu item that does not exist is worse than one using an awkward word.
 
 - **Certificates sit under Payments & Documents, not Trainings.** The Trainings group had grown into three jobs at once — finding a course, enrolling on it, and what it leaves behind — and a certificate is a document you collect rather than a training you browse. The group is shared with the staff money items, whose labels are unchanged.
@@ -178,6 +184,10 @@ The station is offline-first: `public/scanner-sw.js` plus `resources/js/scanner/
 - **The roster renders every participant twice, and the two must not diverge.** `Roster.vue` draws a table above `md` and stacked cards below it, and for a while those were different *feature sets*, not just different layouts: Record Payment, Cancel, the OR number, "payment awaiting review" and the evaluation count existed only in the table, so a collecting officer holding a phone at a venue could not take a payment. Everything the two layouts must agree on now lives in `Components/Roster{Actions,Document,Evaluation}.vue`, each taking a `layout: 'row' | 'card'` prop that changes presentation only. Add a roster affordance there, never in one of the two loops. `RosterActions.test.js` asserts the two layouts expose an identical action set across every registration status — that parity check is the guard, and it fails if the old drift is reintroduced. `AppCard`'s `collapsible` + `remember-as` fold a roster reference panel (revenue, and the scan-station and evaluation-code cards) per viewer in `localStorage`; they default open, because a panel that starts folded hides something from the one reader who came for it.
 
 - **The roster is four jobs behind four tabs, and the columns follow the tab.** Participants (registrations, supporting documents, payments, revenue), Attendance (the day picker, the marking control, the scanning stations), Evaluations (the day codes and who still owes a form) and By Field Office. Every one of them used to render at once, which put the payment buttons and the attendance control in the same row and left an officer at the desk reading past a day picker that had nothing to do with taking money. One `shows` object in `Roster.vue` decides which columns a tab is about, and **both layouts read it**, so the table and the cards cannot come apart again. The list, the search and the status chips are shared across the tabs — it is the same people either way — but a filter that belongs to the tab being left is dropped rather than left running invisibly. The open tab lives in the URL fragment (`#attendance`), validated against the tabs that actually exist, and a tab with nothing in it is absent rather than disabled. `AppTabs`' `variant="underline"` is the bootstrap-shaped folder tab this needed; the original pill strip stays the default for switching one figure for another inside a card.
+
+- **The Participants tab is the Field Office's payment desk, ported from OTRS.** The legacy app (`otrs-legacy`, plain PHP) had the Field Office open one training, see its own participants, view each proof and set Paid / Pending / Promissory Note with the OR in a pop-up; TIMS had the rules right (OR enforced, returns carry a reason, proofs private) but put the work on a cross-training queue in different words. Now: `RosterFilter::paymentState()` gives each row `unpaid` / `for-verification` / `paid` / `promissory` / `not-required` (counted in `counts.payment`, filtered by `?payment=`); `RosterPayment.vue` is the column, shared by both layouts like `RosterActions` (which no longer carries any payment action — it moved, it is not duplicated); **Mark as paid and Return post to the payments queue's own `admin.payments.review`**, so the two screens are two doors onto one decision; **one receipt for a group** (`admin.trainings.payments.group` → `PaymentService::recordForGroup()`) records one counter payment per participant under a shared OR, per-item rather than one transaction, skipping and naming anyone paid or with a proof waiting; and **History** (`admin.registrations.payment-history`, JSON) reads the slice of `activity_logs` about one registration's payments, which is why `payment.submitted` and `payment.recorded` are now logged — before them a history began at "Marked as paid". The office's words are the enum's now: `PaymentStatus::label()` is For Verification / Paid / Returned, and **screens read `Payment::statusLabel()`**, which says Promissory Note for an accepted note rather than calling it Paid. `RosterPaymentDeskTest` is the guard, including that the group endpoint and the history are office-scoped.
+
+- **The Field Office Breakdown (`/admin/trainings/breakdown`, button on Manage Trainings) is OTRS's `fo-breakdown.php`.** One row per non-draft training with the count of one office's people (or everyone's) in each column — Total Pax (slot holders), Paid, For Verification, Promissory Note, Unpaid, Free, Waitlisted, Cancelled — plus mode tabs, a totals row over every matching training, and a CSV/Excel export of the same table. **Picking a training turns the table round** (`TrainingBreakdown::byOffice()`): one row per active field office with the same columns, zero rows included because "nobody from this office" is an answer, plus a row for participants whose profile names no office so the rows always add up to the total. Neither table scrolls sideways — the training list renders only from `xl` and the per-office table from `lg`, with cards below; row actions are icons with their label as a left-hand tooltip. `TrainingBreakdown` computes all of it as grouped SQL, with the payment states written in the same precedence order as `RosterFilter::paymentState()`. Open to every staff role as a lookup; a Field Office's office is **forced** in `TrainingBreakdown::filtersFrom()`, so a hand-edited `?office=` on the screen or the export still returns its own people only. `TrainingBreakdownTest` is the guard, and its scope cases were checked to fail with the forcing removed.
 - **The roster pages, and everything it counts comes from the server.** It used to ship whole — every participant, thirty-five fields each, on every load and after every row action — and narrow, sort and print in the browser. That is fine for a twelve-person course and not for a regional run: measured on a 200-person, three-day training, the page payload was ~126 KB and grew linearly with the roster; it is now ~20 KB and flat. `App\Support\RosterFilter` owns the predicates (search, status, document, evaluation, "not checked in today") and the sort, and `RosterController::show()` pages the result 25 at a time. Four things about it are load-bearing:
     - **It filters a loaded collection rather than building a query, on purpose.** The roster is loaded in full regardless, because `counts.evaluation` and `summary.evaluations_outstanding` come from `SmeEvaluationService::progressFor()`, which reads two relations and is not expressible as SQL. The expensive part was never loading the rows; it was serialising six hundred of them and rendering each one twice.
     - **Rows narrow with the filters; chip counts never do.** A chip reading "12 cancelled" is an offer to go and look at twelve people, so `counts` is computed over the whole roster while `registrations` is the page. Wire them to the same set and every chip but the selected one reads zero, and the roster looks empty from the inside.
@@ -250,3 +260,167 @@ One version constraint worth knowing before an upgrade: `typescript` is pinned t
 - `docs/prompts/` holds the original build prompts for the UI; useful for design intent, not current state. `docs/prime-hrm-discount.md` documents the one pricing rule that is not derivable from code.
 - `README.md` is still stock Laravel — it is not a source of truth for this app.
 - Comments in this codebase explain *why*, often at length, and that convention is worth matching. `routes/web.php` in particular is ~800 lines that are as much documentation as routing.
+
+===
+
+<laravel-boost-guidelines>
+=== foundation rules ===
+
+# Laravel Boost Guidelines
+
+## Foundational Context
+
+This application is a Laravel application running on PHP 8.4. Always use the APIs that match the installed major version of each package — do not assume a version.
+
+Before relying on a package's API, confirm its installed version:
+- PHP packages: run `composer show --direct` to list direct dependencies with versions, or `composer show <vendor/package>` for a single package.
+- JS packages: check `package.json` for the installed versions.
+
+## Conventions
+
+- You must follow all existing code conventions used in this application. When creating or editing a file, check sibling files for the correct structure, approach, and naming.
+- Use descriptive names for variables and methods. For example, `isRegisteredForDiscounts`, not `discount()`.
+- Check for existing components to reuse before writing a new one.
+
+## Verification Scripts
+
+- Do not create verification scripts or tinker when tests cover that functionality and prove they work. Unit and feature tests are more important.
+
+## Application Structure & Architecture
+
+- Stick to existing directory structure; don't create new base folders without approval.
+- Do not change the application's dependencies without approval.
+
+## Frontend Bundling
+
+- If a frontend change doesn't show in the UI or you get a "Unable to locate file in Vite manifest" error, run `npm run build` or ask the user to run `npm run dev` or `composer run dev`.
+
+## Documentation Files
+
+- You must only create documentation files if explicitly requested by the user.
+
+=== boost rules ===
+
+# Laravel Boost
+
+## Project Rules
+
+- This project contains committed, area-grouped rules in `.ai/rules` when that directory exists, including path-scoped framework guidelines under `.ai/rules/boost`. Before you enter plan mode or create/edit any file, you MUST first: open @.ai/rules/index.md (it maps file globs to rule files), read every rule file whose globs cover the path(s) in scope, and run `grep -rin 'keyword' .ai/rules` to catch what a path match alone misses. Do not write code until you have read and are following every matching rule. If `.ai/rules` does not exist, continue without it.
+
+## Artisan
+
+- Run Artisan commands directly via the command line (e.g., `php artisan route:list`). Use `php artisan list` to discover available commands and `php artisan [command] --help` to check parameters.
+- Inspect routes with `php artisan route:list`. Filter with: `--method=GET`, `--name=users`, `--path=api`, `--except-vendor`, `--only-vendor`.
+- Read configuration values using dot notation: `php artisan config:show app.name`, `php artisan config:show database.default`. Or read config files directly from the `config/` directory.
+
+## Tinker
+
+- Execute PHP in app context for debugging and testing code. Do not create models without user approval, prefer tests with factories instead. Prefer existing Artisan commands over custom tinker code.
+- Always use single quotes to prevent shell expansion: `php artisan tinker --execute 'Your::code();'`
+  - Double quotes for PHP strings inside: `php artisan tinker --execute 'User::where("active", true)->count();'`
+
+=== php rules ===
+
+# PHP
+
+- Always use curly braces for control structures, even for single-line bodies.
+- Use PHP 8 constructor property promotion: `public function __construct(public GitHub $github) { }`. Do not leave empty zero-parameter `__construct()` methods unless the constructor is private.
+- Use explicit return type declarations and type hints for all method parameters: `function isAccessible(User $user, ?string $path = null): bool`
+- Use TitleCase for Enum keys: `FavoritePerson`, `BestLake`, `Monthly`.
+- Prefer PHPDoc blocks over inline comments. Only add inline comments for exceptionally complex logic.
+- Use array shape type definitions in PHPDoc blocks.
+
+=== deployments rules ===
+
+# Deployment
+
+- Laravel can be deployed using [Laravel Cloud](https://cloud.laravel.com/), which is the fastest way to deploy and scale production Laravel applications.
+
+=== tests rules ===
+
+# Test Enforcement
+
+- Add or update tests for behavior and logic changes when a test provides meaningful regression coverage.
+- Pure copy, styling, and layout-only changes do not require new or updated tests.
+- When test coverage applies, run the affected tests and ensure they pass.
+- Test the changed behavior and its important failure modes, but do not add tests beyond them.
+- Read the `testing-best-practices` skill before writing tests.
+
+=== inertia-laravel/core rules ===
+
+# Inertia
+
+- Inertia creates fully client-side rendered SPAs without modern SPA complexity, leveraging existing server-side patterns.
+- Components live in `resources/js/Pages` (unless specified in `vite.config.js`). Use `Inertia::render()` for server-side routing instead of Blade views.
+- ALWAYS use `search-docs` tool for version-specific Inertia documentation and updated code examples.
+- IMPORTANT: Activate `inertia-vue-development` when working with Inertia Vue client-side patterns.
+
+# Inertia v3
+
+- Use all Inertia features from v1, v2, and v3. Check the documentation before making changes to ensure the correct approach.
+- New v3 features: standalone HTTP requests (`useHttp` hook), optimistic updates with automatic rollback, layout props (`useLayoutProps` hook), instant visits, simplified SSR via `@inertiajs/vite` plugin, custom exception handling for error pages.
+- Carried over from v2: deferred props, infinite scroll, merging props, polling, prefetching, once props, flash data.
+- When using deferred props, add an empty state with a pulsing or animated skeleton.
+- Axios has been removed. Use the built-in XHR client with interceptors, or install Axios separately if needed.
+- `Inertia::lazy()` / `LazyProp` has been removed. Use `Inertia::optional()` instead.
+- Prop types (`Inertia::optional()`, `Inertia::defer()`, `Inertia::merge()`) work inside nested arrays with dot-notation paths.
+- SSR works automatically in Vite dev mode with `@inertiajs/vite` - no separate Node.js server needed during development.
+- Event renames: `invalid` is now `httpException`, `exception` is now `networkError`.
+- `router.cancel()` replaced by `router.cancelAll()`.
+- The `future` configuration namespace has been removed - all v2 future options are now always enabled.
+
+=== laravel/core rules ===
+
+# Do Things the Laravel Way
+
+- Use `php artisan make:` commands to create new files (i.e. migrations, controllers, models, etc.). You can list available Artisan commands using `php artisan list` and check their parameters with `php artisan [command] --help`.
+- If you're creating a generic PHP class, use `php artisan make:class`.
+- Pass `--no-interaction` to all Artisan commands to ensure they work without user input. You should also pass the correct `--options` to ensure correct behavior.
+
+### Model Creation
+
+- When creating new models, create useful factories and seeders for them too. Ask the user if they need any other things, using `php artisan make:model --help` to check the available options.
+
+## APIs & Eloquent Resources
+
+- For APIs, default to using Eloquent API Resources and API versioning unless existing API routes do not, then you should follow existing application convention.
+
+## URL Generation
+
+- When generating links to other pages, prefer named routes and the `route()` function.
+
+## Testing
+
+- When creating models for tests, use the factories for the models. Check if the factory has custom states that can be used before manually setting up the model.
+- Faker: Use methods such as `$this->faker->word()` or `fake()->randomDigit()`. Follow existing conventions whether to use `$this->faker` or `fake()`.
+- When creating tests, make use of `php artisan make:test [options] {name}` to create a feature test, and pass `--unit` to create a unit test. Most tests should be feature tests.
+
+=== pint/core rules ===
+
+# Laravel Pint Code Formatter
+
+- If you have modified any PHP files, you must run `vendor/bin/pint --dirty --format agent` before finalizing changes to ensure your code matches the project's expected style.
+- Do not run `vendor/bin/pint --test --format agent`, simply run `vendor/bin/pint --format agent` to fix any formatting issues.
+
+=== phpunit/core rules ===
+
+# PHPUnit
+
+- This project uses PHPUnit. Create tests with `php artisan make:test --phpunit {name}`.
+- Do not include the test suite directory in `{name}`. Use `SomeFeatureTest`, not `Feature/SomeFeatureTest`.
+- Read the `testing-best-practices` skill for guidance on coverage, naming, structure, dependency isolation, and review.
+
+## Running Tests
+
+- Run the narrowest set of tests that covers the change. Pass a file path or `--filter=testName` to `php artisan test --compact`.
+- Rerun a test after each change to it.
+- Run `vendor/bin/phpunit` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
+
+=== inertia-vue/core rules ===
+
+# Inertia + Vue
+
+Vue components must have a single root element.
+- IMPORTANT: Activate `inertia-vue-development` when working with Inertia Vue client-side patterns.
+
+</laravel-boost-guidelines>

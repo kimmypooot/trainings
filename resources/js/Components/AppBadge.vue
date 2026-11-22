@@ -49,6 +49,13 @@ const props = defineProps({
                 'document_submitted',
                 'document_verified',
                 'document_rejected',
+                // A participant's fee on the roster, in the words the Field
+                // Office used in OTRS. See RosterFilter::PAYMENT_STATES.
+                'payment_unpaid',
+                'payment_for_verification',
+                'payment_paid',
+                'payment_promissory',
+                'payment_not_required',
             ].includes(value),
     },
     label: { type: String, default: null },
@@ -222,6 +229,33 @@ const variants = {
         classes: 'bg-danger-soft text-danger',
         icon: 'M8 8l8 8M16 8l-8 8',
         label: 'Rejected',
+    },
+    // Unpaid is the chase list, so it wears the attention tone; it is not an
+    // error, which is why it is amber rather than red.
+    payment_unpaid: {
+        classes: 'bg-warning-soft text-warning',
+        icon: 'M12 8v4m0 4h.01',
+        label: 'Unpaid',
+    },
+    payment_for_verification: {
+        classes: 'bg-info-soft text-info',
+        icon: 'M12 7v5l3 2',
+        label: 'For Verification',
+    },
+    payment_paid: {
+        classes: 'bg-success-soft text-success',
+        icon: 'M5 12.5l4.5 4.5L19 7.5',
+        label: 'Paid',
+    },
+    payment_promissory: {
+        classes: 'bg-warning-soft text-warning',
+        icon: 'M9 3h6v6h6v9a3 3 0 01-3 3H9a3 3 0 01-3-3V6a3 3 0 013-3z',
+        label: 'Promissory Note',
+    },
+    payment_not_required: {
+        classes: 'bg-csc-blue-tint text-csc-ink-muted',
+        icon: 'M5 12h14',
+        label: 'No Fee Due',
     },
 };
 

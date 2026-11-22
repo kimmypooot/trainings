@@ -388,11 +388,11 @@ class ExportScopingTest extends TestCase
         $this->assertStringNotContainsString('ALPHA PARTICIPANT', $csv);
     }
 
-    public function test_only_designated_collectors_can_export_payments(): void
+    public function test_only_staff_who_handle_payments_can_export_them(): void
     {
         Payment::factory()->create();
 
-        $this->actingAs($this->staffFor($this->officeA))
+        $this->actingAs($this->staffFor($this->officeA, Role::Management))
             ->get('/admin/exports/payments')
             ->assertForbidden();
 
@@ -652,7 +652,7 @@ class ExportScopingTest extends TestCase
     {
         Payment::factory()->verified()->create();
 
-        $this->actingAs($this->staffFor($this->officeA))
+        $this->actingAs($this->staffFor($this->officeA, Role::Management))
             ->analyticsOverview()
             ->assertOk()
             ->assertJsonPath('props.overview.payments', null);

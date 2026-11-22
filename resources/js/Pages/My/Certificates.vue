@@ -121,7 +121,14 @@ const earnedLine = computed(() => {
 
                             <!-- mt-auto so the actions line up across a row of cards whose titles wrap to different heights -->
                             <div class="mt-auto flex flex-col gap-3 pt-6">
-                                <AppButton :href="certificate.url" external size="md" icon="download" block>
+                                <p
+                                    v-if="certificate.revoked"
+                                    class="rounded-lg bg-danger-soft px-3 py-2 text-center text-sm font-medium text-danger"
+                                >
+                                    This certificate was withdrawn by the Human Resource Division and is no longer
+                                    valid. Contact the office if you have questions.
+                                </p>
+                                <AppButton v-else :href="certificate.url" external size="md" icon="download" block>
                                     Download
                                 </AppButton>
 

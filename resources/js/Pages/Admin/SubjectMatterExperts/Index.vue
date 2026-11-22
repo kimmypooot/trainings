@@ -185,7 +185,7 @@ const rating = (expert) => (expert.average === null ? '—' : expert.average.toF
                 </AppCard>
 
                 <div class="hidden overflow-hidden rounded-xl border border-csc-line bg-white md:block">
-                    <table class="w-full text-left text-sm">
+                    <table class="data-table w-full text-left text-sm">
                         <thead class="border-b border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
                             <tr>
                                 <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Expert</th>

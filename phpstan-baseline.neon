@@ -55,30 +55,6 @@ parameters:
 			path: app/Http/Controllers/Admin/AnalyticsController.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Payment\)\: bool given\.$#'
-			identifier: argument.type
-			count: 4
-			path: app/Http/Controllers/Admin/AnalyticsController.php
-
-		-
-			message: '#^Parameter \#1 \$payments of static method App\\Support\\RevenueService\:\:discountedList\(\) expects Illuminate\\Support\\Collection\<int, App\\Models\\Payment\>, Illuminate\\Support\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Admin/AnalyticsController.php
-
-		-
-			message: '#^Parameter \#1 \$payments of static method App\\Support\\RevenueService\:\:summarize\(\) expects Illuminate\\Support\\Collection\<int, App\\Models\\Payment\>, Illuminate\\Support\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
-			identifier: argument.type
-			count: 2
-			path: app/Http/Controllers/Admin/AnalyticsController.php
-
-		-
-			message: '#^Parameter \#1 \$trainings of method App\\Http\\Controllers\\Admin\\AnalyticsController\:\:revenueByPeriod\(\) expects Illuminate\\Support\\Collection\<int, App\\Models\\Training\>, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Admin/AnalyticsController.php
-
-		-
 			message: '#^Cannot call method label\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1
@@ -93,7 +69,7 @@ parameters:
 		-
 			message: '#^Cannot call method format\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 7
+			count: 5
 			path: app/Http/Controllers/Admin/CertificateController.php
 
 		-
@@ -115,7 +91,7 @@ parameters:
 			path: app/Http/Controllers/Admin/CertificateController.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Pagination\\AbstractPaginator\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:through\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: int, number\: string, participant\: string\|null, email\: string, training\: string, issued_at\: mixed, email_sent_at\: mixed, verifications\: int\<0, max\>, downloads\: int\<0, max\>, last_verified_at\: mixed, verify_url\: string, download_url\: string, view_url\: string\}, Closure\(App\\Models\\Certificate\)\: array\{id\: int, number\: string, participant\: string\|null, email\: string, training\: string, issued_at\: mixed, email_sent_at\: mixed, verifications\: int\<0, max\>, downloads\: int\<0, max\>, last_verified_at\: mixed, verify_url\: string, download_url\: string, view_url\: string\} given\.$#'
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Pagination\\AbstractPaginator\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:through\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: int, number\: string, participant\: string\|null, email\: string, training\: string, issued_at\: non\-falsy\-string\|null, email_sent_at\: mixed, verifications\: int\<0, max\>, downloads\: int\<0, max\>, last_verified_at\: mixed, revoked\: bool, verify_url\: string, download_url\: string, view_url\: string\}, Closure\(App\\Models\\Certificate\)\: array\{id\: int, number\: string, participant\: string\|null, email\: string, training\: string, issued_at\: non\-falsy\-string\|null, email_sent_at\: mixed, verifications\: int\<0, max\>, downloads\: int\<0, max\>, last_verified_at\: mixed, revoked\: bool, verify_url\: string, download_url\: string, view_url\: string\} given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Admin/CertificateController.php
@@ -229,43 +205,7 @@ parameters:
 			path: app/Http/Controllers/Admin/EvaluationController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/ExportController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$certificate_number\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Admin/ExportController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$generated_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/ExportController.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/ExportController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$or_number\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/ExportController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$payment_method\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/ExportController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$prime_hrm_discount\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Http/Controllers/Admin/ExportController.php
@@ -273,7 +213,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
 			identifier: property.notFound
-			count: 2
+			count: 1
 			path: app/Http/Controllers/Admin/ExportController.php
 
 		-
@@ -316,18 +256,6 @@ parameters:
 			message: '#^Access to an undefined property App\\Models\\User\:\:\$total_registrations\.$#'
 			identifier: property.notFound
 			count: 1
-			path: app/Http/Controllers/Admin/ParticipantController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$payment_method\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Admin/ParticipantController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 3
 			path: app/Http/Controllers/Admin/ParticipantController.php
 
 		-
@@ -547,12 +475,6 @@ parameters:
 			path: app/Http/Controllers/Admin/RequestQueueController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$certificate_number\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/RosterController.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
 			identifier: property.notFound
 			count: 1
@@ -566,18 +488,6 @@ parameters:
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/RosterController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$or_number\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/RosterController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$payment_method\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Http/Controllers/Admin/RosterController.php
@@ -613,12 +523,6 @@ parameters:
 			path: app/Http/Controllers/Admin/RosterController.php
 
 		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isReleased\(\)\.$#'
-			identifier: method.notFound
-			count: 2
-			path: app/Http/Controllers/Admin/RosterController.php
-
-		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:url\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -637,12 +541,6 @@ parameters:
 			path: app/Http/Controllers/Admin/RosterController.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{App\\Models\\Payment, App\\Models\\User\}, Closure\(App\\Models\\Payment\)\: array\{App\\Models\\Payment, App\\Models\\User\} given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Admin/RosterController.php
-
-		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: int, label\: string\|null, is_test\: bool, url\: string, expires_at\: non\-falsy\-string, last_used_at\: string\|null\}, Closure\(App\\Models\\ScanLink\)\: array\{id\: int, label\: string\|null, is_test\: bool, url\: string, expires_at\: non\-falsy\-string, last_used_at\: string\|null\} given\.$#'
 			identifier: argument.type
 			count: 1
@@ -651,18 +549,6 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\Registration\>\:\:through\(\) contains unresolvable type\.$#'
 			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Controllers/Admin/RosterController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Payment\)\: bool given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Admin/RosterController.php
-
-		-
-			message: '#^Parameter \#1 \$key of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:contains\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|Illuminate\\Database\\Eloquent\\Model\|int\|string, Closure\(App\\Models\\Payment\)\: bool given\.$#'
-			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Admin/RosterController.php
 
@@ -851,54 +737,6 @@ parameters:
 			identifier: nullCoalesce.offset
 			count: 1
 			path: app/Http/Controllers/Auth/GoogleController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$certificate_number\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/CertificateController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$generated_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/CertificateController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/CertificateController.php
-
-		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isReleased\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Http/Controllers/CertificateController.php
-
-		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:verificationUrl\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Http/Controllers/CertificateController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Registration\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Controllers/CertificateController.php
-
-		-
-			message: '#^Cannot call method format\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: app/Http/Controllers/CertificateVerificationController.php
-
-		-
-			message: '#^Parameter \#4 \$at of method App\\Http\\Controllers\\DashboardController\:\:event\(\) expects Carbon\\CarbonInterface\|null, string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/DashboardController.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\SubjectMatterExpert\:\:\$pivot\.$#'
@@ -1303,12 +1141,6 @@ parameters:
 			path: app/Models/Registration.php
 
 		-
-			message: '#^Parameter \#1 \$key of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:contains\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|Illuminate\\Database\\Eloquent\\Model\|int\|string, Closure\(App\\Models\\Payment\)\: bool given\.$#'
-			identifier: argument.type
-			count: 2
-			path: app/Models/Registration.php
-
-		-
 			message: '#^Cannot access property \$value on int\<0, max\>\.$#'
 			identifier: property.nonObject
 			count: 1
@@ -1591,12 +1423,6 @@ parameters:
 			path: app/Support/EmailChangeService.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/EmailTemplateRenderer.php
-
-		-
 			message: '#^Expression on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.expr
 			count: 4
@@ -1703,12 +1529,6 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Support/ParticipantAttention.php
-
-		-
-			message: '#^Parameter \#1 \$key of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:contains\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|Illuminate\\Database\\Eloquent\\Model\|int\|string, Closure\(App\\Models\\Payment\)\: bool given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/PaymentService.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
@@ -1843,32 +1663,8 @@ parameters:
 			path: app/Support/ReportScope.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RescheduleService.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$or_number\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RescheduleService.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$payment_method\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RescheduleService.php
-
-		-
 			message: '#^Method App\\Support\\RescheduleService\:\:affected\(\) should return Illuminate\\Support\\Collection\<int, array\<string, mixed\>\> but returns Illuminate\\Support\\Collection\<int, non\-empty\-array\<string, mixed\>\>\.$#'
 			identifier: return.type
-			count: 1
-			path: app/Support/RescheduleService.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:first\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Payment\)\: bool given\.$#'
-			identifier: argument.type
 			count: 1
 			path: app/Support/RescheduleService.php
 
@@ -2093,6 +1889,12 @@ parameters:
 			identifier: method.notFound
 			count: 1
 			path: tests/Feature/NotificationDeliveryTest.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: \(string\|null\), Closure\(App\\Models\\Registration\)\: \(string\|null\) given\.$#'
+			identifier: argument.type
+			count: 1
+			path: tests/Feature/OtrsCarryOverTest.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$changed_by\.$#'

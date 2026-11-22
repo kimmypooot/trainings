@@ -63,27 +63,13 @@ describe('RosterActions — the two layouts stay in step', () => {
             registration: registration({ status: 'completed', certificate_number: 'CSC-1' }),
         }],
         ['a cancelled registration', { registration: registration({ status: 'cancelled' }) }],
-        ['a row a collecting officer may take money for', {
-            registration: registration({ status: 'approved' }),
-            canRecordPayment: true,
-        }],
         ['a row that may still be cancelled', {
             registration: registration({ status: 'approved' }),
-            cancellable: true,
-        }],
-        ['a row that is both payable and cancellable', {
-            registration: registration({ status: 'pending' }),
-            canRecordPayment: true,
             cancellable: true,
         }],
         ['a completed row seen by a reader who may not issue certificates', {
             registration: registration({ status: 'completed' }),
             canManage: false,
-        }],
-        ['a pending row seen by a field-office collecting officer', {
-            registration: registration({ status: 'pending' }),
-            canManage: false,
-            canRecordPayment: true,
         }],
     ];
 
@@ -124,43 +110,6 @@ describe('RosterActions — the actions themselves', () => {
 
         expect(wrapper.text()).toContain('Fee outstanding');
         expect(actions(wrapper)).not.toContain('Issue Certificate');
-    });
-
-    it('shows the OR number instead of a payment button once one has been taken', () => {
-        const wrapper = mountWith({
-            registration: registration({
-                status: 'approved',
-                payment: { or_number: 'OR-4471', awaiting_review: false, method: 'cash', settled: true },
-            }),
-            canRecordPayment: false,
-            layout: 'card',
-        });
-
-        expect(wrapper.text()).toContain('OR-4471');
-        expect(actions(wrapper)).not.toContain('Record Payment');
-    });
-
-    it('says a payment is awaiting review rather than inviting a second one', () => {
-        const wrapper = mountWith({
-            registration: registration({
-                status: 'approved',
-                payment: { or_number: null, awaiting_review: true, method: 'gcash', settled: false },
-            }),
-            layout: 'card',
-        });
-
-        expect(wrapper.text()).toContain('Payment awaiting review');
-        expect(actions(wrapper)).not.toContain('Record Payment');
-    });
-
-    it('offers Record Payment on a phone, which the cards used not to do at all', () => {
-        const wrapper = mountWith({
-            registration: registration({ status: 'approved' }),
-            canRecordPayment: true,
-            layout: 'card',
-        });
-
-        expect(actions(wrapper)).toContain('Record Payment');
     });
 
     it('offers Cancel on a phone, which the cards used not to do at all', () => {
@@ -209,17 +158,6 @@ describe('RosterActions — the actions themselves', () => {
         });
 
         expect(wrapper.text()).toContain('CSC-1');
-    });
-
-    it('keeps Record Payment for a collecting officer who may not decide the roster', () => {
-        const wrapper = mountWith({
-            registration: registration({ status: 'approved' }),
-            canManage: false,
-            canRecordPayment: true,
-            layout: 'card',
-        });
-
-        expect(actions(wrapper)).toEqual(['Record Payment']);
     });
 
     it('separates actions with hairlines in a table row and not on a card', () => {

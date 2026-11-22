@@ -6,6 +6,7 @@ import AppTabs from '@/Components/AppTabs.vue';
 import AppSelect from '@/Components/AppSelect.vue';
 import RevenuePanel from '@/Pages/Admin/Analytics/RevenuePanel.vue';
 import BreakdownPanel from '@/Pages/Admin/Analytics/BreakdownPanel.vue';
+import PillarPanel from '@/Pages/Admin/Analytics/PillarPanel.vue';
 import ReportSkeleton from '@/Pages/Admin/Analytics/ReportSkeleton.vue';
 
 const props = defineProps({
@@ -23,6 +24,7 @@ const subtype = ref(props.canSeeMoney ? 'revenue' : 'breakdown');
 const subtypes = computed(() => [
     ...(props.canSeeMoney ? [{ key: 'revenue', label: 'Revenue', icon: 'card' }] : []),
     { key: 'breakdown', label: 'Breakdown', icon: 'users' },
+    { key: 'pillar', label: 'By Pillar', icon: 'analytics' },
 ]);
 
 const periodType = ref(props.period.value);
@@ -118,6 +120,12 @@ const breakdownExportUrl = computed(
         `/admin/exports/reports/breakdown?view=period&period=${periodType.value}&year=${year.value}` +
         `&month=${month.value}&quarter=${quarter.value}`
 );
+
+const pillarExportUrl = computed(
+    () =>
+        `/admin/exports/reports/pillars?period=${periodType.value}&year=${year.value}` +
+        `&month=${month.value}&quarter=${quarter.value}`
+);
 </script>
 
 <template>
@@ -187,6 +195,12 @@ const breakdownExportUrl = computed(
                 :revenue="periodReport.revenue"
                 :trend="periodReport.byPeriod"
                 :export-url="revenueExportUrl"
+            />
+            <PillarPanel
+                v-else-if="subtype === 'pillar'"
+                :rows="periodReport.byPillar.rows"
+                :unique-trained="periodReport.byPillar.uniqueTrained"
+                :export-url="pillarExportUrl"
             />
             <BreakdownPanel
                 v-else

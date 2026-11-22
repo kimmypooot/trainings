@@ -98,7 +98,7 @@ class PaymentController extends Controller
                 'payment_date_input' => $payment->payment_date->format('Y-m-d'),
                 'or_number' => $payment->or_number,
                 'status' => $payment->status->value,
-                'status_label' => $payment->status->label(),
+                'status_label' => $payment->statusLabel(),
                 'rejection_reason' => $payment->rejection_reason,
                 'can_resubmit' => $payment->status->allowsResubmission(),
                 'can_request_refund' => $payment->status->isRefundable()

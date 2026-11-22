@@ -517,3 +517,37 @@ There is no automated rollback. In order of preference:
    somebody should have agreed to in advance.
 
 Prefer rolling *forward* with a fix over rolling a migration back on live data.
+
+## 8. Retiring OTRS: keeping its certificates verifiable
+
+Every certificate OTRS issued has a QR code pointing at
+`https://otrs.cscro8.com/verify-certificate.php?token=…` (older ones carry a
+different query on the same path). Switch OTRS off without this and every one of
+those becomes a document an employer cannot check, which reads exactly like a
+forgery. TIMS answers that same path at `/verify-certificate.php`, from records
+copied out of OTRS.
+
+1. **Point TIMS at the OTRS database**, read-only, with the `OTRS_DB_*`
+   variables in `.env` (see `.env.example`). A copy restored from an OTRS dump is
+   fine and safer than the live one.
+2. **Rehearse:** `php artisan tims:import-otrs-certificates --dry-run` reports how
+   many certificates it found and how many OTRS had voided. Then run it without
+   `--dry-run`. It is keyed on the certificate number, so running it again
+   updates rather than duplicates.
+3. **Check one:** open a QR code from a real OTRS certificate, replacing the host
+   with TIMS's. It should show the certificate, marked as issued through OTRS.
+4. **At cut-over, run the import once more** to catch anything OTRS issued since
+   the rehearsal, then stop issuing from OTRS.
+5. **Send the old address to TIMS.** Do not point the `otrs.cscro8.com` DNS at the
+   TIMS server: TIMS refuses requests for any host but its own `APP_URL`
+   (`trustHosts()`), so those would fail. Instead leave this one file as
+   `verify-certificate.php` on the old host, and nothing else:
+
+   ```php
+   <?php
+   // Certificates moved to TIMS. Keep this file for as long as OTRS certificates circulate.
+   $tims = 'https://TIMS-HOST-HERE/verify-certificate.php';
+   header('Location: '.$tims.(empty($_SERVER['QUERY_STRING']) ? '' : '?'.$_SERVER['QUERY_STRING']), true, 301);
+   ```
+
+6. Unset `OTRS_DB_*` once the final import is done. Nothing else in TIMS reads it.

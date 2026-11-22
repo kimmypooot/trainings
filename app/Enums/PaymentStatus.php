@@ -11,12 +11,23 @@ enum PaymentStatus: string
     case Verified = 'verified';
     case Rejected = 'rejected';
 
+    /**
+     * The words the office already uses for these, carried over from OTRS.
+     *
+     * The Field Office worked in "Pending / Paid / Promissory Note" there for
+     * years, and "Verified" and "Rejected" were two new words for the same
+     * two things. "Returned" rather than "Rejected" because that is what
+     * happens — the participant corrects it and sends it back — and a
+     * participant reading "Rejected" beside their own payment reads it as
+     * final. A verified promissory note is not "Paid"; see
+     * Payment::statusLabel(), which is what every screen should read.
+     */
     public function label(): string
     {
         return match ($this) {
-            self::Pending => 'Awaiting Verification',
-            self::Verified => 'Verified',
-            self::Rejected => 'Rejected',
+            self::Pending => 'For Verification',
+            self::Verified => 'Paid',
+            self::Rejected => 'Returned',
         };
     }
 

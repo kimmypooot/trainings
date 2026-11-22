@@ -24,7 +24,7 @@
  * it by eye is how this session earlier concluded there was an authorization
  * gap that did not exist.
  */
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppAlert from '@/Components/AppAlert.vue';
@@ -32,6 +32,8 @@ import AppButton from '@/Components/AppButton.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppGuide from '@/Components/AppGuide.vue';
 import AppIcon from '@/Components/AppIcon.vue';
+import AppProcessMap from '@/Components/AppProcessMap.vue';
+import { PROCESS_ORDER, processMaps } from '@/processMaps';
 
 const props = defineProps({
     /** Seconds a roster decision stays reversible — UndoService. */
@@ -52,7 +54,35 @@ const HRD = ['admin', 'superadmin'];
 const VENUE = ['field-office', 'collecting-officer', 'admin', 'superadmin'];
 const RECORDS = ['field-office', 'admin', 'superadmin'];
 
+/*
+ * The process maps — the same six the participant guide shows, worded for
+ * this office. Every staff role gets the full set in "How the public services
+ * flow": it is how a Field Office learns what HRD does after a hand-off and
+ * the reverse, and showing only your own lane would hide exactly that. The
+ * sections for the screens that act on a service carry its map as well.
+ */
+const maps = processMaps(page.props.office ?? {});
+const mapChoice = ref(PROCESS_ORDER[0]);
+
 const sections = [
+    {
+        id: 'process-maps',
+        title: 'How the public services flow',
+        icon: 'clipboard',
+        summary: 'Process maps of the six services, showing who does each step from participant to process owner.',
+        roles: ALL_STAFF,
+        keywords: ['process', 'process map', 'flow', 'flowchart', 'swimlane', 'who does what', 'steps', 'workflow'],
+        steps: [
+            {
+                heading: 'Read a map left to right',
+                body: 'Each band is one actor — the participant, TIMS itself, the Field Office, HRD. A box sits in the band of whoever does that step, and an arrow crossing bands is a hand-off. Blue boxes are done by TIMS on its own; green is a good outcome; red is where it stops.',
+            },
+            {
+                heading: 'The table under each map is the detail',
+                body: 'Open "Step by step" for what happens at each numbered step and what TIMS enforces there — the rule that holds whether or not anybody remembers it.',
+            },
+        ],
+    },
     {
         id: 'getting-around',
         title: 'Getting around',
@@ -179,12 +209,20 @@ const sections = [
         keywords: ['payment', 'verify', 'proof', 'refund', 'receipt', 'or number', 'deposit', 'bank'],
         steps: [
             {
-                heading: 'This screen is a designation, not a role',
-                body: 'Payments open for whoever is a collecting officer — that is a flag on the account rather than a rank, so an admin without it does not see the money screens and a field officer with it does.',
+                heading: 'Who handles payments',
+                body: 'The Field Office verifies payments for participants within its own jurisdiction, and the Human Resource Division does so across the region. Management does not see this screen. The bank account participants deposit into is set by the Human Resource Division only.',
+            },
+            {
+                heading: 'Checking payments from the training roster',
+                body: 'Open a training and stay on the Participants tab. The Payment column shows each participant as Unpaid, For Verification, Paid or Promissory Note, and the Payment chips above the list narrow to any one of them — Unpaid is your follow-up list. On a row that is For Verification, View proof opens what the participant sent; Mark as paid asks for the OR number and OR date, and Return sends it back with your reason, which the participant sees and can correct. History shows who did what to that participant\'s fee, and when.',
+            },
+            {
+                heading: 'One receipt for a group',
+                body: 'When an agency pays for several participants at once — one LDDAP, or one OR for a delegation — tick them on the roster and choose Record Payment for the group. Enter the amount per participant and the receipt once; each participant is recorded as paid under it. Anyone already paid, or whose own proof is still waiting, is skipped and named in the message afterwards.',
             },
             {
                 heading: 'Verifying',
-                body: 'The queue leads with what is still work: proof waiting to be checked, and refunds mid-pipeline. Match the slip against the bank statement, then verify or reject with a reason — the reason is shown to the participant on their own payments page, so write it for them.',
+                body: 'The Payments screen is the same work across every training at once, and it leads with what is still work: proof waiting to be checked, and refunds mid-pipeline. Match the slip against the bank statement, then mark it paid or return it with a reason — the reason is shown to the participant on their own payments page, so write it for them.',
             },
             {
                 heading: 'Official receipts',
@@ -244,7 +282,7 @@ const sections = [
         icon: 'certificate',
         summary: 'Looking one up, releasing them, and why a released one cannot be corrected.',
         roles: ALL_STAFF,
-        keywords: ['certificate', 'release', 'issue', 'resend', 'verify', 'download'],
+        keywords: ['certificate', 'release', 'issue', 'resend', 'verify', 'download', 'revoke', 'otrs'],
         steps: [
             {
                 heading: 'Anyone on staff can look one up',
@@ -257,6 +295,14 @@ const sections = [
             {
                 heading: 'A released certificate is fixed',
                 body: 'The PDF is rendered once, at release, from the participant\'s profile as it stood at that moment, and is never re-rendered. Correcting a name afterwards does not change the document — check the roster before you release, not after.',
+            },
+            {
+                heading: 'Revoking one that should not have been issued',
+                body: 'HRD can revoke a certificate from its page in the register, giving a reason that is kept on the record. It cannot be undone. The verify page then says the certificate is no longer valid (without the reason), and the participant can no longer download it. For a misspelled name, regenerate the PDF instead.',
+            },
+            {
+                heading: 'Certificates issued by OTRS',
+                body: 'Certificates from the old system still verify: their QR codes open the same verification page here, marked as issued through OTRS.',
             },
         ],
         problems: [
@@ -433,6 +479,55 @@ const visible = computed(() =>
                     <strong class="font-semibold text-csc-ink">{{ user.role_label }}</strong
                     >; other roles have their own. Participants have a separate guide written for them.
                 </p>
+            </template>
+
+            <!--
+                All six maps, one at a time behind a chooser — six full-width
+                diagrams stacked would be a page nobody scrolls to the end of.
+            -->
+            <template #extra-process-maps>
+                <div class="mt-5 border-t border-csc-line pt-4">
+                    <div class="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="Choose a service">
+                        <button
+                            v-for="(key, index) in PROCESS_ORDER"
+                            :key="key"
+                            type="button"
+                            class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                            :class="
+                                mapChoice === key
+                                    ? 'bg-csc-blue text-white shadow-sm'
+                                    : 'bg-csc-blue-tint/60 text-csc-ink-muted hover:text-csc-ink'
+                            "
+                            :aria-pressed="mapChoice === key"
+                            @click="mapChoice = key"
+                        >
+                            {{ index + 1 }}. {{ maps[key].title }}
+                        </button>
+                    </div>
+                    <p class="mb-3 text-sm text-csc-ink-muted">{{ maps[mapChoice].summary }}</p>
+                    <AppProcessMap :key="mapChoice" :map="maps[mapChoice]" :id="`staff-${mapChoice}`" />
+                </div>
+            </template>
+
+            <template #extra-payments>
+                <div class="mt-5 border-t border-csc-line pt-4">
+                    <p class="mb-3 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">The payment process</p>
+                    <AppProcessMap :map="maps.payment" id="staff-payments-map" />
+                </div>
+            </template>
+
+            <template #extra-requests>
+                <div class="mt-5 border-t border-csc-line pt-4">
+                    <p class="mb-3 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">The withdrawal process</p>
+                    <AppProcessMap :map="maps.cancellation" id="staff-requests-map" />
+                </div>
+            </template>
+
+            <template #extra-agency-requests>
+                <div class="mt-5 border-t border-csc-line pt-4">
+                    <p class="mb-3 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">The agency request process</p>
+                    <AppProcessMap :map="maps['training-request']" id="staff-agency-map" />
+                </div>
             </template>
 
             <template #footer>

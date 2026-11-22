@@ -116,6 +116,9 @@
      * top edge and never takes a pointer event, so it cannot be "reached past"
      * in the sense the modal's rule is protecting.
      */
+    /* A card holding an open dropdown, lifted over the page content below it but
+     * still under the sticky header — see AppCard's allowOverflow. */
+    --z-raised: 10;
     --z-tabbar: 20;
     --z-header: 20;
     --z-popover: 30;
@@ -609,5 +612,58 @@
 @media (prefers-reduced-motion: reduce) {
     .station-sweep {
         display: none;
+    }
+}
+
+/*
+ * The data tables on every staff and report screen.
+ *
+ * They used to carry only a faint line between rows, so a wide register read
+ * as loose text and the eye lost its row going across. Now: hairline rules
+ * between every row and every column, a firmer rule under the header, a faint
+ * stripe on every other row, and a tint on the row under the pointer — the
+ * lightest token for the lines so the table is organised rather than caged.
+ *
+ * Opt-in by class rather than a rule on every `table`, because three tables
+ * are deliberately different: the month calendar is a grid of days, the
+ * printed attendance sheet draws its own black lines for paper, and the
+ * process maps' step tables are styled in AppProcessMap.
+ *
+ * In the components layer so a row's own utility wins over the stripe: a
+ * selected roster row (`bg-csc-blue-tint/50`) must stay selected-looking on
+ * an even row, and a cell's text colour stays whatever the page set.
+ */
+@layer components {
+    .data-table {
+        border-collapse: collapse;
+    }
+
+    .data-table :where(th, td) {
+        border-bottom: 1px solid var(--color-csc-line);
+    }
+
+    .data-table :where(th, td):not(:last-child) {
+        border-right: 1px solid var(--color-csc-line);
+    }
+
+    .data-table thead :where(th) {
+        background-color: var(--color-csc-blue-tint);
+        border-bottom: 2px solid color-mix(in srgb, var(--color-csc-blue) 22%, transparent);
+    }
+
+    .data-table tbody tr {
+        transition: background-color 150ms ease;
+    }
+
+    .data-table tbody tr:nth-child(even) {
+        background-color: color-mix(in srgb, var(--color-csc-mist) 55%, transparent);
+    }
+
+    .data-table tbody tr:hover {
+        background-color: color-mix(in srgb, var(--color-csc-blue-tint) 50%, transparent);
+    }
+
+    .data-table tbody tr:last-child :where(th, td) {
+        border-bottom: 0;
     }
 }

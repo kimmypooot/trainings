@@ -10,6 +10,7 @@ use App\Enums\SupervisoryDocumentStatus;
 use Database\Factories\RegistrationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $supervisory_document_reviewed_at
  * @property-read User $user
  * @property-read Training $training
+ * @property-read Collection<int, Payment> $payments
+ * @property-read Certificate|null $certificate
  *
  * Larastan reads casts from the `$casts` property, not the `casts()` method
  * this model uses, so without these every cast column resolves to its raw
@@ -91,6 +94,7 @@ class Registration extends Model
         return $this->hasMany(Attendance::class);
     }
 
+    /** @return HasOne<Certificate, $this> */
     public function certificate(): HasOne
     {
         return $this->hasOne(Certificate::class);
@@ -112,6 +116,7 @@ class Registration extends Model
         return $this->hasMany(RegistrationOutput::class);
     }
 
+    /** @return HasMany<Payment, $this> */
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);

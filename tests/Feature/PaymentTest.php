@@ -9,6 +9,7 @@ use App\Enums\RegistrationStatus;
 use App\Enums\Role;
 use App\Models\FieldOffice;
 use App\Models\Payment;
+use App\Models\PaymentSetting;
 use App\Models\Profile;
 use App\Models\RefundRequest;
 use App\Models\Registration;
@@ -624,15 +625,69 @@ class PaymentTest extends TestCase
 
     public function test_a_collecting_officer_can_verify_a_payment(): void
     {
-        $payment = Payment::factory()->create();
+        $payment = Payment::factory()->create(['payment_method' => PaymentMethod::Online]);
 
         $this->actingAs($this->officer())
-            ->post("/admin/payments/{$payment->id}/review", ['decision' => 'verified'])
+            ->post("/admin/payments/{$payment->id}/review", [
+                'decision' => 'verified',
+                'or_number' => 'OR-1001',
+                'or_date' => now()->toDateString(),
+            ])
             ->assertRedirect()
             ->assertSessionHas('success');
 
         $this->assertSame(PaymentStatus::Verified, $payment->fresh()->status);
         $this->assertNotNull($payment->fresh()->verified_at);
+        $this->assertSame('OR-1001', $payment->fresh()->or_number);
+    }
+
+    public function test_verifying_a_paid_fee_requires_the_or_number_and_date(): void
+    {
+        /*
+         * Verifying money issues the receipt finance reconciles on, so a fee
+         * cannot be marked paid without one. Both fields, each on its own.
+         */
+        $payment = Payment::factory()->create(['payment_method' => PaymentMethod::Online]);
+        $officer = $this->officer();
+
+        $this->actingAs($officer)
+            ->post("/admin/payments/{$payment->id}/review", ['decision' => 'verified'])
+            ->assertSessionHasErrors(['or_number', 'or_date']);
+
+        $this->actingAs($officer)
+            ->post("/admin/payments/{$payment->id}/review", [
+                'decision' => 'verified',
+                'or_number' => 'OR-2002',
+            ])
+            ->assertSessionHasErrors(['or_date']);
+
+        $this->assertSame(PaymentStatus::Pending, $payment->fresh()->status);
+    }
+
+    public function test_a_promissory_note_and_a_rejection_need_no_or(): void
+    {
+        // No money has arrived on a note, so there is no receipt to record;
+        // and a rejection issues nothing at all.
+        $note = Payment::factory()->create(['payment_method' => PaymentMethod::Promissory]);
+        $officer = $this->officer();
+
+        $this->actingAs($officer)
+            ->post("/admin/payments/{$note->id}/review", ['decision' => 'verified'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(PaymentStatus::Verified, $note->fresh()->status);
+        $this->assertNull($note->fresh()->or_number);
+
+        $cash = Payment::factory()->create(['payment_method' => PaymentMethod::Online]);
+
+        $this->actingAs($officer)
+            ->post("/admin/payments/{$cash->id}/review", [
+                'decision' => 'rejected',
+                'remarks' => 'The slip is for a different amount.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(PaymentStatus::Rejected, $cash->fresh()->status);
     }
 
     public function test_rejecting_a_payment_requires_a_reason(): void
@@ -675,13 +730,76 @@ class PaymentTest extends TestCase
 
     public function test_the_payment_queue_turns_away_staff_without_the_designation(): void
     {
+        // Management views statistics only, and carries no money by role.
         $undesignated = User::factory()->create([
-            'role' => Role::FieldOffice,
+            'role' => Role::Management,
             'profile_completed_at' => now(),
             'is_collecting_officer' => false,
         ]);
 
         $this->actingAs($undesignated)->get('/admin/payments')->assertForbidden();
+    }
+
+    public function test_a_field_office_handles_payments_by_role_without_the_designation(): void
+    {
+        /*
+         * The designation used to be required, and an office whose account
+         * was never ticked had no Payments menu at all — its participants'
+         * proof waited in the queue with nobody able to see it. The role now
+         * carries it; the scoping is what keeps it to the office's own people.
+         */
+        $office = FieldOffice::active()->first();
+        $fieldOffice = User::factory()->create([
+            'role' => Role::FieldOffice,
+            'field_office_id' => $office->getKey(),
+            'profile_completed_at' => now(),
+            'is_collecting_officer' => false,
+        ]);
+
+        $this->assertTrue($fieldOffice->collectsPayments());
+        $this->assertTrue($fieldOffice->isScopedToFieldOffice());
+        $this->assertFalse($fieldOffice->seesBankDetails());
+
+        $this->actingAs($fieldOffice)
+            ->get('/admin/payments')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('canEditPaymentSettings', false));
+    }
+
+    public function test_only_hrd_changes_the_bank_deposit_details(): void
+    {
+        /*
+         * One account for the whole region, printed on every payment prompt.
+         * Verifying payments is the Field Office's job; moving where the
+         * region's money goes is not — and was reachable from any designated
+         * collector before this.
+         */
+        $details = [
+            'bank_name' => 'Elsewhere Bank',
+            'account_name' => 'Not CSC',
+            'account_number' => '0000-1111',
+        ];
+
+        $fieldOffice = User::factory()->create([
+            'role' => Role::FieldOffice,
+            'field_office_id' => FieldOffice::active()->first()->getKey(),
+            'profile_completed_at' => now(),
+            'is_collecting_officer' => true,
+        ]);
+
+        $this->actingAs($fieldOffice)
+            ->post('/admin/payments/settings', $details)
+            ->assertForbidden();
+
+        $this->assertNotSame('0000-1111', PaymentSetting::current()->account_number);
+
+        $this->flushSession();
+
+        $this->actingAs($this->officer(Role::Admin))
+            ->post('/admin/payments/settings', $details)
+            ->assertRedirect();
+
+        $this->assertSame('0000-1111', PaymentSetting::current()->account_number);
     }
 
     public function test_a_designated_field_office_officer_keeps_both_the_till_and_the_scoping(): void
@@ -756,25 +874,44 @@ class PaymentTest extends TestCase
      * duplicate, and both are worth catching while the officer still has the
      * receipt in front of them.
      */
-    public function test_an_official_receipt_number_cannot_be_reused(): void
+    public function test_one_official_receipt_can_cover_several_participants(): void
     {
+        /*
+         * An agency paying for a group gets one OR for all of them, and each
+         * participant is a payment of their own. The number used to be unique,
+         * which refused the second person on a perfectly real receipt — in
+         * the validator and again in the database index behind it, so both
+         * doors are exercised: an uploaded payment and a counter payment.
+         */
         $officer = $this->officer();
-        $first = Payment::factory()->create();
-        $second = Payment::factory()->create();
+        $first = Payment::factory()->create(['payment_method' => PaymentMethod::Online]);
+        $second = Payment::factory()->create(['payment_method' => PaymentMethod::Online]);
 
-        $this->actingAs($officer)->post("/admin/payments/{$first->id}/review", [
-            'decision' => PaymentStatus::Verified->value,
-            'or_number' => 'OR-2026-00417',
-        ]);
+        foreach ([$first, $second] as $payment) {
+            $this->actingAs($officer)
+                ->post("/admin/payments/{$payment->id}/review", [
+                    'decision' => PaymentStatus::Verified->value,
+                    'or_number' => 'OR-2026-00417',
+                    'or_date' => now()->toDateString(),
+                ])
+                ->assertSessionHasNoErrors();
+        }
+
+        $third = $this->paidRegistration($this->participant());
 
         $this->actingAs($officer)
-            ->post("/admin/payments/{$second->id}/review", [
-                'decision' => PaymentStatus::Verified->value,
+            ->post("/admin/registrations/{$third->id}/payment", [
+                'amount' => 1500,
+                'payment_method' => PaymentMethod::Cash->value,
+                'payment_date' => now()->toDateString(),
                 'or_number' => 'OR-2026-00417',
+                'or_date' => now()->toDateString(),
             ])
-            ->assertSessionHasErrors('or_number');
+            ->assertSessionHasNoErrors();
 
-        $this->assertSame(PaymentStatus::Pending, $second->fresh()->status);
+        $this->assertSame(PaymentStatus::Verified, $first->fresh()->status);
+        $this->assertSame(PaymentStatus::Verified, $second->fresh()->status);
+        $this->assertSame(3, Payment::where('or_number', 'OR-2026-00417')->count());
     }
 
     /**
@@ -1226,6 +1363,7 @@ class PaymentTest extends TestCase
             'amount' => 1000,
             'payment_method' => PaymentMethod::Cash->value,
             'or_number' => 'OR-SEARCH-1',
+            'or_date' => now()->toDateString(),
         ]);
         Payment::factory()->create([
             'amount' => 900,
@@ -1299,6 +1437,7 @@ class PaymentTest extends TestCase
                 'payment_method' => PaymentMethod::Cash->value,
                 'payment_date' => now()->toDateString(),
                 'or_number' => 'OR-000456',
+                'or_date' => now()->toDateString(),
                 'collecting_officer_id' => $collector->getKey(),
             ])
             ->assertRedirect();
@@ -1332,6 +1471,7 @@ class PaymentTest extends TestCase
                 'payment_method' => PaymentMethod::Cash->value,
                 'payment_date' => now()->toDateString(),
                 'or_number' => $or,
+                'or_date' => now()->toDateString(),
             ]);
 
         // The designation grants the till; the role still bounds the reach.
@@ -1351,6 +1491,7 @@ class PaymentTest extends TestCase
                 'payment_method' => PaymentMethod::Cash->value,
                 'payment_date' => now()->toDateString(),
                 'or_number' => $or,
+                'or_date' => now()->toDateString(),
             ]);
 
         $record('OR-000789')->assertRedirect();
@@ -1379,6 +1520,7 @@ class PaymentTest extends TestCase
                 'payment_method' => PaymentMethod::OfficialReceipt->value,
                 'payment_date' => now()->toDateString(),
                 'or_number' => 'OR-000900',
+                'or_date' => now()->toDateString(),
             ])
             ->assertSessionHasNoErrors();
 
@@ -1403,6 +1545,7 @@ class PaymentTest extends TestCase
                 'payment_method' => PaymentMethod::Check->value,
                 'payment_date' => now()->toDateString(),
                 'or_number' => 'OR-000901',
+                'or_date' => now()->toDateString(),
             ])
             ->assertSessionHasNoErrors();
 
@@ -1414,6 +1557,7 @@ class PaymentTest extends TestCase
                 'payment_method' => PaymentMethod::Check->value,
                 'payment_date' => now()->toDateString(),
                 'or_number' => 'OR-000902',
+                'or_date' => now()->toDateString(),
                 'reference_number' => 'CHQ-77120',
             ])
             ->assertSessionHasNoErrors();
@@ -1452,6 +1596,7 @@ class PaymentTest extends TestCase
                 'payment_method' => PaymentMethod::Cash->value,
                 'payment_date' => now()->toDateString(),
                 'or_number' => 'OR-PRIME-01',
+                'or_date' => now()->toDateString(),
                 'prime_hrm_discount' => true,
             ])
             ->assertRedirect();
@@ -1476,6 +1621,7 @@ class PaymentTest extends TestCase
                 'payment_method' => PaymentMethod::Cash->value,
                 'payment_date' => now()->toDateString(),
                 'or_number' => 'OR-FULL-01',
+                'or_date' => now()->toDateString(),
             ])
             ->assertRedirect();
 
@@ -1500,6 +1646,7 @@ class PaymentTest extends TestCase
                 'payment_method' => PaymentMethod::Cash->value,
                 'payment_date' => now()->toDateString(),
                 'or_number' => 'OR-PRIME-02',
+                'or_date' => now()->toDateString(),
                 'prime_hrm_discount' => true,
             ])
             ->assertRedirect();
@@ -1531,6 +1678,7 @@ class PaymentTest extends TestCase
                 'payment_method' => PaymentMethod::Cash->value,
                 'payment_date' => now()->toDateString(),
                 'or_number' => 'OR-PRIME-03',
+                'or_date' => now()->toDateString(),
                 'prime_hrm_discount' => true,
             ])
             ->assertSessionHasErrors('payment');
@@ -1579,6 +1727,7 @@ class PaymentTest extends TestCase
             ->post("/admin/payments/{$payment->id}/review", [
                 'decision' => PaymentStatus::Verified->value,
                 'or_number' => 'OR-PRIME-04',
+                'or_date' => now()->toDateString(),
                 'prime_hrm_discount' => true,
             ])
             ->assertRedirect();
@@ -1610,6 +1759,7 @@ class PaymentTest extends TestCase
             ->post("/admin/payments/{$payment->id}/review", [
                 'decision' => PaymentStatus::Verified->value,
                 'or_number' => 'OR-PRIME-05',
+                'or_date' => now()->toDateString(),
                 'prime_hrm_discount' => true,
             ])
             ->assertSessionHasErrors('prime_hrm_discount');
@@ -1795,6 +1945,7 @@ class PaymentTest extends TestCase
                 'payment_method' => $method->value,
                 'payment_date' => now()->toDateString(),
                 'or_number' => $or,
+                'or_date' => now()->toDateString(),
                 'prime_hrm_discount' => $discounted,
             ])->assertRedirect();
         };
@@ -1900,8 +2051,11 @@ class PaymentTest extends TestCase
                 'payment_method' => PaymentMethod::Cash->value,
                 'payment_date' => now()->toDateString(),
                 'or_number' => 'OR-000999',
+                'or_date' => now()->toDateString(),
             ])
-            ->assertForbidden();
+            // Not found rather than forbidden: the Field Office reaches the
+            // endpoint by role, and it is the scope that refuses the row.
+            ->assertNotFound();
 
         $this->assertSame(0, Payment::where('registration_id', $registration->getKey())->count());
     }

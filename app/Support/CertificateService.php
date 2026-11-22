@@ -172,6 +172,12 @@ class CertificateService
             ]);
         }
 
+        if ($certificate->isRevoked()) {
+            throw ValidationException::withMessages([
+                'certificate' => 'A revoked certificate cannot be regenerated.',
+            ]);
+        }
+
         $certificate->loadMissing(['user', 'training']);
 
         $certificate->forceFill([
@@ -190,6 +196,64 @@ class CertificateService
         );
 
         return $certificate;
+    }
+
+    /**
+     * Withdraw an issued certificate.
+     *
+     * For a certificate that should never have been released — the wrong
+     * participant, a completion recorded in error. A correction to the
+     * document itself (a misspelled name) is regenerate(), not this.
+     *
+     * The record is kept and the verify page keeps finding it, now saying it
+     * is revoked: a certificate that simply vanished would look exactly like
+     * a forged one to the employer checking it. The participant can no longer
+     * download it. The reason is for the office and the trail; the public
+     * page says only that it is no longer valid.
+     *
+     * Final by design — there is no reinstate. Revoking is rare and
+     * deliberate, and a reversible withdrawal is one an employer cannot rely
+     * on.
+     */
+    public static function revoke(Certificate $certificate, User $actor, string $reason): Certificate
+    {
+        if (! $certificate->isReleased()) {
+            throw ValidationException::withMessages([
+                'certificate' => 'Only an issued certificate can be revoked.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($certificate, $actor, $reason) {
+            $locked = Certificate::whereKey($certificate->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->isRevoked()) {
+                throw ValidationException::withMessages([
+                    'certificate' => 'This certificate has already been revoked.',
+                ]);
+            }
+
+            $locked->forceFill([
+                'revoked_at' => now(),
+                'revoked_by' => $actor->getKey(),
+                'revocation_reason' => $reason,
+            ])->save();
+
+            $locked->loadMissing('user');
+
+            ActivityLogger::record(
+                'certificate.revoked',
+                $locked,
+                "Certificate {$locked->certificate_number} of {$locked->user->name} revoked.",
+                [
+                    'reason' => $reason,
+                    'training_id' => $locked->training_id,
+                    'registration_id' => $locked->registration_id,
+                ],
+                $actor,
+            );
+
+            return $locked;
+        });
     }
 
     /**

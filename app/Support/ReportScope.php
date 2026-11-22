@@ -49,6 +49,8 @@ class ReportScope
      * The trainings the report covers.
      *
      * For the period views, "conducted in the period" by starts_at.
+     *
+     * @return Builder<Training>
      */
     public function trainingsQuery(): Builder
     {

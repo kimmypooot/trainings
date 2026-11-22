@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\PaymentStatus;
 use App\Enums\Role;
+use App\Enums\TrainingStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Certificate;
+use App\Models\FieldOffice;
 use App\Models\Payment;
 use App\Models\Registration;
 use App\Models\Training;
@@ -13,8 +15,11 @@ use App\Models\User;
 use App\Support\ActivityLogger;
 use App\Support\Exports\SpreadsheetExport;
 use App\Support\ParticipantFilter;
+use App\Support\PillarReport;
 use App\Support\ReportScope;
 use App\Support\RescheduleService;
+use App\Support\SupervisoryMonitoring;
+use App\Support\TrainingBreakdown;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -289,7 +294,7 @@ class ExportController extends Controller
                         $payment?->prime_hrm_discount ? 'Yes (20%)' : ($payment ? 'No' : ''),
                         $payment?->payment_method->label(),
                         $payment?->or_number,
-                        $payment?->status->label() ?? 'No payment recorded',
+                        $payment?->statusLabel() ?? 'No payment recorded',
                         $registration->certificate?->certificate_number,
                         $registration->certificate?->generated_at,
                     ];
@@ -390,6 +395,72 @@ class ExportController extends Controller
     }
 
     /**
+     * The Field Office Breakdown — participants per training, by office, with
+     * where each stands on the fee. OTRS exported the same table to Excel from
+     * its FO Breakdown page. Same filters as the screen, so the file is the
+     * table the officer was looking at, every page of it, with a totals row.
+     */
+    public function trainingsBreakdown(Request $request): StreamedResponse
+    {
+        $filters = TrainingBreakdown::filtersFrom($request);
+
+        $this->recordDownload($request, 'the field office breakdown', $filters);
+
+        // One training picked: its row per field office, as the screen shows.
+        $training = $filters['training']
+            ? Training::whereKey($filters['training'])->where('status', '!=', TrainingStatus::Draft)->first()
+            : null;
+
+        if ($training) {
+            $byOffice = TrainingBreakdown::byOffice($training, $request->user()->scopedFieldOfficeId());
+
+            return SpreadsheetExport::download(
+                'csc-tims-breakdown-'.$training->title,
+                ['Training', 'Starts', 'Field Office', ...array_values(TrainingBreakdown::COLUMNS)],
+                function () use ($training, $byOffice) {
+                    foreach ($byOffice['rows'] as $row) {
+                        yield [$training->title, $training->starts_at, $row['name'], ...array_values($row['counts'])];
+                    }
+
+                    yield [$training->title, $training->starts_at, 'Total', ...array_values($byOffice['totals'])];
+                },
+                $request->string('format')->toString()
+            );
+        }
+
+        $office = $filters['office'] !== null
+            ? (FieldOffice::find($filters['office'])->name ?? 'Unassigned')
+            : 'All field offices';
+
+        $columns = array_keys(TrainingBreakdown::COLUMNS);
+
+        return SpreadsheetExport::download(
+            'csc-tims-field-office-breakdown',
+            [
+                'Training', 'Starts', 'Ends', 'Venue', 'Mode', 'Slots', 'Field Office',
+                ...array_values(TrainingBreakdown::COLUMNS),
+            ],
+            function () use ($filters, $office, $columns) {
+                foreach (TrainingBreakdown::query($filters)->lazy(200) as $training) {
+                    yield [
+                        $training->title,
+                        $training->starts_at,
+                        $training->ends_at,
+                        $training->venue,
+                        $training->mode->label(),
+                        $training->capacity,
+                        $office,
+                        ...array_map(fn (string $column) => (int) $training->getAttribute($column), $columns),
+                    ];
+                }
+
+                yield ['Total', null, null, null, null, null, $office, ...array_values(TrainingBreakdown::totals($filters))];
+            },
+            $request->string('format')->toString()
+        );
+    }
+
+    /**
      * Payments and their verification state. v1's collecting-officer reports.
      */
     public function payments(Request $request): StreamedResponse
@@ -425,7 +496,7 @@ class ExportController extends Controller
                 $payment->payment_method->label(),
                 $payment->reference_number,
                 $payment->payment_date,
-                $payment->status->label(),
+                $payment->statusLabel(),
                 $payment->verifier?->name,
                 $payment->verified_at,
                 $payment->rejection_reason ?: $payment->remarks,
@@ -493,6 +564,50 @@ class ExportController extends Controller
                 $certificate->download_count,
                 $certificate->verificationUrl(),
             ]),
+            $request->string('format')->toString()
+        );
+    }
+
+    /**
+     * The Supervisory Development Course monitoring register: one row per run
+     * attended, for exactly the people the page is showing. The filters go
+     * through SupervisoryMonitoring, which also carries the office scope, so a
+     * filtered export cannot lose it.
+     */
+    public function supervisory(Request $request): StreamedResponse
+    {
+        $this->recordDownload($request, 'the supervisory development monitoring register', $request->query());
+
+        $query = SupervisoryMonitoring::withHistory(SupervisoryMonitoring::apply(
+            SupervisoryMonitoring::base($request->user()->scopedFieldOfficeId()),
+            SupervisoryMonitoring::fromRequest($request),
+        ))->orderBy('name')->orderBy('id');
+
+        return SpreadsheetExport::download(
+            'csc-tims-supervisory-monitoring',
+            [
+                'Participant', 'Email', 'Position', 'Salary Grade', 'Agency', 'Field Office',
+                'Training', 'Starts', 'Ends', 'Status', 'Certificate No.',
+            ],
+            function () use ($query) {
+                foreach ($query->lazy(200) as $user) {
+                    foreach (SupervisoryMonitoring::history($user) as $registration) {
+                        yield [
+                            $user->name,
+                            $user->email,
+                            $user->profile?->position_title,
+                            $user->profile?->salary_grade,
+                            $user->profile?->organization_name,
+                            $user->profile?->fieldOffice?->name,
+                            $registration->training->title,
+                            $registration->training->starts_at,
+                            $registration->training->ends_at,
+                            $registration->status->label(),
+                            SupervisoryMonitoring::certificateNumber($registration),
+                        ];
+                    }
+                }
+            },
             $request->string('format')->toString()
         );
     }
@@ -595,6 +710,54 @@ class ExportController extends Controller
                 $registration->user->profile?->employment_status,
                 $registration->user->profile?->date_of_birth?->age,
             ]),
+            $request->string('format')->toString()
+        );
+    }
+
+    /**
+     * Civil servants trained per training pillar over the period — the
+     * summary the Civil Service Institute asks for, in the shape it is
+     * submitted in. Built by the same PillarReport the analytics page draws,
+     * so the file and the screen it was downloaded from cannot disagree.
+     *
+     * Period-only: the pillar is a property of a training, so a "per pillar"
+     * report for one training is a single row the training report already
+     * states.
+     */
+    public function pillarReport(Request $request): StreamedResponse
+    {
+        $this->recordDownload($request, 'the training pillar report', $request->query());
+
+        $request->merge(['view' => 'period']);
+        $scope = ReportScope::fromRequest($request);
+
+        $trainings = $scope->trainingsQuery()->get();
+        $registrations = $trainings->isEmpty()
+            ? collect()
+            : $this->scoped($request, Registration::query())
+                ->whereIn('training_id', $trainings->pluck('id'))
+                ->get();
+
+        $rows = PillarReport::rows($trainings, $registrations);
+
+        return SpreadsheetExport::download(
+            'training-pillar-report-'.$scope->exportSlug(),
+            ['Period', 'Training Pillar', 'Trainings Conducted', 'Completions', 'Civil Servants Trained'],
+            function () use ($rows, $scope, $registrations) {
+                foreach ($rows as $row) {
+                    yield [$scope->periodLabel(), $row['pillar'], $row['trainings'], $row['completions'], $row['civil_servants']];
+                }
+
+                yield [
+                    $scope->periodLabel(),
+                    'Total',
+                    array_sum(array_column($rows, 'trainings')),
+                    array_sum(array_column($rows, 'completions')),
+                    // Not a sum of the column above: somebody trained under two
+                    // pillars is one civil servant, not two.
+                    PillarReport::uniqueTrained($registrations),
+                ];
+            },
             $request->string('format')->toString()
         );
     }

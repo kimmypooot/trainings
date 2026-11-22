@@ -97,6 +97,23 @@ class Payment extends Model
         return round((float) $this->discount_amount / $gross * 100, 2);
     }
 
+    /**
+     * What a screen should call this payment's status.
+     *
+     * The enum's label, except for an accepted promissory note: that is
+     * Verified in the data — the office has accepted the promise — but
+     * printing "Paid" beside it would tell the reader the money arrived, which
+     * is exactly the thing a note means it has not.
+     */
+    public function statusLabel(): string
+    {
+        if ($this->status === PaymentStatus::Verified && ! $this->payment_method->isSettlement()) {
+            return 'Promissory Note';
+        }
+
+        return $this->status->label();
+    }
+
     public function registration(): BelongsTo
     {
         return $this->belongsTo(Registration::class);

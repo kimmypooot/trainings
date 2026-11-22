@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Enums\RegistrationStatus;
 use App\Models\Profile;
 use App\Models\Registration;
@@ -17,7 +19,7 @@ use Illuminate\Database\Eloquent\Builder;
  * screen stopped matching the number of emails that went out — which is a bad
  * thing to discover after pressing send.
  *
- * @phpstan-type Filters array{training_id?: int|null, statuses?: array<int, string>, sectors?: array<int, string>, regions?: array<int, string>}
+ * @phpstan-type Filters array{training_id?: int|null, statuses?: array<int, string>, sectors?: array<int, string>, regions?: array<int, string>, payments?: array<int, string>}
  */
 class AnnouncementAudience
 {
@@ -29,6 +31,10 @@ class AnnouncementAudience
         $statuses = array_filter((array) ($filters['statuses'] ?? []));
         $sectors = array_filter((array) ($filters['sectors'] ?? []));
         $regions = array_filter((array) ($filters['regions'] ?? []));
+        $payments = array_values(array_intersect(
+            array_filter((array) ($filters['payments'] ?? [])),
+            array_keys(self::PAYMENT_STATES),
+        ));
 
         return Registration::query()
             ->with(['user.profile', 'training', 'payments'])
@@ -39,6 +45,14 @@ class AnnouncementAudience
             ->when(
                 $statuses !== [],
                 fn (Builder $query) => $query->whereIn('status', $statuses)
+            )
+            ->when(
+                $payments !== [],
+                fn (Builder $query) => $query->where(function (Builder $any) use ($payments) {
+                    foreach ($payments as $state) {
+                        $any->orWhere(fn (Builder $one) => self::wherePaymentState($one, $state));
+                    }
+                })
             )
             // Sector and region live on the profile, so both narrow through the
             // same relation rather than adding a join per filter.
@@ -63,6 +77,57 @@ class AnnouncementAudience
             // A participant with no email address cannot be a recipient, and
             // counting them would inflate the figure the sender is shown.
             ->whereHas('user', fn (Builder $user) => $user->whereNotNull('email'));
+    }
+
+    /**
+     * The payment states an announcement can be addressed to.
+     *
+     * OTRS sent the meeting link to Paid and Promissory Note only, and the
+     * training advisory to Pending — "who has paid" was a recipient filter
+     * there and had no equivalent here, so the office could not send a Zoom
+     * link without sending it to people who had not paid. The four states are
+     * the roster's (RosterFilter::PAYMENT_STATES) and must mean exactly what
+     * they mean there, which is why each is spelled out below in SQL in the
+     * same precedence order paymentState() applies in PHP: a cleared fee wins,
+     * then a proof waiting, then a standing note, then nothing.
+     *
+     * @var array<string, string>
+     */
+    public const PAYMENT_STATES = [
+        'paid' => 'Paid',
+        'promissory' => 'Promissory Note',
+        'for-verification' => 'For Verification',
+        'unpaid' => 'Unpaid',
+    ];
+
+    private static function wherePaymentState(Builder $query, string $state): void
+    {
+        $cleared = fn (Builder $payment) => $payment
+            ->where('status', PaymentStatus::Verified)
+            ->where('payment_method', '!=', PaymentMethod::Promissory);
+        $waiting = fn (Builder $payment) => $payment->where('status', PaymentStatus::Pending);
+        $noted = fn (Builder $payment) => $payment
+            ->where('status', PaymentStatus::Verified)
+            ->where('payment_method', PaymentMethod::Promissory);
+
+        // Every state but "no fee" is about a training that charges one.
+        $query->whereHas('training', fn (Builder $training) => $training->where('payment_required', true));
+
+        match ($state) {
+            'paid' => $query->whereHas('payments', $cleared),
+            'for-verification' => $query
+                ->whereDoesntHave('payments', $cleared)
+                ->whereHas('payments', $waiting),
+            'promissory' => $query
+                ->whereDoesntHave('payments', $cleared)
+                ->whereDoesntHave('payments', $waiting)
+                ->whereHas('payments', $noted),
+            'unpaid' => $query
+                ->whereIn('status', RegistrationStatus::occupying())
+                ->whereDoesntHave('payments', fn (Builder $payment) => $payment
+                    ->whereIn('status', [PaymentStatus::Verified, PaymentStatus::Pending])),
+            default => null,
+        };
     }
 
     /**
@@ -134,6 +199,10 @@ class AnnouncementAudience
             ),
             'sectors' => $distinct('sector'),
             'regions' => $distinct('region'),
+            'payments' => collect(self::PAYMENT_STATES)
+                ->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])
+                ->values()
+                ->all(),
         ];
     }
 }

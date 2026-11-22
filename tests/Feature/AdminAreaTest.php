@@ -6,6 +6,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\RegistrationStatus;
 use App\Enums\Role;
 use App\Enums\TrainingMode;
+use App\Enums\TrainingPillar;
 use App\Enums\TrainingStatus;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\CancellationRequest;
@@ -267,6 +268,28 @@ class AdminAreaTest extends TestCase
         $this->assertSame('Link is re-sent an hour before each session.', $training->venue_details);
         $this->assertFalse($training->accepts_promissory);
         $this->assertTrue($training->is_supervisory);
+    }
+
+    public function test_a_training_stores_its_pillar_and_refuses_one_not_on_the_list(): void
+    {
+        $payload = [
+            'title' => 'Digital Government Bootcamp',
+            'venue' => 'CSC Central Office',
+            'starts_at' => now()->addWeek()->format('Y-m-d\TH:i'),
+            'ends_at' => now()->addWeek()->addHours(8)->format('Y-m-d\TH:i'),
+            'status' => TrainingStatus::Draft->value,
+        ];
+
+        $this->actingAs($this->staff())
+            ->from('/admin/trainings/create')
+            ->post('/admin/trainings', [...$payload, 'pillar' => 'Something Else'])
+            ->assertSessionHasErrors('pillar');
+
+        $this->actingAs($this->staff())
+            ->post('/admin/trainings', [...$payload, 'pillar' => TrainingPillar::DigitalEnablement->value])
+            ->assertRedirect('/admin/trainings');
+
+        $this->assertSame('Digital Enablement', Training::sole()->pillar);
     }
 
     public function test_online_and_hybrid_trainings_require_a_meeting_link(): void

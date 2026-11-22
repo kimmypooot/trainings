@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use App\Enums\PaymentStatus;
 use App\Enums\RegistrationStatus;
+use App\Models\Payment;
 use App\Models\Registration;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -59,6 +61,9 @@ class RosterFilter
             'status' => $request->string('status')->toString() ?: 'all',
             'document' => $request->string('document')->toString() ?: 'all',
             'evaluation' => $request->string('evaluation')->toString() ?: 'all',
+            'payment' => array_key_exists($request->string('payment')->toString(), self::PAYMENT_STATES)
+                ? $request->string('payment')->toString()
+                : 'all',
             'not_checked_in' => $request->boolean('not_checked_in'),
             // An unknown sort key is dropped rather than passed through: it
             // arrives from a query string, and `usort` on a column that does
@@ -100,6 +105,11 @@ class RosterFilter
 
             if ($filters['evaluation'] !== 'all'
                 && self::evaluationState($registration) !== $filters['evaluation']) {
+                return false;
+            }
+
+            if (($filters['payment'] ?? 'all') !== 'all'
+                && self::paymentState($registration) !== $filters['payment']) {
                 return false;
             }
 
@@ -149,6 +159,56 @@ class RosterFilter
 
         return $registration->attendances
             ->firstWhere('training_day', $todayDay)?->time_in === null;
+    }
+
+    /**
+     * Where a participant stands on the fee, in the words OTRS used.
+     *
+     * The Field Office's payment desk is the roster — one training, its own
+     * participants — which is how it worked in OTRS, and these are that
+     * screen's states. Order matters in paymentState(): a cleared fee wins
+     * over everything, then anything still awaiting a look (a participant
+     * paying online after a promissory note is waiting on the Field Office,
+     * not settled), then a standing note.
+     *
+     * `unpaid` is only ever a slot-holder with nothing accepted and nothing
+     * waiting. Somebody cancelled, rejected or waitlisted owes nothing, so they
+     * are `not-required` rather than on a chase list nobody can act on — the
+     * same reasoning the participant's own payments page applies. A payment
+     * that was returned leaves its owner `unpaid`: the next move is theirs.
+     *
+     * @var array<string, string>
+     */
+    public const PAYMENT_STATES = [
+        'unpaid' => 'Unpaid',
+        'for-verification' => 'For Verification',
+        'paid' => 'Paid',
+        'promissory' => 'Promissory Note',
+        'not-required' => 'No Fee Due',
+    ];
+
+    public static function paymentState(Registration $registration): string
+    {
+        if (! $registration->training->payment_required) {
+            return 'not-required';
+        }
+
+        $payments = $registration->payments;
+
+        if ($payments->contains(fn (Payment $payment) => $payment->status === PaymentStatus::Verified
+            && $payment->payment_method->isSettlement())) {
+            return 'paid';
+        }
+
+        if ($payments->contains(fn (Payment $payment) => $payment->status->isPending())) {
+            return 'for-verification';
+        }
+
+        if ($payments->contains(fn (Payment $payment) => $payment->status === PaymentStatus::Verified)) {
+            return 'promissory';
+        }
+
+        return $registration->status->occupiesSlot() ? 'unpaid' : 'not-required';
     }
 
     /**

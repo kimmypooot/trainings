@@ -6,12 +6,15 @@ use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\RefundStatus;
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Payment;
 use App\Models\PaymentSetting;
 use App\Models\RefundRequest;
 use App\Models\Registration;
+use App\Models\Training;
 use App\Support\PaymentService;
 use App\Support\RefundService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -158,7 +161,7 @@ class PaymentController extends Controller
                 'payment_date' => $payment->payment_date->format('d M Y'),
                 'payment_date_ts' => $payment->payment_date->timestamp,
                 'status' => $payment->status->value,
-                'status_label' => $payment->status->label(),
+                'status_label' => $payment->statusLabel(),
                 'rejection_reason' => $payment->rejection_reason,
                 // The officer's own notes, recorded at verification or the
                 // counter — and the trail of a refund riding on this payment.
@@ -241,6 +244,9 @@ class PaymentController extends Controller
             'paymentSettings' => PaymentSetting::current()->only([
                 'bank_name', 'account_name', 'account_number', 'instructions',
             ]),
+            // HRD's to edit; the Field Office verifies payments but does not
+            // move the region's account. The button follows the route gate.
+            'canEditPaymentSettings' => $request->user()->managesPaymentSettings(),
         ]);
     }
 
@@ -285,17 +291,29 @@ class PaymentController extends Controller
     {
         $payment = $this->scopedPayment($request, $payment);
 
+        /*
+         * Verifying money issues the official receipt, so the OR number and
+         * its date are part of the decision rather than an afterthought. Both
+         * used to be optional here — the only exception they needed to serve
+         * was a promissory note — which let a fee be marked paid with no
+         * receipt behind it, the one record finance reconciles on. A note is
+         * still verified without them: no money has arrived, so no receipt
+         * exists yet. Rejecting needs neither.
+         */
+        $issuesReceipt = fn () => $request->input('decision') === PaymentStatus::Verified->value
+            && $payment->payment_method->isSettlement();
+
         $validated = $request->validate([
             'decision' => ['required', Rule::in([PaymentStatus::Verified->value, PaymentStatus::Rejected->value])],
             'remarks' => ['nullable', 'string', 'max:1000'],
-            // Unique across payments: the same OR number on two rows is a
-            // transcription slip or a duplicate, and both are worth catching
-            // while the officer still has the receipt in hand.
+            // Not unique: one official receipt often covers several
+            // participants — an agency paying for a group — so the same
+            // number legitimately stands on several payments.
             'or_number' => [
+                Rule::requiredIf($issuesReceipt),
                 'nullable', 'string', 'max:32',
-                Rule::unique('payments', 'or_number')->ignore($payment),
             ],
-            'or_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'or_date' => [Rule::requiredIf($issuesReceipt), 'nullable', 'date', 'before_or_equal:today'],
             // Officer-only, by design: the discount is an entitlement CSC
             // verifies, so it is never something the participant ticks on the
             // way in.
@@ -327,8 +345,8 @@ class PaymentController extends Controller
      * them one dialog at a time is the queue this exists to remove.
      *
      * Notes only, and that is the whole design rather than a first cut.
-     * Verifying real money issues an official receipt, `or_number` is unique
-     * across payments, and finance reconciles on it — so a batch could only
+     * Verifying real money issues an official receipt, and finance reconciles
+     * on it — so a batch could only
      * verify cash by leaving every receipt blank, which is precisely the
      * control the OR exists to be. A promissory note is the one payment
      * verified *without* a receipt, because no money has arrived yet; there is
@@ -435,15 +453,19 @@ class PaymentController extends Controller
              * whether the form offers the field at all.
              */
             'reference_number' => ['nullable', 'string', 'max:64'],
-            // The receipt is the whole point of recording it here, so unlike a
-            // reviewed upload the OR is mandatory — except for a promissory
-            // note, where no receipt has been issued because no money arrived.
+            // The receipt is the whole point of recording it here, so the OR
+            // number and date are mandatory — the same rule review() applies —
+            // except for a promissory note, where no receipt has been issued
+            // because no money arrived. Not unique, for the reason review()
+            // gives: one receipt can cover a group of participants.
             'or_number' => [
                 'nullable', 'string', 'max:32',
                 Rule::requiredIf(fn () => $method?->isSettlement() ?? false),
-                Rule::unique('payments', 'or_number'),
             ],
-            'or_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'or_date' => [
+                Rule::requiredIf(fn () => $method?->isSettlement() ?? false),
+                'nullable', 'date', 'before_or_equal:today',
+            ],
             // Whoever actually took the money, when HRD is entering it on a
             // field office's behalf. Defaults to the officer doing the entry.
             'collecting_officer_id' => [
@@ -463,6 +485,175 @@ class PaymentController extends Controller
             'success',
             'Payment recorded and verified against '.$registration->user->name.'.'
         );
+    }
+
+    /**
+     * One payment for several participants of one training, from the roster.
+     *
+     * The same fields as record(), entered once — an agency's LDDAP for ten
+     * employees, or one OR issued to a delegation. Each participant still
+     * gets their own payment; see PaymentService::recordForGroup().
+     *
+     * The ids are re-resolved under this training and the viewer's office
+     * scope, so a Field Office cannot record against another office's
+     * participant by adding an id to the post. Ids that do not resolve are
+     * not reported by name, because naming them would confirm they exist.
+     * The PRIME-HRM discount is not offered here: it is an entitlement per
+     * participant, and a group is rarely uniform in it.
+     */
+    public function recordGroup(Request $request, Training $training): RedirectResponse
+    {
+        abort_unless($training->payment_required, 404);
+
+        $method = PaymentMethod::tryFrom((string) $request->input('payment_method'));
+
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['integer'],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:1000000'],
+            'payment_method' => ['required', PaymentMethod::rule($training->accepts_promissory)],
+            'payment_date' => ['required', 'date', 'before_or_equal:today'],
+            'reference_number' => ['nullable', 'string', 'max:64'],
+            'or_number' => [
+                'nullable', 'string', 'max:32',
+                Rule::requiredIf(fn () => $method?->isSettlement() ?? false),
+            ],
+            'or_date' => [
+                Rule::requiredIf(fn () => $method?->isSettlement() ?? false),
+                'nullable', 'date', 'before_or_equal:today',
+            ],
+            'collecting_officer_id' => [
+                'nullable', 'integer',
+                Rule::exists('users', 'id')->where('is_active', true),
+            ],
+            'remarks' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $officeId = $request->user()->scopedFieldOfficeId();
+
+        $registrations = Registration::with(['training', 'payments', 'user'])
+            ->where('training_id', $training->getKey())
+            ->whereIn('id', $validated['ids'])
+            ->when($officeId !== null, fn ($query) => $query->whereHas(
+                'user.profile',
+                fn ($profile) => $profile->where('field_office_id', $officeId)
+            ))
+            ->orderBy('registered_at')
+            ->orderBy('id')
+            ->get();
+
+        $data = collect($validated)->except('ids')->all();
+        $result = PaymentService::recordForGroup($registrations, $request->user(), $data);
+
+        $recorded = count($result['recorded']);
+        $message = $recorded === 0
+            ? 'No payment was recorded.'
+            : sprintf(
+                'Recorded %d payment(s)%s.',
+                $recorded,
+                filled($validated['or_number'] ?? null) ? ' under OR '.$validated['or_number'] : '',
+            );
+
+        if ($result['skipped'] !== []) {
+            $message .= ' Skipped: '.collect($result['skipped'])
+                ->map(fn (string $reason, string $name) => "{$name} ({$reason})")
+                ->implode('; ').'.';
+        }
+
+        return back()->with($recorded === 0 ? 'error' : 'success', $message);
+    }
+
+    /**
+     * Everything that has happened to one participant's fee, oldest first.
+     *
+     * OTRS showed this as a timeline beside each row, and the Field Office
+     * used it to answer "who marked this paid, and when". The entries come
+     * from the audit trail, which only the superadmin can open whole; this
+     * reads the slice about one registration's payments, under the same
+     * office scope as every other money endpoint.
+     *
+     * Payments entered before submissions were logged have no first entry,
+     * so one is made up from the row itself rather than leaving the history
+     * starting at "Marked as paid" with nothing before it.
+     */
+    public function history(Request $request, Registration $registration): JsonResponse
+    {
+        $officeId = $request->user()->scopedFieldOfficeId();
+
+        $registration = Registration::whereKey($registration->getKey())
+            ->when($officeId !== null, fn ($query) => $query->whereHas(
+                'user.profile',
+                fn ($profile) => $profile->where('field_office_id', $officeId)
+            ))
+            ->firstOr(fn () => abort(404));
+
+        $payments = $registration->payments()->orderBy('id')->get();
+
+        $logs = ActivityLog::query()
+            ->where('subject_type', (new Payment)->getMorphClass())
+            ->whereIn('subject_id', $payments->modelKeys())
+            ->where('action', 'like', 'payment.%')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        $labels = [
+            'payment.submitted' => 'Proof submitted',
+            'payment.recorded' => 'Recorded at the counter',
+            'payment.verified' => 'Marked as paid',
+            'payment.rejected' => 'Returned to participant',
+            'payment.resubmitted' => 'Corrected and resubmitted',
+        ];
+
+        $events = collect();
+
+        foreach ($payments as $payment) {
+            $paymentLogs = $logs->where('subject_id', $payment->getKey());
+
+            if (! $paymentLogs->contains(fn (ActivityLog $log) => in_array($log->action, ['payment.submitted', 'payment.recorded'], true))) {
+                $events->push([
+                    'at' => $payment->created_at,
+                    'label' => 'Payment entered',
+                    'by' => null,
+                    'detail' => sprintf('₱%s · %s', number_format((float) $payment->amount, 2), $payment->payment_method->label()),
+                    'tone' => 'neutral',
+                ]);
+            }
+
+            foreach ($paymentLogs as $log) {
+                $properties = $log->properties ?? [];
+                $isNote = $log->action === 'payment.verified' && ! $payment->payment_method->isSettlement();
+
+                $events->push([
+                    'at' => $log->created_at,
+                    'label' => $isNote ? 'Promissory note accepted' : ($labels[$log->action] ?? $log->action),
+                    'by' => $log->causer_name,
+                    'detail' => match ($log->action) {
+                        'payment.verified' => filled($properties['or_number'] ?? null)
+                            ? 'OR '.$properties['or_number'].($payment->or_date ? ' · '.$payment->or_date->format('d M Y') : '')
+                            : null,
+                        'payment.rejected' => $properties['reason'] ?? null,
+                        default => isset($properties['amount'])
+                            ? sprintf('₱%s · %s', number_format((float) $properties['amount'], 2), $payment->payment_method->label())
+                            : null,
+                    },
+                    'tone' => match ($log->action) {
+                        'payment.verified' => 'success',
+                        'payment.rejected' => 'danger',
+                        default => 'neutral',
+                    },
+                ]);
+            }
+        }
+
+        return response()->json([
+            'name' => $registration->user->name,
+            'events' => $events
+                ->sortBy(fn (array $event) => $event['at']?->getTimestamp() ?? 0)
+                ->values()
+                ->map(fn (array $event) => [...$event, 'at' => $event['at']?->format('d M Y, g:i A')])
+                ->all(),
+        ]);
     }
 
     /**
@@ -486,7 +677,7 @@ class PaymentController extends Controller
             'bank_name' => $validated['bank_name'],
             'account_name' => $validated['account_name'],
             'account_number' => $validated['account_number'],
-            'instructions' => $validated['instructions'],
+            'instructions' => $validated['instructions'] ?? null,
             'updated_by' => $request->user()->getKey(),
         ])->save();
 

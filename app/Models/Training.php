@@ -50,7 +50,7 @@ use Illuminate\Support\Collection;
  * @property TrainingStatus $status
  */
 #[Fillable([
-    'title', 'slug', 'training_code', 'description', 'category', 'venue',
+    'title', 'slug', 'training_code', 'description', 'category', 'pillar', 'venue',
     'venue_details', 'meeting_link', 'mode', 'starts_at', 'ends_at', 'duration_days',
     'registration_opens_at', 'registration_closes_at', 'capacity', 'signatory_name',
     'prerequisites', 'target_participants',

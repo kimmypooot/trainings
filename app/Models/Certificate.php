@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * What `casts()` cannot tell Larastan about this model's relations — see
@@ -18,6 +19,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read User $user
  * @property-read Training $training
  * @property-read Registration $registration
+ * @property Carbon|null $revoked_at
+ * @property Carbon|null $generated_at
+ * @property-read User|null $revoker
  */
 #[Fillable([
     'registration_id', 'user_id', 'training_id', 'certificate_number', 'verification_code',
@@ -35,7 +39,23 @@ class Certificate extends Model
             'email_sent_at' => 'datetime',
             'last_downloaded_at' => 'datetime',
             'last_verified_at' => 'datetime',
+            'revoked_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Withdrawn by HRD — see CertificateService::revoke(). A revoked
+     * certificate is still released (the paper exists) but is no longer
+     * valid, and every screen that offers it must say so.
+     */
+    public function isRevoked(): bool
+    {
+        return $this->revoked_at !== null;
+    }
+
+    public function revoker(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'revoked_by');
     }
 
     public function registration(): BelongsTo

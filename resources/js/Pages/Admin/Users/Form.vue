@@ -134,8 +134,10 @@ const submit = () => {
                             class="mt-0.5 size-4 shrink-0 rounded border-csc-line accent-csc-blue"
                         />
                         <span class="leading-relaxed">
-                            Collecting officer — may accept payments, issue official receipts and settle
-                            refunds. A field office account keeps its own office scoping while doing so.
+                            Collecting officer — disburses refunds, so sees a refund payee's full bank
+                            account number. Field Office and Administrator accounts already verify payments
+                            and issue official receipts by role; on any other role this also opens the
+                            Payments screen.
                         </span>
                     </label>
                 </AppCard>

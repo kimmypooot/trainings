@@ -102,7 +102,17 @@ const totals = computed(() => {
                     class="w-full rounded-lg border border-csc-line bg-white px-4 py-2.5 text-sm text-csc-ink focus:border-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue sm:max-w-xs"
                 />
 
-                <AppButton v-if="can.manage" href="/admin/trainings/create" icon="plus">New Training</AppButton>
+                <div class="flex flex-wrap gap-2">
+                    <!--
+                        OTRS's FO Breakdown: participants per training, by field
+                        office. Every staff role may open it; a Field Office
+                        sees its own people only.
+                    -->
+                    <AppButton href="/admin/trainings/breakdown" variant="ghost" icon="building">
+                        Field Office Breakdown
+                    </AppButton>
+                    <AppButton v-if="can.manage" href="/admin/trainings/create" icon="plus">New Training</AppButton>
+                </div>
             </div>
 
             <!--
@@ -181,7 +191,7 @@ const totals = computed(() => {
                 <template v-else>
                     <!-- Table on wide screens; the same rows stack into cards below md -->
                     <div class="hidden overflow-hidden rounded-xl border border-csc-line bg-white md:block">
-                        <table class="w-full text-left text-sm">
+                        <table class="data-table w-full text-left text-sm">
                             <thead class="border-b border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
                                 <tr>
                                     <th scope="col" rowspan="2" class="px-5 py-3 font-semibold text-csc-ink-muted">Training</th>

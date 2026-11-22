@@ -31,6 +31,7 @@ const props = defineProps({
     refundStatuses: { type: Array, default: () => [] },
     refundPipeline: { type: Array, default: () => [] },
     paymentSettings: { type: Object, default: null },
+    canEditPaymentSettings: { type: Boolean, default: false },
 });
 
 const active = ref('payments');
@@ -267,8 +268,8 @@ const submitBulk = () => {
  * holding the official receipt at that moment, and capturing its number then is
  * the only time it is free. Chasing it later means reopening a settled payment.
  *
- * The OR fields stay optional — a promissory note is verified without one,
- * because no receipt exists until the money actually arrives.
+ * The OR number and date are required for real money, and not asked for on a
+ * promissory note, because no receipt exists until the money actually arrives.
  */
 const verifying = ref(null);
 
@@ -419,6 +420,7 @@ const rejectRefund = (refund) => {
                 </button>
 
                 <AppButton
+                    v-if="canEditPaymentSettings"
                     variant="ghost"
                     size="sm"
                     icon="card"
@@ -569,7 +571,7 @@ const rejectRefund = (refund) => {
 
                             <!-- Desktop table -->
                             <div class="-mx-5 hidden overflow-x-auto sm:-mx-6 md:block">
-                                <table class="w-full min-w-200 text-left text-sm">
+                                <table class="data-table w-full min-w-200 text-left text-sm">
                                     <thead class="border-y border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
                                         <tr>
                                             <th scope="col" class="w-10 px-5 py-3">
@@ -677,7 +679,7 @@ const rejectRefund = (refund) => {
                                                 <span v-else class="text-xs text-csc-ink-subtle">—</span>
                                             </td>
                                             <td class="px-5 py-3.5">
-                                                <AppBadge :status="payment.status" />
+                                                <AppBadge :status="payment.status" :label="payment.status_label" />
                                                 <p v-if="payment.rejection_reason" class="mt-1 max-w-48 text-xs text-danger">
                                                     {{ payment.rejection_reason }}
                                                 </p>
@@ -765,7 +767,7 @@ const rejectRefund = (refund) => {
                                                 Charged to: {{ payment.charge_to }}
                                             </p>
                                         </div>
-                                        <AppBadge :status="payment.status" />
+                                        <AppBadge :status="payment.status" :label="payment.status_label" />
                                     </div>
 
                                     <p v-if="payment.rejection_reason" class="mt-3 text-sm text-danger">
@@ -1009,20 +1011,34 @@ const rejectRefund = (refund) => {
             @close="verifying = null"
         >
             <form class="space-y-4" @submit.prevent="submitVerify">
-                <div class="grid gap-4 sm:grid-cols-2">
+                <!--
+                    Required for real money — verifying it issues the receipt,
+                    and the server refuses without both. A promissory note has
+                    no receipt yet, so the fields are not shown for one.
+                -->
+                <div v-if="!verifying?.is_promissory" class="grid gap-4 sm:grid-cols-2">
                     <AppInput
                         v-model="verifyForm.or_number"
                         label="OR number"
-                        hint="Leave blank for a promissory note — there is no receipt yet."
+                        hint="From the official receipt issued for this payment."
                         :error="verifyForm.errors.or_number"
+                        required
                     />
                     <AppInput
                         v-model="verifyForm.or_date"
                         label="OR date"
                         type="date"
                         :error="verifyForm.errors.or_date"
+                        required
                     />
                 </div>
+                <p
+                    v-else
+                    class="rounded-lg border border-csc-line bg-csc-blue-tint/30 p-3 text-sm text-csc-ink-muted"
+                >
+                    This is a promissory note, so no official receipt is issued yet. Record the OR when the
+                    participant actually pays.
+                </p>
 
                 <AppInput
                     v-model="verifyForm.remarks"

@@ -145,7 +145,7 @@ const ratedOn = (assignment) => {
                     description="Participants are asked to evaluate at the end of each training day."
                 />
                 <div v-else class="overflow-x-auto">
-                    <table class="w-full min-w-3xl text-left text-sm">
+                    <table class="data-table w-full min-w-3xl text-left text-sm">
                         <thead class="border-y border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
                             <tr>
                                 <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">

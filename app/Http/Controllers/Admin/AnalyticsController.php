@@ -13,6 +13,7 @@ use App\Models\Payment;
 use App\Models\Profile;
 use App\Models\Registration;
 use App\Models\Training;
+use App\Support\PillarReport;
 use App\Support\ReportScope;
 use App\Support\RevenueService;
 use Carbon\CarbonImmutable;
@@ -548,6 +549,10 @@ class AnalyticsController extends Controller
             'participants' => $registrations->count(),
             'revenue' => $canSeeMoney ? $this->revenueBlock($registrations) : null,
             'breakdown' => $this->breakdownBlock($registrations),
+            'byPillar' => [
+                'rows' => PillarReport::rows($trainings, $registrations),
+                'uniqueTrained' => PillarReport::uniqueTrained($registrations),
+            ],
             // The money earned per month inside the period, so an annual view
             // shows the seasonal shape rather than one lump.
             'byPeriod' => $canSeeMoney ? $this->revenueByPeriod($trainings, $registrations, $scope) : null,

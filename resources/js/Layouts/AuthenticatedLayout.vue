@@ -203,6 +203,17 @@ const navGroups = [
                 roles: STAFF_ROLES,
                 icon: 'certificate',
             },
+            {
+                // Who has attended a Supervisory Development Course — a lookup
+                // across every run, beside the certificate register for the
+                // same reason: the question arrives by phone, about a person,
+                // not about a training.
+                key: 'admin-supervisory',
+                label: 'SDC Monitoring',
+                href: '/admin/supervisory-monitoring',
+                roles: STAFF_ROLES,
+                icon: 'shield',
+            },
         ],
     },
     {

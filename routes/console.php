@@ -45,6 +45,13 @@ Schedule::command('tims:invite-evaluations')->dailyAt('17:30')->withoutOverlappi
  */
 Schedule::command('tims:backup')->dailyAt('02:00')->withoutOverlapping();
 
+/*
+ * Trainings whose last day has passed are marked Completed, as OTRS's nightly
+ * cron did. Just after midnight so yesterday's runs are done by the time the
+ * office opens; the training's status only — see CompleteEndedTrainings.
+ */
+Schedule::command('tims:complete-ended-trainings')->dailyAt('00:30')->withoutOverlapping();
+
 // Sessions IMIS can no longer sign out (it stops tracking them after 30 days).
 Schedule::call(fn () => DB::table('imis_sessions')->where('created_at', '<', now()->subDays(30))->delete())
     ->daily()

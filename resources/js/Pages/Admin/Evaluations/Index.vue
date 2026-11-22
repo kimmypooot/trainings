@@ -95,7 +95,7 @@ const summary = computed(() => {
             </div>
 
             <div v-if="trainings.length" class="overflow-x-auto rounded-xl border border-csc-line bg-white">
-                <table class="w-full min-w-3xl text-left text-sm">
+                <table class="data-table w-full min-w-3xl text-left text-sm">
                     <thead class="border-b border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
                         <tr>
                             <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Training</th>

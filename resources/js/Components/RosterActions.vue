@@ -41,19 +41,16 @@ defineProps({
      * the buttons were a 403 with a click on it: the roster invited a field
      * office to issue a certificate the Commission's HRD alone issues.
      *
-     * Deliberately separate from `canRecordPayment`: collecting is a
-     * designation, not a role, so a field-office officer keeps Record Payment
-     * on a row whose decisions are not theirs to make. Defaults closed —
+     * Payment actions are not here at all — see RosterPayment, which a Field
+     * Office uses on rows whose decisions are not theirs. Defaults closed —
      * a viewer nobody vouched for gets the read-only rendering.
      */
     canManage: { type: Boolean, default: false },
-    /** Whether this viewer may post a counter-payment against this row. */
-    canRecordPayment: { type: Boolean, default: false },
     /** Whether this registration is still in a state that can be given up. */
     cancellable: { type: Boolean, default: false },
 });
 
-defineEmits(['decide', 'complete', 'issue', 'record-payment', 'cancel']);
+defineEmits(['decide', 'complete', 'issue', 'cancel']);
 
 const link = 'rounded text-xs font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue';
 </script>
@@ -118,28 +115,13 @@ const link = 'rounded text-xs font-semibold hover:underline focus-visible:outlin
 
         <span v-else class="text-xs text-csc-ink-subtle">—</span>
 
-        <template v-if="canRecordPayment">
-            <span v-if="layout === 'row'" class="px-2 text-csc-line">|</span>
-            <button type="button" :class="[link, 'text-csc-blue']" @click="$emit('record-payment', registration)">
-                Record Payment
-            </button>
-        </template>
-        <span
-            v-else-if="registration.payment.or_number"
-            class="font-mono text-2xs text-csc-ink-subtle"
-            :class="layout === 'row' ? 'ml-2' : ''"
-            :title="`Paid by ${registration.payment.method}`"
-        >
-            {{ registration.payment.or_number }}
-        </span>
-        <span
-            v-else-if="registration.payment.awaiting_review"
-            class="text-2xs text-warning"
-            :class="layout === 'row' ? 'ml-2' : ''"
-        >
-            Payment awaiting review
-        </span>
-
+        <!--
+            Payment used to live here too — Record Payment, the OR number and
+            "awaiting review". It moved to RosterPayment, the roster's own
+            payment column, when the Field Office's payment desk moved onto
+            the roster; leaving a second copy here would put the same fact in
+            two cells of one row.
+        -->
         <template v-if="cancellable">
             <span v-if="layout === 'row'" class="px-2 text-csc-line">|</span>
             <button type="button" :class="[link, 'text-danger']" @click="$emit('cancel', registration)">

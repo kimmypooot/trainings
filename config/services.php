@@ -42,6 +42,8 @@ return [
         'audience' => env('IMIS_SSO_AUDIENCE', parse_url((string) env('APP_URL'), PHP_URL_HOST).(parse_url((string) env('APP_URL'), PHP_URL_PORT) ? ':'.parse_url((string) env('APP_URL'), PHP_URL_PORT) : '')),
         // Origin that serves IMIS photos; the only host a staff photo is copied from.
         'asset_origin' => env('IMIS_ASSET_ORIGIN'),
+        // Bearer key for the IMIS Executive Dashboard feed (/api/imis/summary); unset = feed off.
+        'feed_key' => env('IMIS_FEED_KEY'),
     ],
 
     'google' => [

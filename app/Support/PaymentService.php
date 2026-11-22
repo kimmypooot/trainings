@@ -212,7 +212,7 @@ class PaymentService
                 ]);
             }
 
-            return Payment::create([
+            $payment = Payment::create([
                 'registration_id' => $locked->getKey(),
                 'user_id' => $locked->user_id,
                 'training_id' => $locked->training_id,
@@ -222,7 +222,77 @@ class PaymentService
                 'payment_date' => $data['payment_date'],
                 'proof_path' => $data['proof_path'] ?? null,
             ]);
+
+            // The first entry in the payment's history. Every later step —
+            // paid, returned, resubmitted — was already logged; the
+            // submission was not, so the roster's history began mid-story.
+            ActivityLogger::record(
+                'payment.submitted',
+                $payment,
+                'Proof of payment submitted for verification.',
+                ['amount' => (float) $payment->amount, 'method' => $payment->payment_method->value],
+                $locked->user,
+            );
+
+            return $payment;
         });
+    }
+
+    /**
+     * One payment covering several participants — an agency settling a group
+     * with one LDDAP, or one official receipt for a delegation.
+     *
+     * OTRS handled this by typing the same OR on each row in turn. Each
+     * participant still gets their own payment, through recordAtCounter(),
+     * so the receipt, the audit entry, the notification and the slot
+     * confirmation are exactly what a single counter payment produces; this
+     * only saves entering the same receipt ten times.
+     *
+     * Deliberately not one transaction. Each recording is its own, with its
+     * own lock, and one participant who turns out to be already paid is
+     * reported and skipped rather than undoing the nine beside them — the
+     * same per-item verdict the scanning station's sync gives. It also means
+     * a participant is never emailed about a payment a later failure rolled
+     * back.
+     *
+     * Two things are skipped rather than recorded over: a participant whose
+     * own proof is waiting (that is a decision on the row, not a payment to
+     * enter on top of it), and anyone who no longer holds a slot.
+     *
+     * @param  iterable<Registration>  $registrations
+     * @param  array<string, mixed>  $data
+     * @return array{recorded: list<string>, skipped: array<string, string>}
+     */
+    public static function recordForGroup(iterable $registrations, User $officer, array $data): array
+    {
+        $recorded = [];
+        $skipped = [];
+
+        foreach ($registrations as $registration) {
+            $registration->loadMissing(['training', 'payments', 'user']);
+            $name = (string) $registration->user->name;
+
+            if (! $registration->status->occupiesSlot()) {
+                $skipped[$name] = 'no longer holds a slot';
+
+                continue;
+            }
+
+            if ($registration->payments->contains(fn (Payment $payment) => $payment->status->isPending())) {
+                $skipped[$name] = 'their own proof is waiting for verification';
+
+                continue;
+            }
+
+            try {
+                self::recordAtCounter($registration, $officer, [...$data, 'prime_hrm_discount' => false]);
+                $recorded[] = $name;
+            } catch (ValidationException $e) {
+                $skipped[$name] = mb_strtolower(rtrim((string) collect($e->errors())->flatten()->first(), '.'));
+            }
+        }
+
+        return ['recorded' => $recorded, 'skipped' => $skipped];
     }
 
     /**
@@ -359,9 +429,9 @@ class PaymentService
          * state inside the transaction; this read hasClearedFee() outside any
          * transaction and then created a row, so two officers recording the
          * same participant's cash at the same moment both passed the check.
-         * The unique index on or_number catches identical receipt numbers, but
-         * two different ones are exactly what two officers at two desks would
-         * enter, and the office would have collected once and recorded twice.
+         * The OR number is no help here — it is deliberately not unique, since
+         * one receipt can cover a group — so the lock is the only thing that
+         * stops the office collecting once and recording twice.
          *
          * The registration is what gets locked rather than the payment, because
          * the thing being guarded is "does this registration already have money
@@ -392,6 +462,17 @@ class PaymentService
                 'payment_date' => $data['payment_date'],
             ]);
         });
+
+        // Distinguishes "taken at the counter" from "submitted by the
+        // participant" in the payment's history; the verification below logs
+        // the receipt.
+        ActivityLogger::record(
+            'payment.recorded',
+            $payment,
+            'Payment recorded at the counter.',
+            ['amount' => (float) $payment->amount, 'method' => $payment->payment_method->value],
+            $officer,
+        );
 
         return self::verify($payment, $officer, $data['remarks'] ?? null, [
             'or_number' => $data['or_number'] ?? null,

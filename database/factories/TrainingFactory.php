@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\Curriculum;
 use App\Enums\TrainingMode;
+use App\Enums\TrainingPillar;
 use App\Enums\TrainingStatus;
 use App\Models\Training;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -26,6 +27,7 @@ class TrainingFactory extends Factory
             'training_code' => 'TRN-'.fake()->unique()->numberBetween(100000, 999999),
             'description' => fake()->paragraph(),
             'category' => fake()->randomElement(Curriculum::cases())->value,
+            'pillar' => fake()->randomElement(TrainingPillar::cases())->value,
             'venue' => fake()->city().' Convention Center',
             'mode' => TrainingMode::FaceToFace,
             'starts_at' => $starts,

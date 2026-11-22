@@ -23,6 +23,14 @@ const props = defineProps({
      */
     padded: { type: Boolean, default: true },
     /*
+     * Let a dropdown inside the card — an AppCombobox's list — hang out past
+     * its edge instead of being cut off at the border. The card clips its
+     * contents by default so a tinted header or footer follows the rounded
+     * corners; a card that holds a picker and no tinted band can drop that.
+     * Same idea as AppModal's `allowOverflow`.
+     */
+    allowOverflow: { type: Boolean, default: false },
+    /*
      * Fold the body away behind its own heading.
      *
      * For a card that is reference rather than work: something a particular
@@ -90,8 +98,11 @@ const bodyId = useId();
 
 <template>
     <section
-        class="overflow-hidden rounded-xl border"
-        :class="tone === 'brand' ? 'border-csc-blue/20 bg-csc-blue text-white' : 'border-csc-line bg-white'"
+        class="rounded-xl border"
+        :class="[
+            allowOverflow ? 'relative z-(--z-raised)' : 'overflow-hidden',
+            tone === 'brand' ? 'border-csc-blue/20 bg-csc-blue text-white' : 'border-csc-line bg-white',
+        ]"
     >
         <!--
             A folded card is the header and nothing else, so the header has to

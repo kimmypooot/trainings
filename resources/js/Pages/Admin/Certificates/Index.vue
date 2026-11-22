@@ -127,10 +127,10 @@ const actionsFor = (certificate) => [
     copied.value === certificate.id
         ? { label: 'Copied', icon: 'check', tone: 'success', onClick: () => copyVerifyUrl(certificate) }
         : { label: 'Copy verify link', icon: 'link', onClick: () => copyVerifyUrl(certificate) },
-    ...(props.can.resend
+    ...(props.can.resend && !certificate.revoked
         ? [{ label: 'Re-send', icon: 'envelope', onClick: () => (resending.value = certificate) }]
         : []),
-    ...(props.can.regenerate
+    ...(props.can.regenerate && !certificate.revoked
         ? [{ label: 'Regenerate PDF', icon: 'refresh', onClick: () => (regenerating.value = certificate) }]
         : []),
 ];
@@ -233,7 +233,7 @@ const actionsFor = (certificate) => [
 
                 <template v-else>
                     <div class="hidden overflow-x-auto rounded-xl border border-csc-line bg-white lg:block">
-                        <table class="w-full text-left text-sm">
+                        <table class="data-table w-full text-left text-sm">
                             <thead class="border-b border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
                                 <tr>
                                     <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Certificate</th>
@@ -254,6 +254,7 @@ const actionsFor = (certificate) => [
                                             {{ certificate.number }}
                                         </Link>
                                         <p class="mt-0.5 text-xs text-csc-ink-subtle">Issued {{ certificate.issued_at }}</p>
+                                        <p v-if="certificate.revoked" class="mt-0.5 text-xs font-semibold text-danger">Revoked</p>
                                     </td>
                                     <td class="px-5 py-3.5">
                                         <p class="font-medium text-csc-ink">{{ certificate.participant }}</p>

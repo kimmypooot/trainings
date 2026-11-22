@@ -42,12 +42,13 @@ enum Role: string
     }
 
     /**
-     * Roles that reach the money screens by virtue of the job itself.
+     * The region-wide money roles: HRD and superadmin.
      *
-     * Everyone else needs the collecting-officer designation — see
-     * User::collectsPayments(), which is the predicate the routes actually
-     * check. Kept as a list here so the two callers agree on who is included
-     * without repeating the pair.
+     * They reach every office's payments by virtue of the job, and they alone
+     * keep the region's bank deposit details (User::managesPaymentSettings()).
+     * The Field Office also handles payments by role, but only within its own
+     * jurisdiction, which is why it is not in this list — see
+     * User::collectsPayments(), the predicate the routes actually check.
      *
      * @return array<int, self>
      */

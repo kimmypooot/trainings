@@ -45,6 +45,9 @@ class CertificateController extends Controller
                 'issued_at' => $registration->certificate->generated_at->format('d M Y'),
                 'url' => route('certificates.download', $registration->certificate),
                 'verify_url' => $registration->certificate->verificationUrl(),
+                // Withdrawn by HRD: still listed, so the participant is not
+                // left wondering where it went, but no longer downloadable.
+                'revoked' => $registration->certificate->isRevoked(),
             ])->values()->all(),
         ]);
     }
@@ -59,7 +62,7 @@ class CertificateController extends Controller
     public function download(Request $request, Certificate $certificate): StreamedResponse
     {
         abort_unless($certificate->user_id === $request->user()->getKey(), 403);
-        abort_unless($certificate->isReleased(), 404);
+        abort_unless($certificate->isReleased() && ! $certificate->isRevoked(), 404);
 
         // The record can outlive its file — seeded data carries a path with no
         // PDF behind it, and a purged storage directory does the same. Without

@@ -77,6 +77,7 @@ class CertificateController extends Controller
                 'verifications' => $certificate->verification_count,
                 'downloads' => $certificate->download_count,
                 'last_verified_at' => $certificate->last_verified_at?->diffForHumans(),
+                'revoked' => $certificate->isRevoked(),
                 // The public URL printed on the document, so staff can check
                 // what a caller is looking at without leaving the page.
                 'verify_url' => $certificate->verificationUrl(),
@@ -153,6 +154,11 @@ class CertificateController extends Controller
                 // to an external QR service with a certificate code in the URL.
                 'qr' => QrCodeBuilder::dataUri($certificate->verificationUrl(), size: 320),
                 'is_released' => $certificate->isReleased(),
+                'revoked' => $certificate->isRevoked() ? [
+                    'at' => $certificate->revoked_at?->format('d M Y, g:i A'),
+                    'by' => $certificate->revoker?->name,
+                    'reason' => $certificate->revocation_reason,
+                ] : null,
             ],
             // Newest first, and capped: this is a "who has been asking lately"
             // panel, not an export. A certificate that has been checked
@@ -176,7 +182,14 @@ class CertificateController extends Controller
             // an already-issued document rather than issuing a new one — so
             // one gate serves both rather than a second copy of the same role
             // list drifting from it.
-            'can' => ['resend' => $this->mayResend($request), 'regenerate' => $this->mayResend($request)],
+            // A revoked certificate is neither re-sent nor regenerated — both
+            // would put a withdrawn document back in somebody's hands. Revoking
+            // is HRD's, like releasing: the routes say so.
+            'can' => [
+                'resend' => $this->mayResend($request) && ! $certificate->isRevoked(),
+                'regenerate' => $this->mayResend($request) && ! $certificate->isRevoked(),
+                'revoke' => $request->user()->role->managesTrainings() && ! $certificate->isRevoked(),
+            ],
         ]);
     }
 
@@ -235,7 +248,7 @@ class CertificateController extends Controller
     {
         $this->authorizeCertificate($request, $certificate);
 
-        abort_unless($certificate->isReleased(), 404);
+        abort_unless($certificate->isReleased() && ! $certificate->isRevoked(), 404);
 
         $certificate->loadMissing('user');
         $certificate->user->notify(new CertificateReleased($certificate));
@@ -264,6 +277,26 @@ class CertificateController extends Controller
         return back()->with(
             'success',
             "Certificate {$certificate->certificate_number} PDF regenerated."
+        );
+    }
+
+    /**
+     * Withdraw an issued certificate — see CertificateService::revoke().
+     * HRD's alone, like releasing one; the route group says so.
+     */
+    public function revoke(Request $request, Certificate $certificate): RedirectResponse
+    {
+        $this->authorizeCertificate($request, $certificate);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+        ]);
+
+        CertificateService::revoke($certificate, $request->user(), $validated['reason']);
+
+        return back()->with(
+            'success',
+            "Certificate {$certificate->certificate_number} revoked. The verify page now reports it as no longer valid."
         );
     }
 

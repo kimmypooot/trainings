@@ -38,7 +38,7 @@ const printResult = () => window.print();
 </script>
 
 <template>
-    <Head :title="`Certificate ${certificate.number} verified`">
+    <Head :title="certificate.revoked ? `Certificate ${certificate.number} revoked` : `Certificate ${certificate.number} verified`">
         <!--
             Verification results are records about a named person. They are
             public by design — anyone holding the document may check it — but
@@ -101,7 +101,12 @@ const printResult = () => window.print();
                 to green ink on white inside a green rule instead.
             -->
             <div
-                class="verify-rise flex items-start gap-4 rounded-t-2xl bg-success px-6 py-6 text-white sm:items-center sm:px-8 print:rounded-none print:border print:border-success print:bg-white print:text-success"
+                class="verify-rise flex items-start gap-4 rounded-t-2xl px-6 py-6 text-white sm:items-center sm:px-8 print:rounded-none print:border print:bg-white"
+                :class="
+                    certificate.revoked
+                        ? 'bg-danger print:border-danger print:text-danger'
+                        : 'bg-success print:border-success print:text-success'
+                "
             >
                 <!--
                     The mark, drawn rather than stamped out whole.
@@ -136,10 +141,18 @@ const printResult = () => window.print();
                             cx="16"
                             cy="16"
                             r="13"
-                            class="verify-draw text-white print:text-success"
+                            class="verify-draw text-white"
+                            :class="certificate.revoked ? 'print:text-danger' : 'print:text-success'"
                             style="--draw-length: 82; --delay: 0.15s"
                         />
                         <path
+                            v-if="certificate.revoked"
+                            d="M11 11l10 10M21 11L11 21"
+                            class="verify-draw text-white print:text-danger"
+                            style="--draw-length: 29; --delay: 0.55s"
+                        />
+                        <path
+                            v-else
                             d="M10 16.5l4.2 4.2L22.5 12"
                             class="verify-draw text-white print:text-success"
                             style="--draw-length: 18; --delay: 0.55s"
@@ -148,13 +161,27 @@ const printResult = () => window.print();
                 </span>
                 <div class="min-w-0">
                     <p class="verify-rise text-xl font-semibold tracking-tight sm:text-2xl" style="--delay: 0.1s">
-                        Certificate verified
+                        {{ certificate.revoked ? 'Certificate revoked' : 'Certificate verified' }}
                     </p>
+                    <!--
+                        A revoked certificate still verifies as *ours* — the
+                        record is found — but says it is no longer valid. The
+                        reason is the office's and is not printed here.
+                    -->
                     <p
                         class="verify-rise mt-1 text-sm leading-relaxed text-white/90 print:text-csc-ink-muted"
                         style="--delay: 0.18s"
                     >
-                        This certificate appears in the records of the {{ office.name }}.
+                        <template v-if="certificate.revoked">
+                            This certificate was issued by the {{ office.name }} but was withdrawn<template v-if="certificate.revoked.at">
+                            on {{ certificate.revoked.at }}</template>. It is no longer valid.
+                        </template>
+                        <template v-else>
+                            This certificate appears in the records of the {{ office.name }}.
+                        </template>
+                        <template v-if="certificate.legacy">
+                            It was issued through the office's previous training system (OTRS).
+                        </template>
                     </p>
                 </div>
             </div>
@@ -227,13 +254,13 @@ const printResult = () => window.print();
                                     – {{ certificate.ends_at }}
                                 </template>
                             </dd>
-                            <dd class="mt-0.5 text-sm text-csc-ink-muted">
+                            <dd v-if="certificate.duration_days" class="mt-0.5 text-sm text-csc-ink-muted">
                                 {{ certificate.duration_days }}
                                 {{ certificate.duration_days === 1 ? 'day' : 'days' }}
                             </dd>
                         </div>
 
-                        <div class="verify-rise" style="--delay: 0.6s">
+                        <div v-if="certificate.venue" class="verify-rise" style="--delay: 0.6s">
                             <dt class="flex items-center gap-1.5 text-2xs font-semibold tracking-widest text-csc-ink-subtle uppercase">
                                 <AppIcon name="map-pin" size="sm" class="text-csc-blue/50" />
                                 Venue
@@ -256,7 +283,7 @@ const printResult = () => window.print();
                             <dd class="mt-0.5 text-sm text-csc-ink-muted">Issued {{ certificate.issued_at }}</dd>
                         </div>
 
-                        <div class="verify-rise" style="--delay: 0.72s">
+                        <div v-if="certificate.code" class="verify-rise" style="--delay: 0.72s">
                             <dt class="flex items-center gap-1.5 text-2xs font-semibold tracking-widest text-csc-ink-subtle uppercase">
                                 <AppIcon name="qr" size="sm" class="text-csc-blue/50" />
                                 Verification code

@@ -6,6 +6,7 @@ use App\Enums\AttendanceStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\RegistrationStatus;
+use App\Enums\Role;
 use App\Enums\SupervisoryDocumentStatus;
 use App\Http\Controllers\Concerns\ManagesRosterDecisions;
 use App\Http\Controllers\Controller;
@@ -158,9 +159,11 @@ class RosterController extends Controller
                     || $option['value'] !== PaymentMethod::Promissory->value
             )),
             /*
-             * Everyone designated to collect, whatever their role — which is
-             * the point of the designation: a field office's own officer is a
-             * field-office user, and is exactly who gets named on the receipt.
+             * Every Field Office account, plus anyone else designated to
+             * collect — the same people User::collectsPayments() lets take
+             * money at a field office, and exactly who gets named on the
+             * receipt. Admin and superadmin are not listed unless designated:
+             * they collect by role but are rarely the hand on the cash.
              *
              * Scoped like every other list on this page. A field office naming
              * who took the money is naming one of its own — an officer three
@@ -173,7 +176,9 @@ class RosterController extends Controller
              * officer, which is the case the field exists for.
              */
             'collectingOfficers' => User::query()
-                ->where('is_collecting_officer', true)
+                ->where(fn ($query) => $query
+                    ->where('is_collecting_officer', true)
+                    ->orWhere('role', Role::FieldOffice->value))
                 ->where('is_active', true)
                 ->when($officeId !== null, fn ($query) => $query->where('field_office_id', $officeId))
                 ->orderBy('name')
@@ -236,6 +241,12 @@ class RosterController extends Controller
                     ->all(),
                 'evaluation' => $registrations
                     ->countBy(fn (Registration $r) => RosterFilter::evaluationState($r))
+                    ->put('all', $registrations->count())
+                    ->all(),
+                // The payment chips — the Field Office's "who still owes" list,
+                // which OTRS kept on its own unpaid-participants page.
+                'payment' => $registrations
+                    ->countBy(fn (Registration $r) => RosterFilter::paymentState($r))
                     ->put('all', $registrations->count())
                     ->all(),
                 // Keyed the same way, but counted only over the participants
@@ -356,20 +367,7 @@ class RosterController extends Controller
                 // Drives the "fee outstanding" note where a promissory note is
                 // still standing in for the money.
                 'fee_cleared' => $registration->hasClearedFee(),
-                // What the office holds against this registration. `settled`
-                // and `cleared` differ by exactly one case — a promissory note
-                // settles the slot without clearing the money — and the roster
-                // needs both: one decides whether to offer the counter-payment
-                // dialog, the other whether a certificate can be issued.
-                'payment' => [
-                    'settled' => $registration->hasSettledFee(),
-                    'or_number' => $registration->payments
-                        ->firstWhere('status', PaymentStatus::Verified)?->or_number,
-                    'method' => $registration->payments
-                        ->firstWhere('status', PaymentStatus::Verified)?->payment_method->label(),
-                    'awaiting_review' => $registration->payments
-                        ->contains(fn (Payment $payment) => $payment->status->isPending()),
-                ],
+                'payment' => $this->paymentRow($registration),
             ]),
             'summary' => [
                 'active' => $registrations->filter(fn (Registration $r) => $r->status->occupiesSlot())->count(),
@@ -635,6 +633,62 @@ class RosterController extends Controller
      *
      * Only verified payments count — a pending upload is a claim, not money.
      *
+     * One participant's fee, as the roster's payment column shows it.
+     *
+     * Everything the Field Office needs to decide on the row itself, the way
+     * OTRS's proof-of-payment screen let it: the state, the receipt once
+     * there is one, and — while a submission is waiting — what was sent and
+     * the link to the proof. `pending.id` is what the row's Mark as paid and
+     * Return post to; they go through the same review endpoint the payments
+     * queue uses, so the two screens cannot disagree about what verifying is.
+     *
+     * `settled` and `cleared` differ by exactly one case — a promissory note
+     * settles the slot without clearing the money — and the page needs both.
+     *
+     * @return array<string, mixed>
+     */
+    private function paymentRow(Registration $registration): array
+    {
+        $payments = $registration->payments->sortByDesc('id');
+        $state = RosterFilter::paymentState($registration);
+
+        $pending = $payments->first(fn (Payment $payment) => $payment->status->isPending());
+        $accepted = $payments
+            ->filter(fn (Payment $payment) => $payment->status === PaymentStatus::Verified)
+            ->sortByDesc(fn (Payment $payment) => $payment->payment_method->isSettlement())
+            ->first();
+        // Only worth saying while it is still the latest word: a returned
+        // payment the participant has since replaced is history, not news.
+        $returned = $state === 'unpaid'
+            ? $payments->first(fn (Payment $payment) => $payment->status === PaymentStatus::Rejected)
+            : null;
+
+        return [
+            'state' => $state,
+            'state_label' => RosterFilter::PAYMENT_STATES[$state],
+            'settled' => $registration->hasSettledFee(),
+            'cleared' => $registration->hasClearedFee(),
+            'awaiting_review' => $pending !== null,
+            'or_number' => $accepted?->or_number,
+            'or_date' => $accepted?->or_date?->format('d M Y'),
+            'method' => $accepted?->payment_method->label(),
+            'amount' => $accepted ? (float) $accepted->amount : null,
+            'returned_reason' => $returned?->rejection_reason,
+            'has_history' => $payments->isNotEmpty(),
+            'pending' => $pending ? [
+                'id' => $pending->id,
+                'amount' => (float) $pending->amount,
+                'method' => $pending->payment_method->label(),
+                'is_promissory' => ! $pending->payment_method->isSettlement(),
+                'reference_number' => $pending->reference_number,
+                'payment_date' => $pending->payment_date->format('d M Y'),
+                'submitted' => $pending->created_at->diffForHumans(),
+                'proof_url' => $pending->proof_path ? route('payments.proof', $pending) : null,
+            ] : null,
+        ];
+    }
+
+    /**
      * The evaluation posters for this run, one row per training day.
      *
      * The board comes from SmeEvaluationService so the panel, the printable

@@ -371,7 +371,7 @@ const exportUrl = computed(() => {
                     </div>
 
                     <div class="-mx-5 overflow-x-auto sm:-mx-6">
-                        <table class="w-full min-w-200 text-left text-sm">
+                        <table class="data-table w-full min-w-200 text-left text-sm">
                             <thead class="border-y border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
                                 <tr>
                                     <th scope="col" class="w-10 px-5 py-3 sm:px-6 print:hidden">

@@ -403,7 +403,7 @@ const clearFilters = () => {
                     <template v-else>
                         <!-- Table above md, cards below: the same action set either way. -->
                         <div class="hidden overflow-x-auto md:block">
-                            <table class="w-full text-left text-sm">
+                            <table class="data-table w-full text-left text-sm">
                                 <thead>
                                     <tr
                                         class="border-b border-csc-line text-xs uppercase tracking-wide text-csc-ink-subtle"

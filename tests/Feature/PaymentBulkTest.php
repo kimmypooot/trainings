@@ -161,10 +161,10 @@ class PaymentBulkTest extends TestCase
     {
         $note = $this->note($this->training());
 
-        // Field office rather than admin: admin is in Role::financial() and
-        // therefore collects by virtue of the role, so it would prove nothing.
+        // Management: admin and the Field Office both collect by virtue of the
+        // role, so either would prove nothing.
         $clerk = User::factory()->create([
-            'role' => Role::FieldOffice,
+            'role' => Role::Management,
             'profile_completed_at' => now(),
             'is_collecting_officer' => false,
         ])->refresh();

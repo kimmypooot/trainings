@@ -10,6 +10,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail as MustVerifyEmailContract;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -28,6 +29,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $last_login_at
  * @property-read Profile|null $profile
  * @property-read FieldOffice|null $fieldOffice
+ * @property-read EloquentCollection<int, Registration> $registrations
  *
  * Larastan reads casts from the `$casts` property, not from the `casts()`
  * method this model uses, so it falls back to the column type and every
@@ -78,21 +80,46 @@ class User extends Authenticatable implements MustVerifyEmailContract
     }
 
     /**
-     * Whether this staff member is designated to collect money.
+     * Whether this staff member handles payments.
      *
-     * A designation, not a role — which is how v1 has it, and the only shape
-     * that fits the office: a field office's collecting officer is a
-     * field-office user who has been designated, and must keep their office
-     * scoping while doing it. Admins and superadmins carry the ability by
-     * virtue of their role, as they do everywhere else.
+     * By role for the Field Office, HRD and superadmin; by designation for
+     * anyone else. The Field Office used to need the designation too, which is
+     * how v1 had it, and in practice it was a step that failed silently: an
+     * office whose account was never ticked had no Payments menu at all, its
+     * participants' proof sat in "Awaiting Verification", and nothing told
+     * anybody why. The office's own process is that the Field Office — its
+     * head, a caretaker or a concurrent director, and the users assigned to
+     * it — verifies payments within its jurisdiction, so the role now says so.
+     * The scoping is unchanged: `scopedFieldOfficeId()` still narrows every
+     * money screen, proof and decision endpoint to its own participants.
      *
-     * Nothing checks the retired collecting-officer role any more; accounts
-     * that still hold it were given this flag by migration and show up in the
-     * Users screen for reassignment.
+     * Two things stay narrower than this on purpose: the full refund account
+     * number (seesBankDetails(), still the designation) and the region's bank
+     * deposit details (managesPaymentSettings(), HRD only). Nothing checks the
+     * retired collecting-officer role any more; accounts that still hold it
+     * were given the flag by migration and show up in the Users screen for
+     * reassignment.
      */
     public function collectsPayments(): bool
     {
-        return $this->is_collecting_officer || in_array($this->role, Role::financial(), true);
+        return $this->is_collecting_officer
+            || $this->role === Role::FieldOffice
+            || in_array($this->role, Role::financial(), true);
+    }
+
+    /**
+     * Whether this user may change the bank account participants pay into.
+     *
+     * One row for the whole region, printed on every payment prompt and every
+     * approval notification, so it is HRD's to keep rather than every account
+     * that verifies payments. It used to sit behind collectsPayments() alone,
+     * which already let any designated collector rewrite it; once the Field
+     * Office handled payments by role, that would have made the region's
+     * account number editable from every office.
+     */
+    public function managesPaymentSettings(): bool
+    {
+        return in_array($this->role, Role::financial(), true);
     }
 
     /**

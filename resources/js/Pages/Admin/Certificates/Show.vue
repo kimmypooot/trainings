@@ -6,6 +6,7 @@ import AppAlert from '@/Components/AppAlert.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppConfirmModal from '@/Components/AppConfirmModal.vue';
+import AppPromptModal from '@/Components/AppPromptModal.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
 import AppStatTile from '@/Components/AppStatTile.vue';
 
@@ -47,6 +48,26 @@ const regenerate = () => {
                 regenerateProcessing.value = false;
                 regenerating.value = false;
             },
+        }
+    );
+};
+
+/*
+ * Withdrawing the certificate. Final — see CertificateService::revoke() — so
+ * it asks for the reason the trail will carry, and says what changes.
+ */
+const revoking = ref(false);
+const revokeProcessing = ref(false);
+
+const revoke = (reason) => {
+    revokeProcessing.value = true;
+    router.post(
+        `/admin/certificates/${props.certificate.id}/revoke`,
+        { reason },
+        {
+            preserveScroll: true,
+            onSuccess: () => (revoking.value = false),
+            onFinish: () => (revokeProcessing.value = false),
         }
     );
 };
@@ -113,7 +134,23 @@ const details = [
                             >
                                 Regenerate PDF
                             </AppButton>
+                            <AppButton
+                                v-if="can.revoke"
+                                size="sm"
+                                variant="ghost"
+                                class="text-danger"
+                                @click="revoking = true"
+                            >
+                                Revoke
+                            </AppButton>
                         </div>
+
+                        <AppAlert v-if="certificate.revoked" tone="danger" class="mt-4">
+                            Revoked {{ certificate.revoked.at }}<template v-if="certificate.revoked.by">
+                                by {{ certificate.revoked.by }}</template>. Reason: {{ certificate.revoked.reason }}.
+                            The verify page reports this certificate as no longer valid, and the participant can
+                            no longer download it.
+                        </AppAlert>
                     </div>
 
                     <!--
@@ -156,7 +193,7 @@ const details = [
                 :padded="verifications.length > 0"
             >
                 <div v-if="verifications.length" class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
+                    <table class="data-table w-full text-left text-sm">
                         <thead class="border-b border-csc-line text-xs uppercase">
                             <tr>
                                 <th scope="col" class="py-2 pr-4 font-semibold text-csc-ink-muted">When</th>
@@ -205,6 +242,18 @@ const details = [
             :processing="regenerateProcessing"
             @confirm="regenerate"
             @close="regenerating = false"
+        />
+
+        <AppPromptModal
+            :open="revoking"
+            title="Revoke this certificate?"
+            :description="`For a certificate that should never have been issued to ${certificate.participant}. The record is kept, but the verify page will say it is no longer valid and the participant can no longer download it. This cannot be undone — to correct a misspelled name, regenerate the PDF instead.`"
+            label="Reason (kept on the record, not shown publicly)"
+            confirm-label="Revoke certificate"
+            :min-length="5"
+            :processing="revokeProcessing"
+            @confirm="revoke"
+            @close="revoking = false"
         />
     </AuthenticatedLayout>
 </template>

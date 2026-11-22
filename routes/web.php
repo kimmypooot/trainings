@@ -27,10 +27,13 @@ use App\Http\Controllers\Admin\ScanLinkController as AdminScanLinkController;
 use App\Http\Controllers\Admin\ScannerController;
 use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\Admin\SubjectMatterExpertController as AdminSubjectMatterExpertController;
+use App\Http\Controllers\Admin\SupervisoryMonitoringController as AdminSupervisoryMonitoringController;
+use App\Http\Controllers\Admin\TrainingBreakdownController as AdminTrainingBreakdownController;
 use App\Http\Controllers\Admin\TrainingController as AdminTrainingController;
 use App\Http\Controllers\Admin\UndoController as AdminUndoController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\AgencyRequestController;
+use App\Http\Controllers\Api\ImisSummaryController;
 use App\Http\Controllers\Auth\ChangePasswordController;
 use App\Http\Controllers\Auth\EmailChangeController;
 use App\Http\Controllers\Auth\EmailVerificationController;
@@ -47,6 +50,7 @@ use App\Http\Controllers\EvaluationController;
 use App\Http\Controllers\EvaluationScanController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LegacyCertificateController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PhysicalOrRequestController;
@@ -150,6 +154,16 @@ Route::post('/verify', [CertificateVerificationController::class, 'lookup'])
 Route::get('/verify/{code}', [CertificateVerificationController::class, 'show'])
     ->middleware('throttle:30,1')
     ->name('certificates.verify');
+
+/*
+ * The address OTRS printed in the QR code of every certificate it issued. The
+ * path is OTRS's own, `.php` and all, because it is what is on the paper; the
+ * old host is pointed here at cut-over (docs/deployment.md) and the record
+ * comes from tims:import-otrs-certificates. Throttled like the route above.
+ */
+Route::get('/verify-certificate.php', [LegacyCertificateController::class, 'show'])
+    ->middleware('throttle:30,1')
+    ->name('certificates.verify-legacy');
 
 /*
  * The public attendance station.
@@ -333,6 +347,8 @@ Route::get('/sso', [ImisSsoController::class, 'show'])->middleware('throttle:30,
 Route::post('/sso', [ImisSsoController::class, 'store'])->middleware('throttle:30,1')->name('sso.store');
 // IMIS signs the person out of TIMS when they sign out of IMIS.
 Route::post('/sso/logout', ImisSsoLogoutController::class)->middleware('throttle:60,1')->name('sso.logout');
+// The IMIS Executive Dashboard pulls TIMS's totals (bearer key; see ImisSummaryController).
+Route::get('/api/imis/summary', ImisSummaryController::class)->middleware('throttle:30,1')->name('imis.summary');
 
 Route::get('/auth/google', [GoogleController::class, 'redirect'])->name('auth.google');
 Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name('auth.google.callback');
@@ -478,6 +494,15 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
         });
 
         Route::get('/trainings', [AdminTrainingController::class, 'index'])->name('trainings.index');
+        /*
+         * Participants per training, by field office — OTRS's FO Breakdown,
+         * behind a button on the trainings list. A lookup, so open to every
+         * staff role; a Field Office's counts are forced to its own office.
+         * Declared before any /trainings/{training} GET so the word is never
+         * read as a training id.
+         */
+        Route::get('/trainings/breakdown', [AdminTrainingBreakdownController::class, 'index'])
+            ->name('trainings.breakdown');
         Route::get('/trainings/{training}/roster', [RosterController::class, 'show'])
             ->name('trainings.roster');
 
@@ -627,11 +652,13 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
         });
 
         /*
-         * Money is the designated collecting officer's remit, shared with HRD
-         * leadership. Gated on the designation rather than a role — see
-         * EnsureUserCollectsPayments — because a field office's collecting
-         * officer is a field-office user, and has to keep their office scoping
-         * while taking payments. This is the only group in the file that is not
+         * Money is the Field Office's remit within its jurisdiction, and HRD's
+         * across the region. Gated on User::collectsPayments() rather than a
+         * role list — see EnsureUserCollectsPayments — because the
+         * collecting-officer designation can still open it to a role that does
+         * not carry it by job. The Field Office keeps its office scoping
+         * throughout: every endpoint here re-resolves its model under
+         * scopedFieldOfficeId(). This is the only group in the file that is not
          * a role list, which is why it names its own middleware.
          */
         Route::middleware(EnsureUserCollectsPayments::class)->group(function () {
@@ -648,10 +675,11 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
                 ->name('payments.bulk');
             Route::post('/refunds/{refundRequest}/review', [AdminPaymentController::class, 'reviewRefund'])
                 ->name('refunds.review');
-            // The bank account participants are told to deposit into. Held by
-            // the same roles that handle money, because the account is where
-            // the money goes.
+            // The bank account participants are told to deposit into. One row
+            // for the whole region, so HRD's alone rather than every account
+            // that verifies payments — see User::managesPaymentSettings().
             Route::post('/payments/settings', [AdminPaymentController::class, 'updateSettings'])
+                ->middleware(EnsureUserIsStaff::class.':admin|superadmin')
                 ->name('payments.settings');
             /*
              * Money taken over the counter, ported from v1's payment-actions.
@@ -663,6 +691,16 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
              */
             Route::post('/registrations/{registration}/payment', [AdminPaymentController::class, 'record'])
                 ->name('registrations.payment');
+            /*
+             * The roster's two OTRS carry-overs. One receipt entered once for
+             * several participants (an agency's LDDAP for a group), and one
+             * participant's payment timeline. Both re-resolve what they touch
+             * under the field-office scope, like record() above.
+             */
+            Route::post('/trainings/{training}/payments/group', [AdminPaymentController::class, 'recordGroup'])
+                ->name('trainings.payments.group');
+            Route::get('/registrations/{registration}/payment-history', [AdminPaymentController::class, 'history'])
+                ->name('registrations.payment-history');
         });
 
         /*
@@ -910,8 +948,14 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
                 ->name('exports.participants');
             Route::get('/exports/certificates', [AdminExportController::class, 'certificates'])
                 ->name('exports.certificates');
+            Route::get('/exports/supervisory', [AdminExportController::class, 'supervisory'])
+                ->name('exports.supervisory');
             Route::get('/exports/registrations', [AdminExportController::class, 'registrations'])
                 ->name('exports.registrations');
+            // The Field Office Breakdown as a spreadsheet — the same filters,
+            // the same forced office scope, every matching training.
+            Route::get('/exports/trainings-breakdown', [AdminExportController::class, 'trainingsBreakdown'])
+                ->name('exports.trainings-breakdown');
             // One participant's whole record, for when someone asks what they have
             // attended. Office-scoped in the controller like the directory itself.
             Route::get('/exports/participants/{user}/history', [AdminExportController::class, 'participantHistory'])
@@ -938,6 +982,11 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
                 ->name('exports.reports.revenue');
             Route::get('/exports/reports/breakdown', [AdminExportController::class, 'breakdownReport'])
                 ->name('exports.reports.breakdown');
+            // Civil servants trained per training pillar — what the Civil
+            // Service Institute asks the office to report. Counts only, no
+            // participant detail, but scoped like the rest all the same.
+            Route::get('/exports/reports/pillars', [AdminExportController::class, 'pillarReport'])
+                ->name('exports.reports.pillars');
         });
 
         /*
@@ -983,12 +1032,29 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
         Route::get('/certificates/{certificate}', [AdminCertificateController::class, 'show'])
             ->name('certificates.show');
 
+        /*
+         * Supervisory and leadership monitoring: who has attended a
+         * Supervisory Development Course or a Leadership and Management run,
+         * and which ones. A lookup like the certificate register beside it —
+         * open to every staff role, scoped by office inside the controller,
+         * and it changes nothing.
+         */
+        Route::get('/supervisory-monitoring', [AdminSupervisoryMonitoringController::class, 'index'])
+            ->name('supervisory.index');
+
         Route::middleware(EnsureUserIsStaff::class.':admin|superadmin|field-office')->group(function () {
             Route::post('/certificates/{certificate}/resend', [AdminCertificateController::class, 'resend'])
                 ->name('certificates.resend');
             Route::post('/certificates/{certificate}/regenerate', [AdminCertificateController::class, 'regenerate'])
                 ->name('certificates.regenerate');
         });
+
+        // Withdrawing a certificate is HRD's, like issuing one — narrower than
+        // resend and regenerate above, which correct a document rather than
+        // take it back.
+        Route::post('/certificates/{certificate}/revoke', [AdminCertificateController::class, 'revoke'])
+            ->middleware(EnsureUserIsStaff::class.':admin|superadmin')
+            ->name('certificates.revoke');
     });
 
 // The profile form sits outside the completeness gate, or it would redirect to itself.
