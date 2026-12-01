@@ -46,6 +46,7 @@ use App\Http\Controllers\EvaluationController;
 use App\Http\Controllers\EvaluationScanController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\ImisSummaryController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PhysicalOrRequestController;
@@ -194,6 +195,10 @@ Route::get('/terms-of-service', fn () => Inertia::render('Legal/TermsOfService')
  * report a barrier, and that has to be a page, not a promise in a policy PDF.
  */
 Route::get('/accessibility', fn () => Inertia::render('Legal/Accessibility'))->name('accessibility');
+
+// The IMIS Executive Dashboard feed (../new-imis docs/executive-feed.md): its
+// own bearer-token check (IMIS_FEED_KEY), not an IMIS session.
+Route::get('/api/imis/summary', ImisSummaryController::class)->middleware('throttle:30,1')->name('imis.summary');
 
 // The maintenance notice, rendered standalone. The page is normally served by
 // EnsureSiteIsAvailable with a 503, but the route keeps the same page directly
