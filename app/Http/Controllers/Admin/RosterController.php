@@ -159,11 +159,10 @@ class RosterController extends Controller
                     || $option['value'] !== PaymentMethod::Promissory->value
             )),
             /*
-             * Every Field Office account, plus anyone else designated to
-             * collect — the same people User::collectsPayments() lets take
-             * money at a field office, and exactly who gets named on the
-             * receipt. Admin and superadmin are not listed unless designated:
-             * they collect by role but are rarely the hand on the cash.
+             * Every Field Office account — the people who take money at a
+             * field office, and exactly who gets named on the receipt. Admin
+             * and superadmin collect by role too but are rarely the hand on
+             * the cash, so they are not listed.
              *
              * Scoped like every other list on this page. A field office naming
              * who took the money is naming one of its own — an officer three
@@ -176,9 +175,7 @@ class RosterController extends Controller
              * officer, which is the case the field exists for.
              */
             'collectingOfficers' => User::query()
-                ->where(fn ($query) => $query
-                    ->where('is_collecting_officer', true)
-                    ->orWhere('role', Role::FieldOffice->value))
+                ->where('role', Role::FieldOffice->value)
                 ->where('is_active', true)
                 ->when($officeId !== null, fn ($query) => $query->where('field_office_id', $officeId))
                 ->orderBy('name')

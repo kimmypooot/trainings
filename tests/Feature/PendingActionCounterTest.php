@@ -39,14 +39,10 @@ class PendingActionCounterTest extends TestCase
         Storage::fake('local');
     }
 
-    /** Field-office staff carrying the collecting-officer designation. */
+    /** Field-office staff, who handle their office's payments by role. */
     private function collector(): User
     {
-        $user = $this->staff(Role::FieldOffice);
-
-        $user->forceFill(['is_collecting_officer' => true])->save();
-
-        return $user;
+        return $this->staff(Role::FieldOffice);
     }
 
     private function staff(Role $role = Role::Admin, ?FieldOffice $office = null): User

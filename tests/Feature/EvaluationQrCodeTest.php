@@ -441,7 +441,7 @@ class EvaluationQrCodeTest extends TestCase
     {
         [, $training] = $this->scenario();
 
-        foreach ([Role::Management, Role::FieldOffice, Role::CollectingOfficer] as $role) {
+        foreach ([Role::Management, Role::FieldOffice] as $role) {
             $this->actingAs(User::factory()->create(['role' => $role]))
                 ->post("/admin/trainings/{$training->id}/evaluation-codes")
                 ->assertForbidden();

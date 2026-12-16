@@ -79,7 +79,7 @@ describe('the staff guide', () => {
      * superadmin. HRD runs the office and still does not administer the system.
      */
     it('keeps the system section away from every other role', () => {
-        for (const role of ['admin', 'management', 'field-office', 'collecting-officer']) {
+        for (const role of ['admin', 'management', 'field-office']) {
             expect(sectionsFor({ role, collects_payments: true })).not.toContain('system');
         }
     });
@@ -125,13 +125,13 @@ describe('the staff guide', () => {
      * the point. A role that could not see them would see only its own lane.
      */
     it('gives every staff role the process maps', () => {
-        for (const role of ['field-office', 'collecting-officer', 'admin', 'management', 'superadmin']) {
+        for (const role of ['field-office', 'admin', 'management', 'superadmin']) {
             expect(sectionsFor({ role, collects_payments: false })).toContain('process-maps');
         }
     });
 
     it('leaves nobody with an empty guide', () => {
-        for (const role of ['superadmin', 'admin', 'management', 'field-office', 'collecting-officer']) {
+        for (const role of ['superadmin', 'admin', 'management', 'field-office']) {
             expect(sectionsFor({ role }).length).toBeGreaterThan(2);
         }
     });

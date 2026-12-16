@@ -29,10 +29,9 @@ const maintenanceMode = computed(() => page.props.maintenanceMode ?? false);
 const actingOffice = computed(() => user.value.acting_office ?? null);
 const switchOffice = (id) => router.post('/admin/acting-office', { field_office_id: Number(id) });
 
-// Everyone who is not a participant. Deliberately broader than STAFF_ROLES
-// below: collecting officers and management are kept out of the *roster*, but
-// both read the participants directory and the trainings catalogue, which is
-// exactly what the header search reaches — see the admin group in web.php.
+// Everyone who is not a participant: every staff role reads the participants
+// directory and the trainings catalogue, which is exactly what the header
+// search reaches — see the admin group in web.php.
 const isStaff = computed(() => role.value !== 'participant');
 
 /*
@@ -58,7 +57,6 @@ const countFor = (item) => pendingActions.value[item.key] ?? 0;
 const ALL_ROLES = [
     'participant',
     'field-office',
-    'collecting-officer',
     'admin',
     'management',
     'superadmin',
@@ -74,13 +72,12 @@ const STAFF_ROLES = ['field-office', 'admin', 'management', 'superadmin'];
 
 /*
  * Who works a venue door. Deliberately *not* STAFF_ROLES: management is
- * excluded because it records nothing, and a collecting officer is included
- * because taking payments at an event is a door job. This is the same list
+ * excluded because it records nothing. This is the same list
  * routes/web.php puts on /admin/scanner and on /scan/{token}, and the two must
  * stay identical — a nav row for a page the role gets a 403 from is worse than
  * no row at all.
  */
-const VENUE_ROLES = ['field-office', 'collecting-officer', 'admin', 'superadmin'];
+const VENUE_ROLES = ['field-office', 'admin', 'superadmin'];
 
 const navGroups = [
     {
@@ -101,30 +98,13 @@ const navGroups = [
                 href: '/admin',
                 primary: true,
                 /*
-                 * Collecting officers reach /admin too — they are staff. They
-                 * are outside STAFF_ROLES because that list drives the nav rows
-                 * for *managing* trainings and participants, which is not their
-                 * job; it is not a statement about what they may read.
-                 *
-                 * This comment used to say they had "no business in the roster
-                 * or participant directory", and that was wrong twice over. It
-                 * contradicted the note on isStaff seventy lines above, which
-                 * says they read the directory and the catalogue — that is what
-                 * the header search reaches — and it contradicted the routes
-                 * themselves, where the participants desk is introduced with
-                 * "reading the directory is every staff role's — a collecting
-                 * officer needs to look someone up as much as HRD does". They
-                 * reach the roster and the certificate register as well, both
-                 * deliberately: the register is open because the office fields
-                 * "where is my certificate?" on whichever phone rings.
-                 *
                  * The pattern across the admin group is read-open,
                  * act-narrowed. Editing a profile, mailing a reset, releasing a
                  * certificate and converting a request are each gated; looking
                  * things up is not. A wrong comment about who may read what is
                  * how somebody ends up "fixing" a gate that was never a gap.
                  */
-                roles: [...STAFF_ROLES, 'collecting-officer'],
+                roles: STAFF_ROLES,
                 icon: 'home',
             },
             // Notifications is deliberately absent here: the header bell is on
@@ -282,11 +262,11 @@ const navGroups = [
                 key: 'admin-payments',
                 label: 'Payments',
                 href: '/admin/payments',
-                // Collecting is a designation, not a role, so this one item
-                // cannot be decided from the role list alone — `designation`
-                // names the shared auth flag that actually gates the routes.
-                roles: STAFF_ROLES,
-                designation: 'collects_payments',
+                // The roles that handle money (User::collectsPayments()). This
+                // used to defer to a per-account designation flag; money is a
+                // matter of role alone now, so it is stated here like every
+                // other item and NavigationReachTest holds it to the routes.
+                roles: ['field-office', 'admin', 'superadmin'],
                 icon: 'card',
             },
             {
@@ -303,18 +283,11 @@ const navGroups = [
         label: 'Requests',
         items: [
             {
-                /*
-                 * Collecting officers too: routes/web.php lets this role review
-                 * cancellations and outputs, and the queue page itself is open
-                 * to every staff role. Without this the sidebar for that role
-                 * was two rows — Dashboard and My Profile — while the job it
-                 * can actually do sat behind a URL nobody had written down.
-                 */
                 key: 'admin-requests',
                 label: 'Requests',
                 href: '/admin/requests',
                 primary: true,
-                roles: [...STAFF_ROLES, 'collecting-officer'],
+                roles: STAFF_ROLES,
                 icon: 'document',
             },
             {
@@ -455,6 +428,13 @@ const navGroups = [
                 icon: 'shield',
             },
             {
+                key: 'admin-visitors',
+                label: 'Site Visitors',
+                href: '/admin/visitors',
+                roles: ['superadmin'],
+                icon: 'eye',
+            },
+            {
                 key: 'admin-office',
                 label: 'Office Details',
                 href: '/admin/office',
@@ -504,7 +484,7 @@ const navGroups = [
                 key: 'admin-help',
                 label: 'Staff Guide',
                 href: '/admin/help',
-                roles: [...STAFF_ROLES, 'collecting-officer'],
+                roles: STAFF_ROLES,
                 icon: 'info',
             },
             {
@@ -536,13 +516,7 @@ const visibleGroups = computed(() =>
     navGroups
         .map((group) => ({
             ...group,
-            items: group.items.filter(
-                (item) =>
-                    item.roles.includes(role.value) &&
-                    // An item may also require a designation the role does not
-                    // carry — collecting payments is the one such duty.
-                    (!item.designation || page.props.auth?.user?.[item.designation])
-            ),
+            items: group.items.filter((item) => item.roles.includes(role.value)),
         }))
         .filter((group) => group.items.length)
 );

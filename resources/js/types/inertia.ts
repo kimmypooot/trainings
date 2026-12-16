@@ -32,8 +32,8 @@ export interface AuthUser {
     email_verified: boolean;
     profile_completed: boolean;
     /**
-     * Collecting is a designation rather than a role, so the sidebar cannot
-     * decide the money items from `role` alone.
+     * User::collectsPayments(): Field Office, HRD and superadmin. Read by the
+     * sidebar instead of restating that role list, so the two cannot drift.
      */
     collects_payments: boolean;
     /** Google-created accounts have no password yet. */

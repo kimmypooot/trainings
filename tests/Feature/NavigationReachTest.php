@@ -37,8 +37,8 @@ class NavigationReachTest extends TestCase
         $source = file_get_contents(resource_path('js/Layouts/AuthenticatedLayout.vue'));
 
         $staff = ['field-office', 'admin', 'management', 'superadmin'];
-        $venue = ['field-office', 'collecting-officer', 'admin', 'superadmin'];
-        $all = ['participant', ...$staff, 'collecting-officer'];
+        $venue = ['field-office', 'admin', 'superadmin'];
+        $all = ['participant', ...$staff];
 
         preg_match_all(
             '/key:\s*\'([a-z0-9-]+)\',\s*\n\s*label:[^\n]+\n\s*href:\s*\'([^\']+)\',\s*\n(?:[^}]*?)roles:\s*([^\n]+)/m',
@@ -93,8 +93,6 @@ class NavigationReachTest extends TestCase
         $user = User::factory()->create([
             'role' => Role::from($role),
             'profile_completed_at' => now(),
-            // The one nav item gated on a designation rather than a role.
-            'is_collecting_officer' => true,
         ]);
 
         Profile::factory()->for($user)->create();
@@ -155,24 +153,8 @@ class NavigationReachTest extends TestCase
 
         // And exactly the roles the route admits — no more, and no fewer.
         $this->assertEqualsCanonicalizing(
-            ['field-office', 'collecting-officer', 'admin', 'superadmin'],
+            ['field-office', 'admin', 'superadmin'],
             $scanner['roles'],
         );
-    }
-
-    /**
-     * A collecting officer has a job, and the sidebar has to contain it.
-     *
-     * This role was down to two rows — Dashboard and My Profile — while the
-     * routes let it work a door, review three request queues and take payments.
-     */
-    public function test_a_collecting_officer_has_more_than_a_dashboard(): void
-    {
-        $offered = collect($this->navItems())
-            ->filter(fn ($item) => in_array('collecting-officer', $item['roles'], true))
-            ->pluck('key');
-
-        $this->assertContains('admin-scanner', $offered);
-        $this->assertContains('admin-requests', $offered);
     }
 }

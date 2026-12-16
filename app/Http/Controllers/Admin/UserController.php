@@ -8,6 +8,8 @@ use App\Models\FieldOffice;
 use App\Models\User;
 use App\Support\AccountAccess;
 use App\Support\ActivityLogger;
+use App\Support\ImisDirectory;
+use App\Support\ImisStaff;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -53,13 +55,6 @@ class UserController extends Controller
                 // The single best "is this account stale or compromised" signal,
                 // recorded on every successful sign-in.
                 'last_login_at' => $user->last_login_at?->format('d M Y, g:i A'),
-                'is_collecting_officer' => $user->is_collecting_officer,
-                // Accounts left on the retired collecting-officer role. The
-                // migration gave them the designation so nothing broke, but it
-                // could not know which office they belong to — so they are
-                // called out here for a superadmin to give a real role and, if
-                // they are field office, an office to be scoped to.
-                'needs_reassignment' => $user->role === Role::CollectingOfficer,
                 'is_self' => $user->id === $request->user()->id,
                 // Absent rather than empty for an admin: the edit screen is a
                 // superadmin route, so there is no URL to offer.
@@ -94,7 +89,7 @@ class UserController extends Controller
             ->selectRaw(
                 'COUNT(*) as total,'
                 .' SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active,'
-                .' SUM(CASE WHEN is_collecting_officer = 1 THEN 1 ELSE 0 END) as collectors,'
+                .' SUM(CASE WHEN imis_user_id IS NULL THEN 1 ELSE 0 END) as unlinked,'
                 .' SUM(CASE WHEN last_login_at IS NULL THEN 1 ELSE 0 END) as never_signed_in'
             )
             ->first();
@@ -102,54 +97,87 @@ class UserController extends Controller
         return [
             'total' => (int) ($row['total'] ?? 0),
             'active' => (int) ($row['active'] ?? 0),
-            'collectors' => (int) ($row['collectors'] ?? 0),
+            'unlinked' => (int) ($row['unlinked'] ?? 0),
             'never_signed_in' => (int) ($row['never_signed_in'] ?? 0),
         ];
     }
 
+    /**
+     * Adding a staff account is choosing an IMIS employee, not typing one in.
+     *
+     * Staff are managed in IMIS: it holds who they are, which office they sit
+     * in, and it signs them in. An account typed in here could name anybody at
+     * any address, carried a password nobody would use once IMIS signs them in,
+     * and was rewritten by the first sign-in anyway. So the form offers only
+     * IMIS employees from the offices TIMS staff come from — the field and
+     * satellite offices, the ORD and HRD (ImisDirectory) — who have no account
+     * yet, and everything about the account is read from the pick.
+     */
     public function create(): Response
     {
+        $employees = ImisDirectory::unlinked();
+
         return Inertia::render('Admin/Users/Form', [
             'staffUser' => null,
             'roles' => self::roleOptions(),
             'fieldOffices' => FieldOffice::options(),
+            'imis' => [
+                'configured' => ImisDirectory::configured(),
+                'available' => $employees !== null,
+                'employees' => array_map(fn (array $imis) => self::employeeOption($imis), $employees ?? []),
+            ],
         ]);
     }
 
+    /**
+     * Only the IMIS id is accepted. Name, address, office and role are read
+     * from IMIS again here rather than taken from the form, for the reason
+     * ProfileService does not accept a sector beside an agency: a client that
+     * can restate them is a client that can contradict them.
+     */
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'role' => ['required', Rule::in(self::assignableRoles())],
-            'field_office_id' => [
-                'nullable',
-                Rule::requiredIf($request->input('role') === Role::FieldOffice->value),
-                Rule::exists('field_offices', 'id'),
-            ],
-            'is_collecting_officer' => ['boolean'],
-            'password' => ['required', 'confirmed', Password::defaults()],
+            'imis_user_id' => ['required', 'integer'],
         ], [
-            'field_office_id.required' => 'A field office account must be assigned to an office.',
+            'imis_user_id.required' => 'Choose the IMIS employee to add.',
         ]);
+
+        $imis = ImisDirectory::find((int) $validated['imis_user_id']);
+
+        if ($imis === null) {
+            return back()->withErrors(['imis_user_id' => ImisDirectory::configured()
+                ? 'That employee is not in IMIS as Field Office, ORD or HRD staff.'
+                : 'IMIS is not connected, so staff cannot be added.']);
+        }
+
+        $role = ImisStaff::roleFor($imis);
+        $office = ImisStaff::fieldOffice($imis);
+
+        if ($role === null || ($role === Role::FieldOffice && $office === null)) {
+            return back()->withErrors(['imis_user_id' => "Their IMIS office ({$imis['office_code']}) does not match a TIMS field office."]);
+        }
+
+        if (User::where('imis_user_id', $imis['id'])->orWhere('email', $imis['email'])->exists()) {
+            return back()->withErrors(['imis_user_id' => 'This employee already has a TIMS account.']);
+        }
 
         // Role, office, and active flag are set explicitly rather than being
         // added to the model's fillable list — they decide access, and should
-        // never be settable by a stray mass assignment elsewhere.
-        $user = new User([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => $validated['password'],
-        ]);
-
-        $user->role = Role::from($validated['role']);
-        $user->field_office_id = $this->officeFor($validated);
-        $user->is_active = true;
-        $user->is_collecting_officer = $validated['is_collecting_officer'] ?? false;
-        $user->email_verified_at = now();
-        // Staff do not fill in a participant profile.
-        $user->profile_completed_at = now();
-        $user->save();
+        // never be settable by a stray mass assignment elsewhere. No password:
+        // staff sign in through IMIS.
+        $user = new User;
+        $user->forceFill([
+            'imis_user_id' => $imis['id'],
+            'name' => ImisStaff::fullName($imis),
+            'email' => $imis['email'],
+            'role' => $role,
+            'field_office_id' => $office?->id,
+            'is_active' => true,
+            'email_verified_at' => now(),
+            // Staff do not fill in a participant profile.
+            'profile_completed_at' => now(),
+        ])->save();
 
         /*
          * Logged from the controller rather than a service, following
@@ -171,7 +199,8 @@ class UserController extends Controller
             [
                 'role' => $user->role->value,
                 'field_office_id' => $user->field_office_id,
-                'is_collecting_officer' => $user->is_collecting_officer,
+                'imis_user_id' => $user->imis_user_id,
+                'imis_office' => $imis['office_code'],
             ],
             $request->user(),
         );
@@ -179,6 +208,34 @@ class UserController extends Controller
         return redirect()
             ->route('admin.users.index')
             ->with('success', "{$user->name} has been added as {$user->role->label()}.");
+    }
+
+    /**
+     * One pickable employee, with what the account will be made of.
+     *
+     * @param  array<string, mixed>  $imis
+     * @return array<string, mixed>
+     */
+    private static function employeeOption(array $imis): array
+    {
+        $role = ImisStaff::roleFor($imis);
+        $office = ImisStaff::fieldOffice($imis);
+        $usable = $role !== null && ($role !== Role::FieldOffice || $office !== null);
+
+        return [
+            'value' => $imis['id'],
+            'label' => ImisStaff::fullName($imis).' — '.($imis['office_code'] ?? ''),
+            'name' => ImisStaff::fullName($imis),
+            'email' => $imis['email'],
+            'position' => $imis['position'] ?? null,
+            'imis_office' => $imis['office_name'] ?? $imis['office_code'] ?? null,
+            'field_office' => $office?->name,
+            'role' => $role?->value,
+            'role_label' => $role?->label(),
+            // Whether the role came from an IMIS grant or from the office.
+            'role_granted' => Role::tryFrom((string) ($imis['role_code'] ?? '')) === $role,
+            'usable' => $usable,
+        ];
     }
 
     public function edit(User $user): Response
@@ -193,7 +250,7 @@ class UserController extends Controller
                 'role' => $user->role->value,
                 'field_office_id' => $user->field_office_id,
                 'is_active' => $user->is_active,
-                'is_collecting_officer' => $user->is_collecting_officer,
+                'imis_linked' => $user->imis_user_id !== null,
             ],
             'roles' => self::roleOptions(),
             'fieldOffices' => FieldOffice::options(),
@@ -214,9 +271,6 @@ class UserController extends Controller
                 Rule::exists('field_offices', 'id'),
             ],
             'is_active' => ['boolean'],
-            // The collecting-officer designation, assignable by a superadmin
-            // on top of whatever role the person holds.
-            'is_collecting_officer' => ['boolean'],
             // Optional: only set when the administrator wants to reset it.
             'password' => ['nullable', 'confirmed', Password::defaults()],
         ], [
@@ -237,7 +291,6 @@ class UserController extends Controller
         $before = [
             'role' => $user->role->value,
             'field_office_id' => $user->field_office_id,
-            'is_collecting_officer' => $user->is_collecting_officer,
             'is_active' => $user->is_active,
             'email' => $user->email,
         ];
@@ -250,7 +303,6 @@ class UserController extends Controller
         $user->role = Role::from($validated['role']);
         $user->field_office_id = $this->officeFor($validated);
         $user->is_active = $validated['is_active'] ?? true;
-        $user->is_collecting_officer = $validated['is_collecting_officer'] ?? false;
 
         if (filled($validated['password'] ?? null)) {
             $user->password = $validated['password'];
@@ -270,7 +322,6 @@ class UserController extends Controller
         $after = [
             'role' => $user->role->value,
             'field_office_id' => $user->field_office_id,
-            'is_collecting_officer' => $user->is_collecting_officer,
             'is_active' => $user->is_active,
             'email' => $user->email,
         ];
@@ -424,21 +475,18 @@ class UserController extends Controller
     /**
      * The staff roles a superadmin may actually hand out.
      *
-     * Collecting officer is retired as a role: it is a designation now,
-     * assignable alongside whatever job the person actually holds. The enum
-     * case survives so accounts still carrying it keep casting — and so the
-     * Users screen can flag them for reassignment — but it can no longer be
-     * chosen. Enforced in validation as well as in the dropdown, or the
-     * dropdown is just a suggestion.
+     * Every staff role. Collecting officer is gone as a role and as a
+     * designation — payments, receipts and refunds belong to the Field Office,
+     * Administrator and Super Administrator roles themselves
+     * (User::collectsPayments()) — so there is nothing left to hold back.
+     * Enforced in validation as well as in the dropdown, or the dropdown is
+     * just a suggestion.
      *
      * @return array<int, Role>
      */
     private static function assignable(): array
     {
-        return array_values(array_filter(
-            Role::staff(),
-            fn (Role $role) => $role !== Role::CollectingOfficer
-        ));
+        return Role::staff();
     }
 
     /** @return array<int, string> */

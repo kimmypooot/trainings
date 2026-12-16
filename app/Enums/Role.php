@@ -6,7 +6,6 @@ enum Role: string
 {
     case Participant = 'participant';
     case FieldOffice = 'field-office';
-    case CollectingOfficer = 'collecting-officer';
     case Admin = 'admin';
     case Management = 'management';
     case SuperAdmin = 'superadmin';
@@ -16,7 +15,6 @@ enum Role: string
         return match ($this) {
             self::Participant => 'Participant',
             self::FieldOffice => 'Field Office',
-            self::CollectingOfficer => 'Collecting Officer',
             self::Admin => 'Administrator',
             self::Management => 'Management',
             self::SuperAdmin => 'Super Administrator',
@@ -31,8 +29,7 @@ enum Role: string
     public static function staff(): array
     {
         return [
-            self::FieldOffice, self::CollectingOfficer,
-            self::Admin, self::Management, self::SuperAdmin,
+            self::FieldOffice, self::Admin, self::Management, self::SuperAdmin,
         ];
     }
 
@@ -75,8 +72,8 @@ enum Role: string
     /**
      * Who manages the physical-OR request queue and its GCash/delivery
      * settings. Delivery of receipts is HRD admin work — it is not a payment
-     * the collecting officer touches, so it deliberately shares the trainings
-     * roles rather than the financial() ones.
+     * the Field Office touches, so it deliberately shares the trainings roles
+     * rather than the financial() ones.
      */
     public function handlesPhysicalOrRequests(): bool
     {

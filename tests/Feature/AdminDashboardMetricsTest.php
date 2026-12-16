@@ -265,7 +265,7 @@ class AdminDashboardMetricsTest extends TestCase
         $this->assertNull($this->attention($metrics, 'payments'));
     }
 
-    public function test_a_collecting_officer_sees_what_was_banked(): void
+    public function test_a_field_office_sees_what_was_banked(): void
     {
         $training = Training::factory()->paid()->create();
         $participant = $this->participantIn($this->officeA);
@@ -297,16 +297,9 @@ class AdminDashboardMetricsTest extends TestCase
             'payment_date' => now(),
         ]);
 
-        /*
-         * The designation, not the role name: `Role::financial()` is HRD and
-         * superadmin, and everyone else — including the collecting-officer
-         * role itself — reaches money through `is_collecting_officer`. Same
-         * gate `EnsureUserCollectsPayments` applies.
-         */
-        $collector = $this->staffFor(null, Role::CollectingOfficer);
-        $collector->forceFill(['is_collecting_officer' => true])->save();
-
-        $kpi = $this->kpi(DashboardMetrics::for($collector->refresh()), 'revenue');
+        // By role: the Field Office takes its own office's money. Same gate
+        // `EnsureUserCollectsPayments` applies.
+        $kpi = $this->kpi(DashboardMetrics::for($this->staffFor($this->officeA)), 'revenue');
 
         $this->assertSame(1500.0, $kpi['value']);
     }

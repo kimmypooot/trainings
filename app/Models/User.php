@@ -23,7 +23,6 @@ use Illuminate\Support\Str;
 /**
  * @property Role $role
  * @property bool $is_active
- * @property bool $is_collecting_officer
  * @property Carbon|null $email_verified_at
  * @property Carbon|null $profile_completed_at
  * @property Carbon|null $last_login_at
@@ -75,35 +74,30 @@ class User extends Authenticatable implements MustVerifyEmailContract
             'password' => 'hashed',
             'role' => Role::class,
             'is_active' => 'boolean',
-            'is_collecting_officer' => 'boolean',
         ];
     }
 
     /**
      * Whether this staff member handles payments.
      *
-     * By role for the Field Office, HRD and superadmin; by designation for
-     * anyone else. The Field Office used to need the designation too, which is
-     * how v1 had it, and in practice it was a step that failed silently: an
-     * office whose account was never ticked had no Payments menu at all, its
-     * participants' proof sat in "Awaiting Verification", and nothing told
-     * anybody why. The office's own process is that the Field Office — its
-     * head, a caretaker or a concurrent director, and the users assigned to
-     * it — verifies payments within its jurisdiction, so the role now says so.
-     * The scoping is unchanged: `scopedFieldOfficeId()` still narrows every
-     * money screen, proof and decision endpoint to its own participants.
+     * By role, and only by role: the Field Office within its jurisdiction, and
+     * HRD and the superadmin across the region. There used to be a
+     * collecting-officer designation on top — a tick-box a superadmin set per
+     * account — and it is gone. Every staff account is an IMIS employee from a
+     * field office, the ORD or HRD, and the offices that take money take it by
+     * job, so the box only ever had two effects: an office whose account was
+     * never ticked silently had no refund account numbers, and an account on
+     * any other role could be handed the Payments screen. The scoping is
+     * unchanged: `scopedFieldOfficeId()` still narrows every money screen,
+     * proof and decision endpoint to the Field Office's own participants.
      *
-     * Two things stay narrower than this on purpose: the full refund account
-     * number (seesBankDetails(), still the designation) and the region's bank
-     * deposit details (managesPaymentSettings(), HRD only). Nothing checks the
-     * retired collecting-officer role any more; accounts that still hold it
-     * were given the flag by migration and show up in the Users screen for
-     * reassignment.
+     * Management touches no money; the region's deposit details stay narrower
+     * still (managesPaymentSettings(), HRD only). The collecting-officer role
+     * that preceded the designation is gone as well, in TIMS and in IMIS.
      */
     public function collectsPayments(): bool
     {
-        return $this->is_collecting_officer
-            || $this->role === Role::FieldOffice
+        return $this->role === Role::FieldOffice
             || in_array($this->role, Role::financial(), true);
     }
 
@@ -112,9 +106,8 @@ class User extends Authenticatable implements MustVerifyEmailContract
      *
      * One row for the whole region, printed on every payment prompt and every
      * approval notification, so it is HRD's to keep rather than every account
-     * that verifies payments. It used to sit behind collectsPayments() alone,
-     * which already let any designated collector rewrite it; once the Field
-     * Office handled payments by role, that would have made the region's
+     * that verifies payments. Once the Field Office handled payments by role,
+     * leaving it behind collectsPayments() would have made the region's
      * account number editable from every office.
      */
     public function managesPaymentSettings(): bool
@@ -125,17 +118,17 @@ class User extends Authenticatable implements MustVerifyEmailContract
     /**
      * Whether this user may read a refund payee's full bank account number.
      *
-     * Narrower than collectsPayments(): everyone who reaches the money screens
-     * can open the refund queue, but only the person actually cutting the
-     * transfer needs the account number. HRD reviews whether a claim is valid,
-     * which needs the amount and the reason and nothing else — so the number
-     * reaches them masked. Worth keeping even though both are trusted: the
-     * number sits on screen far longer than it is needed, usually in a shared
-     * office.
+     * Everyone who handles payments disburses refunds, so everyone who handles
+     * payments may read the number they are paying into: the Field Office for
+     * its own participants (the refund screens are scoped like every other
+     * money screen), HRD and the superadmin for the region. It was narrower
+     * once, behind the collecting-officer designation, which in practice meant
+     * the office cutting the transfer could not see where to send it until a
+     * superadmin ticked a box. Everyone else — Management — sees it masked.
      */
     public function seesBankDetails(): bool
     {
-        return $this->is_collecting_officer || $this->role === Role::SuperAdmin;
+        return $this->collectsPayments();
     }
 
     /**

@@ -214,7 +214,7 @@ class SupervisoryMonitoringTest extends TestCase
 
     public function test_every_staff_role_may_read_it_and_participants_may_not(): void
     {
-        foreach ([Role::Admin, Role::SuperAdmin, Role::Management, Role::FieldOffice, Role::CollectingOfficer] as $role) {
+        foreach ([Role::Admin, Role::SuperAdmin, Role::Management, Role::FieldOffice] as $role) {
             $this->flushSession();
             $this->actingAs($this->staff($role, $this->officeA))
                 ->get(route('admin.supervisory.index'))

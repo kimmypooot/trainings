@@ -9,10 +9,10 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Gates the money screens on `User::collectsPayments()`.
  *
- * The one place in the app where authorisation is not a plain role list. The
- * Field Office, HRD and superadmin carry it by role — the Field Office scoped
- * to its own jurisdiction — and the collecting-officer designation can still
- * grant it to a role that does not, which a role list cannot express.
+ * The Field Office, HRD and superadmin carry it by role, the Field Office
+ * scoped to its own jurisdiction. It reads the predicate rather than taking a
+ * role list so the routes, the sidebar flag and the controllers that check
+ * money inline all ask the one question and cannot disagree.
  */
 class EnsureUserCollectsPayments
 {

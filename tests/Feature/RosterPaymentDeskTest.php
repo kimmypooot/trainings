@@ -56,7 +56,6 @@ class RosterPaymentDeskTest extends TestCase
             'role' => Role::FieldOffice,
             'field_office_id' => ($office ?? $this->mine)->getKey(),
             'profile_completed_at' => now(),
-            'is_collecting_officer' => false,
         ]);
     }
 

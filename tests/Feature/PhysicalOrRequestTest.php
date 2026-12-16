@@ -69,7 +69,7 @@ class PhysicalOrRequestTest extends TestCase
                 'payment_amount' => 1500,
             ])->getKey(),
             'or_number' => $orNumber,
-            'collecting_officer_id' => $this->officer(Role::CollectingOfficer)->getKey(),
+            'collecting_officer_id' => $this->officer(Role::FieldOffice)->getKey(),
         ]);
     }
 
@@ -549,7 +549,6 @@ class PhysicalOrRequestTest extends TestCase
     public function test_only_admin_and_superadmin_reach_the_physical_or_queue(): void
     {
         $this->actingAs($this->officer(Role::FieldOffice))->get('/admin/physical-or')->assertForbidden();
-        $this->actingAs($this->officer(Role::CollectingOfficer))->get('/admin/physical-or')->assertForbidden();
         $this->actingAs($this->participant())->get('/admin/physical-or')->assertForbidden();
 
         $this->actingAs($this->officer(Role::Admin))->get('/admin/physical-or')->assertOk();

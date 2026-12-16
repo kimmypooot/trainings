@@ -118,7 +118,7 @@ class WalkInTest extends TestCase
             'accepts_promissory' => true,
         ]);
         $participant = $this->participant();
-        $officer = $this->operator(Role::CollectingOfficer);
+        $officer = $this->operator(Role::Admin);
 
         $this->admit($this->operator(), $training, $participant)->assertOk();
 

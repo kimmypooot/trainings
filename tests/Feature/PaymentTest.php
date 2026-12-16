@@ -44,32 +44,15 @@ class PaymentTest extends TestCase
     }
 
     /**
-     * A staff member who may handle money.
-     *
-     * Collecting is a designation rather than a role, so the default here is a
-     * field-office account carrying it. This file's default officer is
-     * deliberately *not* that combination, though: every money screen is
-     * scoped to the officer's own office, so a field-office actor would make
-     * each workflow assertion here depend on which office a factory happened to
-     * put a participant in — and the assertion that failed would never be the
-     * one the test was written to make. The scoped case is exercised where it
-     * belongs, in FieldOfficeScopingTest. Admins and superadmins reach the
-     * money screens by role; a collecting officer reaches them by designation,
-     * which is what the default here exercises.
+     * A region-wide officer. Money is a matter of role — Field Office within
+     * its office, HRD and superadmin across the region — so HRD is the
+     * unscoped default.
      */
-    private function officer(Role $role = Role::CollectingOfficer): User
+    private function officer(Role $role = Role::Admin): User
     {
         return User::factory()->create([
             'role' => $role,
             'profile_completed_at' => now(),
-            /*
-             * Set only for the roles that need it. Admin and superadmin reach
-             * the money screens through Role::financial(), and handing them the
-             * designation as well would quietly change what they may *see*:
-             * handlesPayments() unmasks refund account numbers, so a blanket
-             * true here would defeat the masking test below.
-             */
-            'is_collecting_officer' => in_array($role, [Role::CollectingOfficer, Role::FieldOffice], true),
         ]);
     }
 
@@ -728,19 +711,18 @@ class PaymentTest extends TestCase
         Notification::assertSentTo($participant, PaymentReviewed::class);
     }
 
-    public function test_the_payment_queue_turns_away_staff_without_the_designation(): void
+    public function test_the_payment_queue_turns_away_staff_who_do_not_handle_money(): void
     {
         // Management views statistics only, and carries no money by role.
-        $undesignated = User::factory()->create([
+        $management = User::factory()->create([
             'role' => Role::Management,
             'profile_completed_at' => now(),
-            'is_collecting_officer' => false,
         ]);
 
-        $this->actingAs($undesignated)->get('/admin/payments')->assertForbidden();
+        $this->actingAs($management)->get('/admin/payments')->assertForbidden();
     }
 
-    public function test_a_field_office_handles_payments_by_role_without_the_designation(): void
+    public function test_a_field_office_handles_payments_by_role(): void
     {
         /*
          * The designation used to be required, and an office whose account
@@ -753,12 +735,12 @@ class PaymentTest extends TestCase
             'role' => Role::FieldOffice,
             'field_office_id' => $office->getKey(),
             'profile_completed_at' => now(),
-            'is_collecting_officer' => false,
         ]);
 
         $this->assertTrue($fieldOffice->collectsPayments());
         $this->assertTrue($fieldOffice->isScopedToFieldOffice());
-        $this->assertFalse($fieldOffice->seesBankDetails());
+        // It disburses its own refunds, so it reads the payee's account number.
+        $this->assertTrue($fieldOffice->seesBankDetails());
 
         $this->actingAs($fieldOffice)
             ->get('/admin/payments')
@@ -784,7 +766,6 @@ class PaymentTest extends TestCase
             'role' => Role::FieldOffice,
             'field_office_id' => FieldOffice::active()->first()->getKey(),
             'profile_completed_at' => now(),
-            'is_collecting_officer' => true,
         ]);
 
         $this->actingAs($fieldOffice)
@@ -802,11 +783,10 @@ class PaymentTest extends TestCase
         $this->assertSame('0000-1111', PaymentSetting::current()->account_number);
     }
 
-    public function test_a_designated_field_office_officer_keeps_both_the_till_and_the_scoping(): void
+    public function test_a_field_office_officer_keeps_both_the_till_and_the_scoping(): void
     {
-        // The combination v1 has and v2 could not express: the same person is
-        // scoped to their own office *and* takes money for it. Modelling the
-        // designation as a role forced a choice between the two.
+        // The same person is scoped to their own office *and* takes money
+        // for it, by role alone.
         //
         // Named explicitly rather than leaning on the default, which is an
         // unscoped collector so that the workflow tests are not all quietly
@@ -819,10 +799,10 @@ class PaymentTest extends TestCase
         $this->assertTrue($officer->collectsPayments());
     }
 
-    public function test_the_designation_alone_does_not_open_the_rest_of_the_admin_area(): void
+    public function test_handling_money_does_not_open_the_rest_of_the_admin_area(): void
     {
         // Collecting money is not a licence to edit reference data.
-        $this->actingAs($this->officer())
+        $this->actingAs($this->officer(Role::FieldOffice))
             ->get('/admin/field-offices')
             ->assertForbidden();
     }
@@ -1202,17 +1182,21 @@ class PaymentTest extends TestCase
         Notification::assertSentToTimes($participant, RefundReviewed::class, 2);
     }
 
-    public function test_the_account_number_is_masked_from_staff_who_do_not_handle_money(): void
+    public function test_everyone_who_disburses_refunds_reads_the_full_account_number(): void
     {
         $refund = $this->claim(Payment::factory()->verified()->create());
 
-        $this->actingAs($this->officer())
-            ->get('/admin/payments')
-            ->assertInertia(fn ($page) => $page->where('refunds.data.0.account_number', '1234567890'));
+        foreach ([Role::Admin, Role::SuperAdmin] as $role) {
+            $this->flushSession();
+            $this->actingAs($this->officer($role))
+                ->get('/admin/payments')
+                ->assertInertia(fn ($page) => $page->where('refunds.data.0.account_number', '1234567890'));
+        }
 
-        $this->actingAs($this->officer(Role::Admin))
-            ->get('/admin/payments')
-            ->assertInertia(fn ($page) => $page->where('refunds.data.0.account_number', '••••••7890'));
+        // The Field Office disburses its own office's refunds; Management
+        // handles no money and never reaches the screen to see a number.
+        $this->assertTrue($this->officer(Role::FieldOffice)->seesBankDetails());
+        $this->assertFalse($this->officer(Role::Management)->seesBankDetails());
 
         $this->assertNotNull($refund->request_code);
     }
@@ -1254,45 +1238,16 @@ class PaymentTest extends TestCase
             );
     }
 
-    public function test_a_superadmin_can_appoint_a_collecting_officer(): void
+    public function test_the_removed_collecting_officer_role_cannot_be_assigned(): void
     {
         $this->actingAs(User::factory()->create([
             'role' => Role::SuperAdmin,
             'profile_completed_at' => now(),
         ]))
-            ->post('/admin/users', [
-                'name' => 'Cashier One',
-                'email' => 'cashier@csc.gov.ph',
-                'password' => 'Password12345',
-                'password_confirmation' => 'Password12345',
-                // A designation on top of the job they already hold, which is
-                // how v1 has it — not a role that replaces it.
-                'role' => Role::FieldOffice->value,
-                'field_office_id' => FieldOffice::first()->getKey(),
-                'is_collecting_officer' => true,
-            ])
-            ->assertRedirect('/admin/users');
-
-        $appointed = User::where('email', 'cashier@csc.gov.ph')->sole();
-
-        $this->assertSame(Role::FieldOffice, $appointed->role);
-        $this->assertTrue($appointed->collectsPayments());
-        // The office survives the appointment — that is the whole point.
-        $this->assertNotNull($appointed->field_office_id);
-    }
-
-    public function test_the_retired_collecting_officer_role_is_no_longer_assignable(): void
-    {
-        $this->actingAs(User::factory()->create([
-            'role' => Role::SuperAdmin,
-            'profile_completed_at' => now(),
-        ]))
-            ->post('/admin/users', [
+            ->put('/admin/users/'.$this->officer(Role::Management)->id, [
                 'name' => 'Cashier Two',
                 'email' => 'cashier2@csc.gov.ph',
-                'password' => 'Password12345',
-                'password_confirmation' => 'Password12345',
-                'role' => Role::CollectingOfficer->value,
+                'role' => 'collecting-officer',
             ])
             ->assertSessionHasErrors('role');
     }
@@ -1448,7 +1403,7 @@ class PaymentTest extends TestCase
         );
     }
 
-    public function test_a_designated_field_office_officer_collects_for_their_own_office_only(): void
+    public function test_a_field_office_officer_collects_for_their_own_office_only(): void
     {
         [$mine, $theirs] = FieldOffice::active()->take(2)->get();
 
@@ -1456,7 +1411,6 @@ class PaymentTest extends TestCase
             'role' => Role::FieldOffice,
             'field_office_id' => $mine->getKey(),
             'profile_completed_at' => now(),
-            'is_collecting_officer' => true,
         ]);
 
         $ours = $this->participant();
@@ -1474,7 +1428,7 @@ class PaymentTest extends TestCase
                 'or_date' => now()->toDateString(),
             ]);
 
-        // The designation grants the till; the role still bounds the reach.
+        // The role grants the till and bounds the reach.
         $post($this->paidRegistration($ours), 'OR-100001')->assertRedirect();
         $post($this->paidRegistration($others), 'OR-100002')->assertNotFound();
 
@@ -2029,7 +1983,6 @@ class PaymentTest extends TestCase
         return User::factory()->create([
             'role' => Role::Management,
             'profile_completed_at' => now(),
-            'is_collecting_officer' => false,
         ]);
     }
 

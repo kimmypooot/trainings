@@ -9,6 +9,7 @@ use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
@@ -82,10 +83,6 @@ class UserManagementTest extends TestCase
         $this->actingAs($admin)->get("/admin/users/{$target->id}/edit")->assertForbidden();
         $this->actingAs($admin)->put("/admin/users/{$target->id}", [])->assertForbidden();
         $this->actingAs($admin)->post("/admin/users/{$target->id}/toggle")->assertForbidden();
-
-        // The designation the directory reports is set on the edit screen, so
-        // it stays out of HRD's reach along with it.
-        $this->assertFalse($target->refresh()->is_collecting_officer);
     }
 
     public function test_the_list_shows_staff_only(): void
@@ -125,40 +122,151 @@ class UserManagementTest extends TestCase
             );
     }
 
+    /**
+     * Point TIMS at a fake IMIS directory answering with these employees.
+     *
+     * @param  list<array<string, mixed>>  $employees
+     */
+    private function imisDirectory(array $employees): void
+    {
+        config([
+            'services.imis.directory_url' => 'https://imis.test/api/v1/tims/employees',
+            'services.imis.directory_token' => 'tims-token',
+        ]);
+
+        Http::fake(['imis.test/api/v1/tims/employees' => Http::response(['data' => $employees])]);
+    }
+
+    /** @return array<string, mixed> */
+    private function employee(int $id, string $officeCode, string $officeType, array $extra = []): array
+    {
+        return $extra + [
+            'id' => $id, 'fname' => 'Juan', 'mname' => 'Dela', 'lname' => "Cruz{$id}",
+            'email' => "staff{$id}@csc.gov.ph", 'position' => 'HR Specialist',
+            'office_name' => $officeCode, 'office_code' => $officeCode, 'office_type' => $officeType,
+            'role_code' => null,
+        ];
+    }
+
+    public function test_the_new_account_form_offers_only_unlinked_field_office_ord_and_hrd_employees(): void
+    {
+        User::factory()->create(['role' => Role::Admin, 'imis_user_id' => 5]);
+        User::factory()->create(['email' => 'staff6@csc.gov.ph']);
+
+        $this->imisDirectory([
+            $this->employee(1, 'LFO-I', 'field_office'),
+            $this->employee(2, 'ORD', 'regional_support_unit'),
+            $this->employee(3, 'HRD', 'regional_support_unit'),
+            $this->employee(4, 'HRD', 'regional_support_unit', ['role_code' => 'management']),
+            $this->employee(5, 'HRD', 'regional_support_unit'),            // already linked
+            $this->employee(6, 'HRD', 'regional_support_unit'),            // address already taken
+            $this->employee(7, 'ESD', 'regional_support_unit'),            // another division
+            $this->employee(8, 'WLSO', 'satellite_office'),
+        ]);
+
+        $this->actingAs($this->superAdmin())
+            ->get('/admin/users/create')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('imis.available', true)
+                ->where('imis.employees', fn ($employees) => collect($employees)->pluck('value')->all() === [1, 2, 3, 4, 8])
+                // Pre-identified from the office...
+                ->where('imis.employees.0.role', Role::FieldOffice->value)
+                ->where('imis.employees.0.field_office', FieldOffice::where('imis_code', 'LFO-I')->value('name'))
+                ->where('imis.employees.1.role', Role::Management->value)
+                ->where('imis.employees.2.role', Role::Admin->value)
+                ->where('imis.employees.2.field_office', null)
+                // ...unless IMIS already grants a TIMS role, which the sign-in will apply anyway.
+                ->where('imis.employees.3.role', Role::Management->value)
+                ->where('imis.employees.3.role_granted', true)
+                ->where('imis.employees.4.role', Role::FieldOffice->value)
+            );
+    }
+
     public function test_superadmin_can_create_a_staff_account(): void
     {
+        $this->imisDirectory([$this->employee(41, 'LFO-I', 'field_office')]);
+
         $this->actingAs($this->superAdmin())
             ->post('/admin/users', [
-                'name' => 'Jane Cruz',
-                'email' => 'jane@csc.gov.ph',
-                'role' => Role::Admin->value,
-                'password' => 'sikretokong123',
-                'password_confirmation' => 'sikretokong123',
+                'imis_user_id' => 41,
+                // Ignored: everything about the account is read from IMIS.
+                'name' => 'Somebody Else',
+                'email' => 'else@example.com',
+                'role' => Role::SuperAdmin->value,
             ])
             ->assertRedirect('/admin/users')
             ->assertSessionHas('success');
 
-        $user = User::where('email', 'jane@csc.gov.ph')->first();
+        $user = User::where('imis_user_id', 41)->sole();
 
-        $this->assertSame(Role::Admin, $user->role);
+        $this->assertSame('Juan D. Cruz41', $user->name);
+        $this->assertSame('staff41@csc.gov.ph', $user->email);
+        $this->assertSame(Role::FieldOffice, $user->role);
+        $this->assertSame(FieldOffice::where('imis_code', 'LFO-I')->value('id'), $user->field_office_id);
         $this->assertTrue($user->is_active);
-        $this->assertTrue(Hash::check('sikretokong123', $user->password));
+        // They sign in through IMIS, so there is no password to use.
+        $this->assertFalse($user->hasPassword());
         // Staff never fill in a participant profile, so the gate must not catch them.
         $this->assertTrue($user->hasCompletedProfile());
     }
 
-    public function test_a_field_office_account_must_be_assigned_an_office(): void
+    public function test_only_an_eligible_unlinked_imis_employee_can_be_added(): void
     {
-        $this->actingAs($this->superAdmin())
+        User::factory()->create(['role' => Role::Admin, 'imis_user_id' => 52]);
+
+        $this->imisDirectory([
+            $this->employee(51, 'ESD', 'regional_support_unit'),
+            $this->employee(52, 'HRD', 'regional_support_unit'),
+            $this->employee(53, 'XFO', 'field_office'),     // no TIMS field office carries this code
+        ]);
+
+        $superadmin = $this->superAdmin();
+
+        foreach ([51, 52, 53, 999] as $id) {
+            $this->actingAs($superadmin)
+                ->from('/admin/users/create')
+                ->post('/admin/users', ['imis_user_id' => $id])
+                ->assertSessionHasErrors('imis_user_id');
+        }
+
+        $this->assertSame(1, User::whereNotNull('imis_user_id')->count());
+    }
+
+    public function test_without_imis_no_staff_account_can_be_added(): void
+    {
+        config(['services.imis.directory_url' => null, 'services.imis.directory_token' => null]);
+
+        $superadmin = $this->superAdmin();
+
+        $this->actingAs($superadmin)
+            ->get('/admin/users/create')
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('imis.configured', false)
+                ->where('imis.available', false)
+                ->where('imis.employees', [])
+            );
+
+        $this->actingAs($superadmin)
             ->from('/admin/users/create')
-            ->post('/admin/users', [
-                'name' => 'Office Staff',
-                'email' => 'office@csc.gov.ph',
-                'role' => Role::FieldOffice->value,
-                'password' => 'sikretokong123',
-                'password_confirmation' => 'sikretokong123',
-            ])
-            ->assertSessionHasErrors('field_office_id');
+            ->post('/admin/users', ['imis_user_id' => 1])
+            ->assertSessionHasErrors('imis_user_id');
+    }
+
+    public function test_an_unreachable_imis_is_not_mistaken_for_an_empty_one(): void
+    {
+        config([
+            'services.imis.directory_url' => 'https://imis.test/api/v1/tims/employees',
+            'services.imis.directory_token' => 'tims-token',
+        ]);
+        Http::fake(['imis.test/*' => Http::response(['message' => 'Unauthorized.'], 401)]);
+
+        $this->actingAs($this->superAdmin())
+            ->get('/admin/users/create')
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('imis.configured', true)
+                ->where('imis.available', false)
+            );
     }
 
     public function test_changing_away_from_field_office_clears_the_office(): void
@@ -282,47 +390,19 @@ class UserManagementTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_the_demo_seeder_assigns_roles_and_offices(): void
+    public function test_the_demo_seeder_creates_a_participant_and_no_staff(): void
     {
-        // Guards a real trap: role, field_office_id, and is_active are not
-        // mass-assignable, so a seeder using fill() silently creates
-        // participants instead of staff.
+        // Staff come from ImisStaffSeeder, linked to IMIS. The fixed staff
+        // logins this seeder used to make were invented colleagues nobody in
+        // the office could sign in as.
         $this->seed(DemoSeeder::class);
 
-        $expected = [
-            'admin@csc.gov.ph' => Role::Admin,
-            'superadmin@csc.gov.ph' => Role::SuperAdmin,
-            'fieldoffice@csc.gov.ph' => Role::FieldOffice,
-            'management@csc.gov.ph' => Role::Management,
-        ];
+        $participant = User::where('email', 'participant@example.com')->firstOrFail();
 
-        foreach ($expected as $email => $role) {
-            $user = User::where('email', $email)->first();
-
-            $this->assertNotNull($user, "{$email} was not seeded.");
-            $this->assertSame($role, $user->role);
-            $this->assertTrue($user->is_active);
-        }
-
-        $this->assertNotNull(
-            User::where('email', 'fieldoffice@csc.gov.ph')->value('field_office_id'),
-            'The field office account must be scoped to an office.'
-        );
-
-        /*
-         * And it collects. A participant pays at the field office nearest them,
-         * so the demo account has to be able to demonstrate the combination the
-         * designation exists for: scoped to one office and holding the till.
-         */
-        $officer = User::where('email', 'fieldoffice@csc.gov.ph')->firstOrFail();
-
-        $this->assertTrue($officer->collectsPayments());
-        $this->assertTrue($officer->isScopedToFieldOffice());
-
-        // Management is oversight, and must not pick the designation up.
-        $this->assertFalse(
-            User::where('email', 'management@csc.gov.ph')->firstOrFail()->collectsPayments()
-        );
+        // role and is_active are not mass-assignable: fill() would drop them.
+        $this->assertSame(Role::Participant, $participant->role);
+        $this->assertTrue($participant->is_active);
+        $this->assertSame(0, User::where('role', '!=', Role::Participant)->count());
     }
 
     public function test_a_participant_account_cannot_be_edited_here(): void

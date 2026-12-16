@@ -9,13 +9,13 @@ use App\Models\FieldOffice;
 use App\Models\User;
 use App\Support\ActingFieldOffice;
 use App\Support\GoogleAvatarFetcher;
+use App\Support\ImisStaff;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -97,7 +97,7 @@ class ImisSsoController extends Controller
             return $this->refuse('You have not been given a role in the Training Information Management System in IMIS. Please contact your administrator.');
         }
 
-        $office = $this->fieldOffice($imis);
+        $office = ImisStaff::fieldOffice($imis);
 
         if ($role === Role::FieldOffice && $office === null) {
             return $this->refuse('Your IMIS office does not match a TIMS field office. Please contact your administrator.');
@@ -117,7 +117,7 @@ class ImisSsoController extends Controller
 
         $user->forceFill([
             'imis_user_id' => $imis['id'],
-            'name' => $this->fullName($imis),
+            'name' => ImisStaff::fullName($imis),
             'email' => $imis['email'],
             'role' => $role,
             // Region-wide roles can have no office; keep what is known if IMIS has none.
@@ -196,26 +196,6 @@ class ImisSsoController extends Controller
         }
 
         return $found->pluck('id')->all();
-    }
-
-    /** The TIMS field office for the person's IMIS unit. */
-    private function fieldOffice(array $imis): ?FieldOffice
-    {
-        return in_array($imis['office_type'] ?? null, ['field_office', 'satellite_office'], true)
-            ? FieldOffice::where('imis_code', $imis['office_code'] ?? '')->first()
-            : null;
-    }
-
-    /** "First M. Last", the way ProfileController composes `users.name`. */
-    private function fullName(array $imis): string
-    {
-        $middle = trim((string) ($imis['mname'] ?? ''));
-
-        return collect([
-            trim((string) ($imis['fname'] ?? '')),
-            $middle === '' ? null : Str::upper(Str::substr($middle, 0, 1)).'.',
-            trim((string) ($imis['lname'] ?? '')),
-        ])->filter()->implode(' ') ?: (string) ($imis['username'] ?? 'Staff');
     }
 
     /**

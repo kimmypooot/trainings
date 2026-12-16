@@ -706,7 +706,7 @@ class AdminAreaTest extends TestCase
 
     public function test_staff_accounts_are_not_reachable_through_the_participant_routes(): void
     {
-        $other = $this->staff(Role::CollectingOfficer);
+        $other = $this->staff(Role::Management);
 
         $this->actingAs($this->staff())->get("/admin/participants/{$other->id}")->assertNotFound();
         $this->actingAs($this->staff())->get("/admin/participants/{$other->id}/edit")->assertNotFound();

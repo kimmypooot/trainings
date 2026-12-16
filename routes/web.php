@@ -32,6 +32,7 @@ use App\Http\Controllers\Admin\TrainingBreakdownController as AdminTrainingBreak
 use App\Http\Controllers\Admin\TrainingController as AdminTrainingController;
 use App\Http\Controllers\Admin\UndoController as AdminUndoController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Admin\VisitorController as AdminVisitorController;
 use App\Http\Controllers\AgencyRequestController;
 use App\Http\Controllers\Api\ImisSummaryController;
 use App\Http\Controllers\Auth\ChangePasswordController;
@@ -520,7 +521,7 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
          * whatever no group happens to narrow, is how it ended up holding a
          * pen it was never meant to have.
          */
-        Route::middleware(EnsureUserIsStaff::class.':field-office|collecting-officer|admin|superadmin')
+        Route::middleware(EnsureUserIsStaff::class.':field-office|admin|superadmin')
             ->group(function () {
                 Route::post('/registrations/{registration}/attendance', [AdminAttendanceController::class, 'store'])
                     ->name('attendance.store');
@@ -631,6 +632,11 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
             // is down — the person who flips it has to be able to reach the
             // screen that flips it back.
             Route::get('/maintenance', [AdminMaintenanceController::class, 'index'])->name('maintenance');
+
+            // The footer's visitor tally by day, month, quarter and year. A
+            // figure about the site itself, so it sits with the site's other
+            // switches rather than in the training analytics staff can read.
+            Route::get('/visitors', [AdminVisitorController::class, 'index'])->name('visitors');
             Route::post('/maintenance', [AdminMaintenanceController::class, 'update'])->name('maintenance.update');
 
             /*
@@ -654,9 +660,9 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
         /*
          * Money is the Field Office's remit within its jurisdiction, and HRD's
          * across the region. Gated on User::collectsPayments() rather than a
-         * role list — see EnsureUserCollectsPayments — because the
-         * collecting-officer designation can still open it to a role that does
-         * not carry it by job. The Field Office keeps its office scoping
+         * role list — see EnsureUserCollectsPayments — so this group, the
+         * sidebar and the controllers that check money inline ask the one
+         * question. The Field Office keeps its office scoping
          * throughout: every endpoint here re-resolves its model under
          * scopedFieldOfficeId(). This is the only group in the file that is not
          * a role list, which is why it names its own middleware.
@@ -901,7 +907,7 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
          */
         Route::get('/requests', [AdminRequestQueueController::class, 'index'])->name('requests.index');
 
-        Route::middleware(EnsureUserIsStaff::class.':field-office|collecting-officer|admin|superadmin')
+        Route::middleware(EnsureUserIsStaff::class.':field-office|admin|superadmin')
             ->group(function () {
                 Route::post('/requests/cancellations/{cancellationRequest}', [AdminRequestQueueController::class, 'reviewCancellation'])
                     ->name('requests.cancellations.review');
@@ -970,14 +976,14 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
             Route::get('/exports/payments', [AdminExportController::class, 'payments'])
                 ->name('exports.payments');
             // Per-training revenue, with the PRIME-HRM discounts identified.
-            // Gated on the collecting-officer designation inside the controller,
-            // like the payments export it sits beside.
+            // Gated on User::collectsPayments() inside the controller, like the
+            // payments export it sits beside.
             Route::get('/exports/trainings/{training}/revenue', [AdminExportController::class, 'revenue'])
                 ->name('exports.revenue');
             // The analytics report exports. They share the ReportScope parser with
             // the analytics page, so a download and the screen it came from always
-            // cover the same trainings; the revenue one is gated on the
-            // collecting-officer designation inside the controller.
+            // cover the same trainings; the revenue one is gated on
+            // User::collectsPayments() inside the controller.
             Route::get('/exports/reports/revenue', [AdminExportController::class, 'revenueReport'])
                 ->name('exports.reports.revenue');
             Route::get('/exports/reports/breakdown', [AdminExportController::class, 'breakdownReport'])
@@ -1261,7 +1267,7 @@ Route::middleware(['auth', EnsureProfileIsComplete::class, EnsureEmailIsVerified
  */
 Route::middleware([
     'auth',
-    EnsureUserIsStaff::class.':field-office|collecting-officer|admin|superadmin',
+    EnsureUserIsStaff::class.':field-office|admin|superadmin',
 ])->group(function () {
     Route::get('/scan/{token}', [QrCodeController::class, 'scan'])->name('scan');
     Route::post('/scan/{token}/check-in', [QrCodeController::class, 'checkIn'])->name('scan.check-in');

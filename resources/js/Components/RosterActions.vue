@@ -18,7 +18,7 @@ import AppButton from '@/Components/AppButton.vue';
  * in both, which is the only arrangement in which they cannot drift again.
  *
  * The predicates stay on the page rather than moving in here: whether a payment
- * may be recorded folds in the viewer's collecting-officer designation and the
+ * may be recorded folds in whether the viewer handles payments and the
  * training's own fee settings, which is page knowledge. This component is told,
  * it does not decide.
  */

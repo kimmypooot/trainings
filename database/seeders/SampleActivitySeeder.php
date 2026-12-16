@@ -88,8 +88,8 @@ class SampleActivitySeeder extends Seeder
         ))->get();
 
         if ($this->participants->count() < 5 || $this->staff->isEmpty()) {
-            $this->command->warn('Not enough accounts to work with — running SampleUsersSeeder first.');
-            $this->call(SampleUsersSeeder::class);
+            $this->command->warn('Not enough accounts to work with — running ImisStaffSeeder and SampleUsersSeeder first.');
+            $this->call([ImisStaffSeeder::class, SampleUsersSeeder::class]);
 
             $this->participants = User::where('role', Role::Participant)->whereHas('profile')->get();
             $this->staff = User::whereIn('role', [Role::Admin->value, Role::SuperAdmin->value])->get();

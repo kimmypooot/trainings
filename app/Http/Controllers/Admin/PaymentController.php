@@ -206,8 +206,8 @@ class PaymentController extends Controller
                 'reason' => $refund->reason,
                 'status' => $refund->status->value,
                 'status_label' => $refund->status->label(),
-                // The payee block. Officers below collecting-officer never see
-                // the full account number — see accountNumberFor().
+                // The payee block. Only staff who handle payments see the full
+                // account number — see accountNumberFor().
                 'account_name' => $refund->account_name,
                 'bank_name' => $refund->bank_name,
                 'account_number' => $this->accountNumberFor($refund, $request),

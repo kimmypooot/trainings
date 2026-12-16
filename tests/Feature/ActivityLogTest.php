@@ -75,7 +75,7 @@ class ActivityLogTest extends TestCase
     public function test_verifying_a_payment_records_the_officer_and_receipt(): void
     {
         $payment = Payment::factory()->create();
-        $officer = $this->officer(Role::CollectingOfficer);
+        $officer = $this->officer(Role::FieldOffice);
 
         PaymentService::verify($payment, $officer, null, ['or_number' => 'OR-2026-00100']);
 
@@ -87,7 +87,7 @@ class ActivityLogTest extends TestCase
 
     public function test_each_refund_stage_lands_in_the_trail(): void
     {
-        $officer = $this->officer(Role::CollectingOfficer);
+        $officer = $this->officer(Role::FieldOffice);
         $refund = RefundService::request(
             Payment::factory()->verified()->create(),
             'The training was cancelled.',
@@ -153,7 +153,7 @@ class ActivityLogTest extends TestCase
 
         // Any logged action still leaves the payment verified; the assertion
         // that matters is that verify() returns rather than propagating.
-        PaymentService::verify($payment, $this->officer(Role::CollectingOfficer));
+        PaymentService::verify($payment, $this->officer(Role::FieldOffice));
 
         $this->assertSame(PaymentStatus::Verified, $payment->fresh()->status);
     }
@@ -162,7 +162,7 @@ class ActivityLogTest extends TestCase
     {
         $this->actingAs($this->officer(Role::SuperAdmin))->get('/admin/activity')->assertOk();
         $this->actingAs($this->officer(Role::Admin))->get('/admin/activity')->assertForbidden();
-        $this->actingAs($this->officer(Role::CollectingOfficer))->get('/admin/activity')->assertForbidden();
+        $this->actingAs($this->officer(Role::FieldOffice))->get('/admin/activity')->assertForbidden();
         $this->actingAs($this->participant())->get('/admin/activity')->assertForbidden();
     }
 

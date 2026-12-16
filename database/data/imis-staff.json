@@ -1,0 +1,252 @@
+[
+    {
+        "id": 20,
+        "fname": "Sheryl",
+        "mname": "Mendiola",
+        "lname": "Cumpio",
+        "email": "smcumpio@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "BFO",
+        "office_type": "field_office"
+    },
+    {
+        "id": 24,
+        "fname": "Michael",
+        "mname": "Mahait",
+        "lname": "Dela Cruz",
+        "email": "mmdelacruz@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "BFO",
+        "office_type": "field_office"
+    },
+    {
+        "id": 26,
+        "fname": "Ryan Jose",
+        "mname": "Mercado",
+        "lname": "Estoque",
+        "email": "rmestoque@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "ESFO",
+        "office_type": "field_office"
+    },
+    {
+        "id": 51,
+        "fname": "Jason Thaddeus",
+        "mname": "Abanilla",
+        "lname": "Tan",
+        "email": "jatan@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "ESFO",
+        "office_type": "field_office"
+    },
+    {
+        "id": 17,
+        "fname": "Elizar",
+        "mname": "Tiston",
+        "lname": "Casinillo",
+        "email": "etcasinillo@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "HRD",
+        "office_type": "regional_support_unit"
+    },
+    {
+        "id": 27,
+        "fname": "Paulita",
+        "mname": "Lagunzad",
+        "lname": "Filamor-Remandaban",
+        "email": "plfilamor@csc.gov.ph",
+        "role_code": "admin",
+        "office_code": "HRD",
+        "office_type": "regional_support_unit"
+    },
+    {
+        "id": 28,
+        "fname": "Donabel Gay",
+        "mname": "Rañin",
+        "lname": "Fuentes",
+        "email": "dffuentes@csc.gov.ph",
+        "role_code": "admin",
+        "office_code": "HRD",
+        "office_type": "regional_support_unit"
+    },
+    {
+        "id": 35,
+        "fname": "Jay",
+        "mname": "Mutya",
+        "lname": "Merelos",
+        "email": "jmerelos@csc.gov.ph",
+        "role_code": "superadmin",
+        "office_code": "HRD",
+        "office_type": "regional_support_unit"
+    },
+    {
+        "id": 15,
+        "fname": "Marjorie Anne",
+        "mname": "Fabella",
+        "lname": "Cadiz",
+        "email": "mfcadiz@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "LFO-I",
+        "office_type": "field_office"
+    },
+    {
+        "id": 61,
+        "fname": "Yancy Marie",
+        "mname": "Terado",
+        "lname": "Claridad",
+        "email": "ytclaridad@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "LFO-I",
+        "office_type": "field_office"
+    },
+    {
+        "id": 19,
+        "fname": "Maria Natividad",
+        "mname": "Lumagbas",
+        "lname": "Costibolo",
+        "email": "mlcostibolo@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "LFO-I",
+        "office_type": "field_office"
+    },
+    {
+        "id": 32,
+        "fname": "Lucille",
+        "mname": "Kanen",
+        "lname": "Lepasana",
+        "email": "lklepasana@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "LFO-II",
+        "office_type": "field_office"
+    },
+    {
+        "id": 47,
+        "fname": "Christian",
+        "mname": "Balasanos",
+        "lname": "Soledad",
+        "email": "cbsoledad@csc.gov.ph",
+        "role_code": "admin",
+        "office_code": "LFO-II",
+        "office_type": "field_office"
+    },
+    {
+        "id": 52,
+        "fname": "Vicente",
+        "mname": "Cinco",
+        "lname": "Tolosa",
+        "email": "vctolosa@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "LFO-II",
+        "office_type": "field_office"
+    },
+    {
+        "id": 38,
+        "fname": "Georgina",
+        "mname": "Oronos",
+        "lname": "Delmo",
+        "email": "godelmo@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "NSFO",
+        "office_type": "field_office"
+    },
+    {
+        "id": 31,
+        "fname": "Benjie",
+        "mname": "Movilla",
+        "lname": "Gelizon",
+        "email": "bmgelizon@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "NSFO",
+        "office_type": "field_office"
+    },
+    {
+        "id": 66,
+        "fname": "Gina",
+        "mname": "Abellana",
+        "lname": "Crucio",
+        "email": "gacrucio@csc.gov.ph",
+        "role_code": "management",
+        "office_code": "ORD",
+        "office_type": "regional_support_unit"
+    },
+    {
+        "id": 50,
+        "fname": "Marilyn",
+        "mname": "Eclipse",
+        "lname": "Taldo",
+        "email": "metaldo@csc.gov.ph",
+        "role_code": "management",
+        "office_code": "ORD",
+        "office_type": "regional_support_unit"
+    },
+    {
+        "id": 12,
+        "fname": "Kim Benedick",
+        "mname": "Macawile",
+        "lname": "Banoyo",
+        "email": "kmbanoyo@csc.gov.ph",
+        "role_code": "superadmin",
+        "office_code": "PSED",
+        "office_type": "regional_support_unit"
+    },
+    {
+        "id": 6,
+        "fname": "Rowell",
+        "mname": "Marinay",
+        "lname": "Amor",
+        "email": "rmamor@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "SFO",
+        "office_type": "field_office"
+    },
+    {
+        "id": 55,
+        "fname": "Rey Albert",
+        "mname": "Berongoy",
+        "lname": "Uy",
+        "email": "rbuy@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "SFO",
+        "office_type": "field_office"
+    },
+    {
+        "id": 22,
+        "fname": "Mark Jacob",
+        "mname": "Leonido",
+        "lname": "De Paz",
+        "email": "mldepaz@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "SLFO",
+        "office_type": "field_office"
+    },
+    {
+        "id": 45,
+        "fname": "Richmond",
+        "mname": "Abainza",
+        "lname": "Sanglay",
+        "email": "rasanglay@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "SLFO",
+        "office_type": "field_office"
+    },
+    {
+        "id": 8,
+        "fname": "Bonita",
+        "mname": "Tariao",
+        "lname": "Arcelo",
+        "email": "btarcelo@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "WLSO",
+        "office_type": "satellite_office"
+    },
+    {
+        "id": 18,
+        "fname": "Crisanto",
+        "mname": "Herbias",
+        "lname": "Cortes",
+        "email": "chcortes@csc.gov.ph",
+        "role_code": "field-office",
+        "office_code": "WLSO",
+        "office_type": "satellite_office"
+    }
+]

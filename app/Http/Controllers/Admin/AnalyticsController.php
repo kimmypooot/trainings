@@ -51,8 +51,8 @@ class AnalyticsController extends Controller
         return Inertia::render('Admin/Analytics', [
             'view' => $view,
             'scopedTo' => $request->user()->workingFieldOffice()?->name,
-            // Money is gated on the collecting-officer designation, the same
-            // gate the overview block and the payment exports use.
+            // Money is gated on User::collectsPayments(), the same gate the
+            // overview block and the payment exports use.
             'canSeeMoney' => $canSeeMoney,
             'trainingOptions' => $this->trainingOptions(),
             'selectedTrainingId' => $scope->trainingId,

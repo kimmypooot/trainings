@@ -12,9 +12,15 @@ use App\Support\RegistrationService;
 use Illuminate\Database\Seeder;
 
 /**
- * Test accounts and sample trainings for local evaluation.
+ * A participant login and sample trainings for local evaluation.
  *
- * Refuses to run in production — these are known credentials.
+ * Staff are not seeded here. They are managed in IMIS and come from
+ * ImisStaffSeeder, linked to their IMIS accounts; the fixed admin@, fieldoffice@,
+ * management@ and superadmin@csc.gov.ph logins this used to create were
+ * invented colleagues nobody in the office could sign in as. The participant
+ * stays, because participants are external and never in IMIS.
+ *
+ * Refuses to run in production — this is a known credential.
  */
 class DemoSeeder extends Seeder
 {
@@ -24,48 +30,6 @@ class DemoSeeder extends Seeder
             $this->command->error('DemoSeeder is blocked in production.');
 
             return;
-        }
-
-        $staff = [
-            ['admin@csc.gov.ph', Role::Admin, 'CSC ADMINISTRATOR'],
-            ['superadmin@csc.gov.ph', Role::SuperAdmin, 'CSC SUPER ADMINISTRATOR'],
-            ['fieldoffice@csc.gov.ph', Role::FieldOffice, 'CSC FIELD OFFICE'],
-            ['management@csc.gov.ph', Role::Management, 'CSC MANAGEMENT'],
-        ];
-
-        // The field-office account is scoped to one office; the rest see the region.
-        $leyteI = FieldOffice::where('code', 'lfoi')->value('id');
-
-        // `role`, `field_office_id`, and `is_active` are deliberately not
-        // mass-assignable, so they are forced rather than passed to fill() —
-        // otherwise they are silently discarded and every account lands as a
-        // participant.
-        foreach ($staff as [$email, $role, $name]) {
-            User::firstOrNew(['email' => $email])
-                ->fill(['name' => $name, 'password' => 'Password123'])
-                ->forceFill([
-                    'role' => $role,
-                    'field_office_id' => $role === Role::FieldOffice ? $leyteI : null,
-                    /*
-                     * The demo field office is a designated collecting officer,
-                     * because that is the arrangement the region actually runs:
-                     * a participant pays at the field office nearest them, and
-                     * the person who takes the money is a field-office user.
-                     *
-                     * Seeding it off made the demo account the one shape the
-                     * app supports but nobody could see — the roster showed no
-                     * Record Payment, no Revenue panel and no Payments queue,
-                     * which reads as "field offices cannot take money" rather
-                     * than "this account has not been designated". Admins and
-                     * superadmins carry the same ability by role and need no
-                     * flag; management is oversight and gets neither.
-                     */
-                    'is_collecting_officer' => $role === Role::FieldOffice,
-                    'is_active' => true,
-                    'email_verified_at' => now(),
-                    'profile_completed_at' => now(),
-                ])
-                ->save();
         }
 
         $participant = User::firstOrNew(['email' => 'participant@example.com']);
@@ -137,6 +101,6 @@ class DemoSeeder extends Seeder
             }
         }
 
-        $this->command->info('Demo data seeded. Password for every account: Password123');
+        $this->command->info('Demo data seeded. Participant login: participant@example.com / Password123');
     }
 }

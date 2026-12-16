@@ -31,10 +31,9 @@ class PaymentBulkTest extends TestCase
     private function officer(?FieldOffice $office = null): User
     {
         return User::factory()->create([
-            'role' => $office ? Role::FieldOffice : Role::CollectingOfficer,
+            'role' => $office ? Role::FieldOffice : Role::Admin,
             'profile_completed_at' => now(),
             'field_office_id' => $office?->getKey(),
-            'is_collecting_officer' => true,
         ])->refresh();
     }
 
@@ -166,7 +165,6 @@ class PaymentBulkTest extends TestCase
         $clerk = User::factory()->create([
             'role' => Role::Management,
             'profile_completed_at' => now(),
-            'is_collecting_officer' => false,
         ])->refresh();
 
         $this->actingAs($clerk)

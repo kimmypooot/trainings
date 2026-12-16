@@ -66,7 +66,7 @@ class FieldOfficeScopingTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('participants.data', 1)
                 ->where('participants.data.0.email', $mine->email)
-                ->where('scopedTo', 'CSC Field Office - Leyte I')
+                ->where('scopedTo', 'CSC Field Office - Leyte (Tacloban)')
             );
     }
 
@@ -142,7 +142,7 @@ class FieldOfficeScopingTest extends TestCase
                 ->has('registrations.data', 1)
                 ->where('registrations.data.0.email', $mine->email)
                 ->where('summary.active', 1)
-                ->where('scopedTo', 'CSC Field Office - Leyte I')
+                ->where('scopedTo', 'CSC Field Office - Leyte (Tacloban)')
             );
 
         // HRD sees both.
@@ -175,7 +175,7 @@ class FieldOfficeScopingTest extends TestCase
                 ->has('trainings.data', 1)
                 ->where('trainings.data.0.registered', 1)
                 ->where('trainings.data.0.pending', 1)
-                ->where('scopedTo', 'CSC Field Office - Leyte I')
+                ->where('scopedTo', 'CSC Field Office - Leyte (Tacloban)')
             );
 
         $this->actingAs(User::factory()->create(['role' => Role::Admin, 'profile_completed_at' => now()]))
@@ -215,7 +215,6 @@ class FieldOfficeScopingTest extends TestCase
             'name' => 'OURS',
             'role' => Role::FieldOffice,
             'field_office_id' => $this->leyte->id,
-            'is_collecting_officer' => true,
             'profile_completed_at' => now(),
         ]);
 
@@ -223,7 +222,6 @@ class FieldOfficeScopingTest extends TestCase
             'name' => 'THEIRS',
             'role' => Role::FieldOffice,
             'field_office_id' => $this->samar->id,
-            'is_collecting_officer' => true,
             'profile_completed_at' => now(),
         ]);
 
@@ -337,16 +335,15 @@ class FieldOfficeScopingTest extends TestCase
             'role' => Role::FieldOffice,
             'field_office_id' => $office->id,
             'profile_completed_at' => now(),
-            'is_collecting_officer' => true,
         ])->refresh();
     }
 
     /**
      * The verification queue is a list like any other.
      *
-     * It reached this file late: the screen is gated on the collecting-officer
-     * designation rather than a role, and a field office's own officer is a
-     * field-office user who keeps their scoping while taking payments.
+     * It reached this file late: the screen is gated on
+     * User::collectsPayments() rather than a role list, and the Field Office
+     * keeps its scoping while taking payments.
      */
     public function test_the_payment_queue_shows_only_the_officers_own_office(): void
     {

@@ -49,14 +49,10 @@ class ExportScopingTest extends TestCase
         ]);
     }
 
-    /** Field-office staff carrying the collecting-officer designation. */
+    /** Field-office staff, who handle their office's payments by role. */
     private function collectorFor(?FieldOffice $office): User
     {
-        $user = $this->staffFor($office);
-
-        $user->forceFill(['is_collecting_officer' => true])->save();
-
-        return $user;
+        return $this->staffFor($office);
     }
 
     private function participantIn(FieldOffice $office, string $name): User

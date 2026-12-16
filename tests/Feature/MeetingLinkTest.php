@@ -280,7 +280,7 @@ class MeetingLinkTest extends TestCase
             'training_id' => $training->getKey(),
         ]);
 
-        PaymentService::verify($payment, User::factory()->create(['role' => Role::CollectingOfficer]));
+        PaymentService::verify($payment, User::factory()->create(['role' => Role::FieldOffice]));
 
         Notification::assertSentTo(
             $participant,

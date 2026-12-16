@@ -54,17 +54,22 @@ Demo data:
 php artisan migrate:fresh --seed
 ```
 
-The seeders run in an order that matters — offices, then the fixed demo
-logins, then randomised users, then activity. Every seeded account uses the
-password `Password123`:
+The seeders run in an order that matters — offices, then the staff, then the
+demo participant, then randomised participants, then activity.
 
-| Login | Role |
+**Staff are the real CSC RO VIII accounts, and they sign in through IMIS.**
+`ImisStaffSeeder` reads `database/data/imis-staff.json` — an export of who IMIS
+grants the Training Information Management System to: the Human Resource
+Division, the field offices, and the regional directors — and links each account
+by its IMIS id. They have no TIMS password; open TIMS from the IMIS portal
+(IMIS must be running and `IMIS_SSO_URL` set). Refresh the file when grants
+change in IMIS.
+
+Participants are external and never in IMIS, so the demo one keeps a password:
+
+| Login | Password |
 |---|---|
-| `superadmin@csc.gov.ph` | Super Administrator |
-| `admin@csc.gov.ph` | Administrator (HRD) |
-| `fieldoffice@csc.gov.ph` | Field Office |
-| `management@csc.gov.ph` | Management |
-| `participant@example.com` | Participant |
+| `participant@example.com` | `Password123` |
 
 ## What it does
 

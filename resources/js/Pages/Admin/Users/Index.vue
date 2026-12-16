@@ -120,11 +120,16 @@ const confirm = () => {
                             : 'Nobody locked out'
                     "
                 />
+                <!--
+                    Staff sign in through IMIS, so an account with no IMIS link
+                    is one nobody can open. Amber while there are any.
+                -->
                 <AppStatTile
-                    label="Collecting Officers"
-                    :value="summary.collectors"
-                    icon="card"
-                    caption="Hold the till by designation"
+                    label="Not Linked to IMIS"
+                    :value="summary.unlinked"
+                    icon="link"
+                    :tone="summary.unlinked > 0 ? 'warning' : 'success'"
+                    :caption="summary.unlinked > 0 ? 'Not tied to an IMIS employee' : 'Every account is linked'"
                 />
                 <!--
                     An account created and never used is either an onboarding
@@ -215,21 +220,6 @@ const confirm = () => {
                                         <span class="rounded-full bg-csc-blue-tint px-2.5 py-1 text-xs font-semibold text-csc-blue">
                                             {{ user.role_label }}
                                         </span>
-                                        <p
-                                            v-if="user.is_collecting_officer"
-                                            class="mt-1 text-2xs font-medium text-csc-ink-subtle"
-                                        >
-                                            Collecting officer
-                                        </p>
-                                        <!--
-                                            Left on the retired collecting-officer
-                                            role. They can still take payments, but
-                                            they have no office to be scoped to
-                                            until someone gives them a real role.
-                                        -->
-                                        <p v-if="user.needs_reassignment" class="mt-1 text-2xs font-medium text-warning">
-                                            Needs reassignment
-                                        </p>
                                     </td>
                                     <td class="px-5 py-3.5 text-xs text-csc-ink-muted">{{ user.field_office ?? '—' }}</td>
                                     <td class="px-5 py-3.5">

@@ -3,7 +3,7 @@
  * The staff guide.
  *
  * The participant guide answers "how do I use this". This answers the question
- * a new field officer or collecting officer actually arrives with — what am I
+ * a new field officer actually arrives with — what am I
  * allowed to do, and what happens when I do it — which the office had been
  * answering by sitting somebody next to them for a week.
  *
@@ -49,9 +49,9 @@ const user = computed(() => page.props.auth?.user ?? {});
 const role = computed(() => user.value.role ?? 'participant');
 const collectsPayments = computed(() => Boolean(user.value.collects_payments));
 
-const ALL_STAFF = ['field-office', 'collecting-officer', 'admin', 'management', 'superadmin'];
+const ALL_STAFF = ['field-office', 'admin', 'management', 'superadmin'];
 const HRD = ['admin', 'superadmin'];
-const VENUE = ['field-office', 'collecting-officer', 'admin', 'superadmin'];
+const VENUE = ['field-office', 'admin', 'superadmin'];
 const RECORDS = ['field-office', 'admin', 'superadmin'];
 
 /*
@@ -210,7 +210,7 @@ const sections = [
         steps: [
             {
                 heading: 'Who handles payments',
-                body: 'The Field Office verifies payments for participants within its own jurisdiction, and the Human Resource Division does so across the region. Management does not see this screen. The bank account participants deposit into is set by the Human Resource Division only.',
+                body: 'The Field Office verifies payments, issues official receipts and disburses refunds for participants within its own jurisdiction, and the Human Resource Division does so across the region — so both see a refund payee\'s full account number. Management does not see this screen. The bank account participants deposit into is set by the Human Resource Division only.',
             },
             {
                 heading: 'Checking payments from the training roster',
@@ -248,7 +248,7 @@ const sections = [
             },
             {
                 heading: 'Reviewing',
-                body: 'Field offices, collecting officers, HRD and superadmin can all decide on these. Approving a withdrawal frees the seat and starts a refund where one is due, so it is a decision rather than a tidy-up.',
+                body: 'Field offices, HRD and superadmin can all decide on these. Approving a withdrawal frees the seat and starts a refund where one is due, so it is a decision rather than a tidy-up.',
             },
         ],
         problems: [
@@ -356,7 +356,7 @@ const sections = [
             },
             {
                 heading: 'Money is gated separately',
-                body: 'The revenue exports check the collecting-officer designation inside the controller, so they are absent for an account without it even where the rest of the report is available.',
+                body: 'The revenue exports check whether the account handles payments — Field Office, HRD or superadmin — inside the controller, so Management does not get them even where the rest of the report is available.',
             },
         ],
         problems: [
@@ -406,7 +406,7 @@ const sections = [
             },
             {
                 heading: 'The roles, briefly',
-                body: 'Field office runs its own office\'s participants. Collecting officer works doors and, with the designation, money. HRD (admin) runs trainings, certificates and the reference lists. Management reads — oversight without a control. Superadmin administers the system itself.',
+                body: 'Field office runs its own office\'s participants. It also takes its office\'s payments and disburses its refunds. HRD (admin) runs trainings, certificates and the reference lists. Management reads — oversight without a control. Superadmin administers the system itself.',
             },
             {
                 heading: 'Deactivating actually ends access',

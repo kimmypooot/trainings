@@ -288,7 +288,7 @@ class OfficeSettingsTest extends TestCase
 
     public function test_the_screen_is_superadmin_only(): void
     {
-        foreach ([Role::Admin, Role::FieldOffice, Role::Management, Role::CollectingOfficer] as $role) {
+        foreach ([Role::Admin, Role::FieldOffice, Role::Management] as $role) {
             $this->flushSession();
 
             $staff = User::factory()->create(['role' => $role, 'profile_completed_at' => now()]);

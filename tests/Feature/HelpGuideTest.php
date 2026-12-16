@@ -175,7 +175,7 @@ class HelpGuideTest extends TestCase
      */
     public function test_the_staff_guide_is_open_to_every_staff_role_and_closed_to_participants(): void
     {
-        foreach ([Role::FieldOffice, Role::CollectingOfficer, Role::Admin, Role::Management, Role::SuperAdmin] as $role) {
+        foreach ([Role::FieldOffice, Role::Admin, Role::Management, Role::SuperAdmin] as $role) {
             $staff = User::factory()->create(['role' => $role, 'profile_completed_at' => now()]);
 
             $this->actingAs($staff)->get('/admin/help')->assertOk();

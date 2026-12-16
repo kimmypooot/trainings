@@ -153,7 +153,6 @@ export type RequestStatus = (typeof requestStatusValues)[number];
 export const roleValues = [
     'participant',
     'field-office',
-    'collecting-officer',
     'admin',
     'management',
     'superadmin',
