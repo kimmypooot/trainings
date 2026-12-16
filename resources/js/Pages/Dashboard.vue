@@ -286,7 +286,7 @@ const stats = computed(() => [
                     returning one what is waiting.
                 -->
                 <AppHelpLink anchor="getting-started" class="mt-2">
-                    New here? How CSC TIMS works
+                    New here? How CSC TRAINS works
                 </AppHelpLink>
             </div>
 

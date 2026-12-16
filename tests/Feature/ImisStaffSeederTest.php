@@ -31,7 +31,7 @@ class ImisStaffSeederTest extends TestCase
 
         foreach ($staff as $user) {
             $this->assertTrue($user->role->isStaff(), "{$user->email} is not staff.");
-            $this->assertFalse($user->hasPassword(), "{$user->email} has a TIMS password.");
+            $this->assertFalse($user->hasPassword(), "{$user->email} has a TRAINS password.");
             $this->assertStringEndsWith('@csc.gov.ph', $user->email);
             $this->assertTrue($user->is_active);
         }
@@ -43,7 +43,7 @@ class ImisStaffSeederTest extends TestCase
 
     public function test_the_shipped_list_names_only_offices_tims_has(): void
     {
-        // A field-office grant whose IMIS unit has no TIMS office is skipped,
+        // A field-office grant whose IMIS unit has no TRAINS office is skipped,
         // so a typo in an office code would silently drop a person.
         $codes = FieldOffice::whereNotNull('imis_code')->pluck('imis_code')->all();
 

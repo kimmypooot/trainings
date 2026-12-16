@@ -51,7 +51,7 @@ const regenerate = () => {
                         >
                             <img
                                 :src="qr"
-                                alt="Your personal CSC TIMS check-in QR code"
+                                alt="Your personal CSC TRAINS check-in QR code"
                                 class="block aspect-square w-full max-w-xs bg-white"
                                 style="forced-color-adjust: none"
                             />

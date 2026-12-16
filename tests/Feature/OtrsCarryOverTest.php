@@ -24,10 +24,10 @@ use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 /**
- * What TIMS took over from OTRS before OTRS can be switched off.
+ * What TRAINS took over from OTRS before OTRS can be switched off.
  *
  *  - Certificates OTRS issued keep verifying at the address on their QR code.
- *  - A TIMS certificate can be revoked, and says so wherever it is checked.
+ *  - A TRAINS certificate can be revoked, and says so wherever it is checked.
  *  - Announcements can be addressed by payment status, as OTRS's were.
  *  - Trainings whose last day has passed are completed nightly.
  */
@@ -220,7 +220,7 @@ class OtrsCarryOverTest extends TestCase
         $this->get('/verify-certificate.php?cert=CERT-2025-000009')->assertNotFound();
     }
 
-    // --- Revoking a TIMS certificate -----------------------------------------
+    // --- Revoking a TRAINS certificate -----------------------------------------
 
     private function released(): Certificate
     {

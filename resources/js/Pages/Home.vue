@@ -306,10 +306,10 @@ const pages = computed(() => {
         />
         <meta
             property="og:site_name"
-            :content="`${office.short_name} - Training Information Management System`"
+            :content="`${office.short_name} Training Information System`"
         />
         <meta property="og:type" content="website" />
-        <meta property="og:title" content="CSC TIMS - Training Information Management System" />
+        <meta property="og:title" :content="`${office.short_name} Training Information System`" />
         <meta
             property="og:description"
             content="Browse and register for training programs offered by the Civil Service Commission, keep your certificates in one place, and check in to events with your own QR code."
@@ -395,8 +395,8 @@ const pages = computed(() => {
                         </div>
 
                         <h1 class="text-3xl leading-tight font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-                            Training Information
-                            <span class="block font-semibold text-white/85">Management System</span>
+                            {{ office.short_name }} Training Information
+                            <span class="block font-semibold text-white/85">System</span>
                         </h1>
 
                         <p
@@ -899,7 +899,7 @@ const pages = computed(() => {
             About.
 
             The header's "About" link used to land on the figures band alone —
-            four numbers, no sentence, nothing that answers what TIMS is, who
+            four numbers, no sentence, nothing that answers what TRAINS is, who
             runs it, or who may register. That is the question an About link is
             asked, and it is a question a government service is expected to
             answer in plain words on the page rather than in a policy PDF.
@@ -915,14 +915,14 @@ const pages = computed(() => {
                 <div class="mx-auto max-w-3xl">
                     <p class="inline-flex items-center gap-3 text-xs font-semibold tracking-widest text-csc-red-ink uppercase">
                         <span class="h-px w-8 bg-csc-red-ink" aria-hidden="true"></span>
-                        About TIMS
+                        About TRAINS
                     </p>
                     <h2 class="mt-4 text-3xl font-semibold tracking-tight text-balance text-csc-blue sm:text-4xl">
                         The Commission’s training records, in one place
                     </h2>
                     <div class="mt-6 space-y-4 text-base leading-relaxed text-pretty text-csc-ink-muted">
                         <p>
-                            The Training Information Management System is operated by the
+                            The Training Information System is operated by the
                             <span class="font-semibold text-csc-ink">{{ office.name }}</span>
                             to publish its training calendar, take registrations, record attendance, and issue
                             the certificates that follow. It replaces the paper nomination forms and spreadsheets

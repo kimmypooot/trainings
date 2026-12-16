@@ -1,5 +1,5 @@
 /**
- * The public services of TIMS as swimlane process maps.
+ * The public services of TRAINS as swimlane process maps.
  *
  * One band per actor, a phase strip across the top, numbered steps on a grid
  * of columns, and arrows between them — the layout the office's process maps
@@ -116,11 +116,11 @@ export function processMaps(office = {}) {
             phases: [['SIGN UP', 0, 1], ['PROFILE', 2, 3], ['VERIFY', 4, 5], ['READY', 6, 6]],
             lanes: [
                 { name: ['Participant'], role: ['Anyone with an', 'email address'] },
-                { name: ['TIMS'], role: ['Automatic checks', 'and notices'] },
+                { name: ['TRAINS'], role: ['Automatic checks', 'and notices'] },
             ],
             nodes: {
                 p1: { c: 0, l: 0, n: 1, lines: ['Opens Register', 'on the website'],
-                    what: 'Opens Register on the TIMS website, enters an email address and a password, and accepts the Privacy Policy and Terms of Service.',
+                    what: 'Opens Register on the TRAINS website, enters an email address and a password, and accepts the Privacy Policy and Terms of Service.',
                     control: 'The address must not already have an account. The password needs at least 12 characters with letters and numbers. Consent is required.' },
                 g: { c: 1, l: 0, kind: 'dash', lines: ['Or signs up', 'with Google'],
                     what: 'Alternatively, signs up with a Google account instead of a password.',
@@ -157,11 +157,11 @@ export function processMaps(office = {}) {
 
         registration: {
             title: 'Registering for a training',
-            summary: 'Joining a training, the checks TIMS makes, and what confirms the slot.',
+            summary: 'Joining a training, the checks TRAINS makes, and what confirms the slot.',
             phases: [['FIND', 0, 1], ['CHECKS', 2, 3], ['HOLD', 4, 4], ['CONFIRM', 5, 6]],
             lanes: [
                 { name: ['Participant'], role: ['Has a verified', 'account'] },
-                { name: ['TIMS'], role: ['Automatic checks', 'and notices'] },
+                { name: ['TRAINS'], role: ['Automatic checks', 'and notices'] },
                 { name: ['Field Office /', 'Admin (HRD)'], role: ['Own jurisdiction'] },
             ],
             nodes: {
@@ -217,7 +217,7 @@ export function processMaps(office = {}) {
             phases: [['PAY', 0, 1], ['SUBMIT', 2, 2], ['REVIEW', 3, 4], ['OUTCOME', 5, 6]],
             lanes: [
                 { name: ['Participant'], role: ['Pays and uploads'] },
-                { name: ['TIMS'], role: ['Automatic checks', 'and notices'] },
+                { name: ['TRAINS'], role: ['Automatic checks', 'and notices'] },
                 { name: ['Field Office'], role: ['Focal person,', 'own jurisdiction'] },
                 { name: ['Admin (HRD)'], role: ['Process owner'] },
             ],
@@ -307,7 +307,7 @@ export function processMaps(office = {}) {
             phases: [['REQUEST', 0, 1], ['REVIEW', 2, 2], ['CONFIRM', 3, 4], ['CLOSE', 5, 6]],
             lanes: [
                 { name: ['Agency'], role: ['Requesting office,', 'through its account'] },
-                { name: ['TIMS'], role: ['Automatic records', 'and notices'] },
+                { name: ['TRAINS'], role: ['Automatic records', 'and notices'] },
                 { name: ['Admin (HRD)'], role: ['Process owner'] },
             ],
             nodes: {
@@ -355,7 +355,7 @@ export function processMaps(office = {}) {
             phases: [['REQUEST', 0, 1], ['VERIFY FEE', 2, 3], ['SHIP', 4, 5], ['DELIVER', 6, 6]],
             lanes: [
                 { name: ['Participant'], role: ['Outside', region] },
-                { name: ['TIMS'], role: ['Automatic checks', 'and notices'] },
+                { name: ['TRAINS'], role: ['Automatic checks', 'and notices'] },
                 { name: ['Admin (HRD)'], role: ['Process owner'] },
             ],
             nodes: {
@@ -405,7 +405,7 @@ export function processMaps(office = {}) {
             phases: [['REQUEST', 0, 1], ['REVIEW', 2, 3], ['OUTCOME', 4, 5], ['REFUND', 6, 6]],
             lanes: [
                 { name: ['Participant'], role: ['Can no longer', 'attend'] },
-                { name: ['TIMS'], role: ['Automatic checks', 'and notices'] },
+                { name: ['TRAINS'], role: ['Automatic checks', 'and notices'] },
                 { name: ['Field Office /', 'Admin (HRD)'], role: ['Own jurisdiction'] },
             ],
             nodes: {

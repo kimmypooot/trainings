@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\File;
 /**
  * The staff accounts, as IMIS grants them.
  *
- * Staff are managed in IMIS, not here: who works in TIMS, in which role and for
+ * Staff are managed in IMIS, not here: who works in TRAINS, in which role and for
  * which office is decided by an access grant on IMIS's "Training Information
  * Management System" application. `database/data/imis-staff.json` is an export
  * of those grants — the Human Resource Division and the field offices of CSC
@@ -72,13 +72,13 @@ class ImisStaffSeeder extends Seeder
         $role = Role::tryFrom((string) ($imis['role_code'] ?? ''));
 
         if ($role === null || ! $role->isStaff()) {
-            return 'IMIS grants no TIMS staff role.';
+            return 'IMIS grants no TRAINS staff role.';
         }
 
         $office = ImisStaff::fieldOffice($imis);
 
         if ($role === Role::FieldOffice && $office === null) {
-            return "Field Office role, but IMIS unit {$imis['office_code']} is not a TIMS field office.";
+            return "Field Office role, but IMIS unit {$imis['office_code']} is not a TRAINS field office.";
         }
 
         $user = User::where('imis_user_id', $imis['id'])->first();

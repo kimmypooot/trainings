@@ -16,7 +16,7 @@ import '@/analytics';
 warmSeal();
 
 createInertiaApp({
-    title: (title) => `${title} - CSC TIMS`,
+    title: (title) => `${title} - CSC TRAINS`,
 
     /*
      * No `progress` config: the built-in bar is grey and starts instantly,

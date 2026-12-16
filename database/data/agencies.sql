@@ -1,4 +1,4 @@
--- Agencies for CSC TIMS — the employer list behind the profile form's picker.
+-- Agencies for CSC TRAINS — the employer list behind the profile form's picker.
 --
 -- Generated from jportal_agencies.csv. The JSON counterpart
 -- (database/data/agencies.json) is the one the application seeds from; this

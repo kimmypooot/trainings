@@ -125,7 +125,7 @@ const stillAvailable = [
                         <p class="text-xs font-semibold tracking-wide text-csc-blue uppercase">
                             {{ office.name }}
                         </p>
-                        <p class="mt-0.5 text-xs text-csc-ink-subtle">Training Information Management System</p>
+                        <p class="mt-0.5 text-xs text-csc-ink-subtle">Training Information System</p>
                     </div>
                 </header>
 
@@ -146,7 +146,7 @@ const stillAvailable = [
                                 <p class="mt-2 text-base leading-relaxed text-csc-ink-muted">
                                     {{
                                         message
-                                            || 'The CSC TIMS portal is temporarily unavailable while we carry out scheduled maintenance. Your records, registrations and certificates are safe.'
+                                            || 'The CSC TRAINS portal is temporarily unavailable while we carry out scheduled maintenance. Your records, registrations and certificates are safe.'
                                     }}
                                 </p>
                             </div>

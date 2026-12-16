@@ -93,7 +93,7 @@ export const beginRedirect = (subtitle) => show('loading', subtitle);
  * Raise it on arriving from IMIS, continuing IMIS's own "Opening <system>"
  * card without a fade (the server drew the same card at first paint).
  */
-export const beginImisSignIn = () => show('loading', 'Signing you in from IMIS', 'TIMS', true, '/images/imis/imis-logo.png', 'Opening');
+export const beginImisSignIn = () => show('loading', 'Signing you in from IMIS', 'TRAINS', true, '/images/imis/imis-logo.png', 'Opening');
 
 /** Raise it for a sign-out that is now in flight. */
 export const beginSignOut = () => show('goodbye', 'See you next time!');

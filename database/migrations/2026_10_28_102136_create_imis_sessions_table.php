@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Which TIMS session was started by which IMIS sign-in, so signing out of
+     * Which TRAINS session was started by which IMIS sign-in, so signing out of
      * IMIS can end it. Only a hash of the `sid` IMIS gave is kept.
      */
     public function up(): void

@@ -5,7 +5,7 @@
 
     $system: the system's short name, e.g. "ProCTAD".
     $office: the line under "Civil Service Commission" on the preloader, e.g.
-      "Regional Office VIII" (TIMS reads it from config('office.name')).
+      "Regional Office VIII" (TRAINS reads it from config('office.name')).
     $opening: true on the page IMIS opens (/sso). IMIS has just shown its own
       light "Opening <system>" card, so the same card is drawn here instead of
       the navy preloader, and the page's splash takes over without a flash.

@@ -78,7 +78,7 @@ const choose = (office) => {
                     Which office are you working as?
                 </h1>
                 <p class="mt-5 text-sm leading-relaxed text-pretty text-white/75 xl:text-base">
-                    You head more than one office. Everything you see in TIMS is for the office you pick, and you can
+                    You head more than one office. Everything you see in TRAINS is for the office you pick, and you can
                     switch from the header at any time.
                 </p>
 
@@ -99,7 +99,7 @@ const choose = (office) => {
             </div>
 
             <p class="absolute inset-x-0 bottom-8 text-center text-[0.66rem] tracking-widest text-white/50 uppercase">
-                Civil Service Commission Regional Office VIII
+                {{ $page.props.office.name }}
             </p>
         </aside>
 

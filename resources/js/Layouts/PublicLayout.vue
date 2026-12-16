@@ -43,7 +43,7 @@ const quickLinks = [
     // #programs — the feature grid — so the same word in two places landed a
     // visitor in two different sections, neither of them obviously wrong.
     { label: 'Programs', href: '/#upcoming' },
-    { label: 'About TIMS', href: '/#about' },
+    { label: 'About TRAINS', href: '/#about' },
     // Aimed at a different visitor from the rest of this list: an employer or
     // an auditor holding someone else's certificate, who has no account and
     // wants none. Without a link here the feature is unreachable to them.
@@ -191,7 +191,7 @@ watch(
                 <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-8">
                 <Link href="/" class="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-csc-blue">
                     <AppLogo size="md" />
-                    <span class="sr-only">CSC TIMS home</span>
+                    <span class="sr-only">CSC TRAINS home</span>
                 </Link>
 
                 <nav class="hidden items-center gap-8 md:flex" aria-label="Main">
@@ -304,10 +304,10 @@ watch(
                     <div>
                         <div class="mb-3 flex items-center gap-2">
                             <img src="/images/csc-logo-256.png" alt="" class="h-7 w-7 object-contain" aria-hidden="true" />
-                            <span class="text-sm font-semibold text-white">CSC TIMS</span>
+                            <span class="text-sm font-semibold text-white">CSC TRAINS</span>
                         </div>
                         <p class="text-xs leading-relaxed text-white/60">
-                            Training Information Management System.<br />
+                            Training Information System.<br />
                             Serving the Philippine civil service with integrity, competence, and excellence.
                         </p>
 

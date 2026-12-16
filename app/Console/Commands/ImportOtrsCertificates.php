@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Copy OTRS's issued certificates into TIMS, so they still verify once OTRS
+ * Copy OTRS's issued certificates into TRAINS, so they still verify once OTRS
  * is switched off.
  *
  * Reads two OTRS tables, newest first: `otrs_ccs_certificates`, the unified
@@ -28,7 +28,7 @@ class ImportOtrsCertificates extends Command
                             {--connection=otrs : The database connection holding the OTRS tables}
                             {--dry-run : Count what would be imported without writing anything}';
 
-    protected $description = 'Import certificates issued by OTRS so their QR codes keep verifying in TIMS';
+    protected $description = 'Import certificates issued by OTRS so their QR codes keep verifying in TRAINS';
 
     public function handle(): int
     {

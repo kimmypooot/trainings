@@ -24,7 +24,7 @@ use Throwable;
  * Signs staff in from the IMIS portal. IMIS sends the browser to /sso with a
  * one-time token; the page shows the splash and posts it back here, and this
  * redeems it server-to-server at IMIS, which says who it was issued for, what
- * role they hold in TIMS (`role_code`, a staff Role value) and which
+ * role they hold in TRAINS (`role_code`, a staff Role value) and which
  * organizational unit they belong to.
  *
  * IMIS is the only place staff are managed. The account here is linked by
@@ -94,19 +94,19 @@ class ImisSsoController extends Controller
         $role = Role::tryFrom((string) ($imis['role_code'] ?? ''));
 
         if ($role === null || ! $role->isStaff()) {
-            return $this->refuse('You have not been given a role in the Training Information Management System in IMIS. Please contact your administrator.');
+            return $this->refuse('You have not been given a role in the Training Information System in IMIS. Please contact your administrator.');
         }
 
         $office = ImisStaff::fieldOffice($imis);
 
         if ($role === Role::FieldOffice && $office === null) {
-            return $this->refuse('Your IMIS office does not match a TIMS field office. Please contact your administrator.');
+            return $this->refuse('Your IMIS office does not match a TRAINS field office. Please contact your administrator.');
         }
 
         $user = $this->account($imis);
 
         if ($user === false) {
-            return $this->refuse('Your account clashes with an existing TIMS account. Please contact your administrator.');
+            return $this->refuse('Your account clashes with an existing TRAINS account. Please contact your administrator.');
         }
 
         if ($user && ! $user->is_active) {
@@ -178,8 +178,8 @@ class ImisSsoController extends Controller
     }
 
     /**
-     * The TIMS offices IMIS says the person heads besides their own. One that
-     * does not match a TIMS office (no `imis_code`) is left out and logged.
+     * The TRAINS offices IMIS says the person heads besides their own. One that
+     * does not match a TRAINS office (no `imis_code`) is left out and logged.
      *
      * @return list<int>
      */
@@ -192,7 +192,7 @@ class ImisSsoController extends Controller
         $found = FieldOffice::whereIn('imis_code', $codes)->get(['id', 'imis_code']);
 
         foreach ($codes->diff($found->pluck('imis_code')) as $missing) {
-            Log::warning('IMIS names an office this person heads that has no TIMS field office', ['imis_code' => $missing, 'imis_user_id' => $imis['id']]);
+            Log::warning('IMIS names an office this person heads that has no TRAINS field office', ['imis_code' => $missing, 'imis_user_id' => $imis['id']]);
         }
 
         return $found->pluck('id')->all();
@@ -200,7 +200,7 @@ class ImisSsoController extends Controller
 
     /**
      * Copy the person's IMIS photo once, like a Google photo (see
-     * ImportGoogleAvatar): TIMS keeps its own copy rather than linking to the
+     * ImportGoogleAvatar): TRAINS keeps its own copy rather than linking to the
      * IMIS host. Run inside the sign-in rather than queued, unlike a Google
      * photo: IMIS has just answered the token request so it is up, the fetch is
      * capped (see GoogleAvatarFetcher), the person is watching the splash, and

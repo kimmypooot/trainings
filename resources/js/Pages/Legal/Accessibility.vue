@@ -16,7 +16,7 @@ const office = computed(() => page.props.office ?? {});
         <section>
             <h2 class="mb-2 text-lg font-semibold text-csc-blue">1. Our commitment</h2>
             <p>
-                The {{ office.name }} is committed to making the Training Information Management System (TIMS)
+                The {{ office.name }} is committed to making the Training Information System (TRAINS)
                 usable by everyone, including personnel who use screen readers, keyboard-only navigation, screen
                 magnification, or other assistive technology. Access to the Commission's training programs should
                 not depend on how a person uses a computer.

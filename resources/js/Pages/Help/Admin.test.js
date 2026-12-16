@@ -120,7 +120,7 @@ describe('the staff guide', () => {
     });
 
     /*
-     * The process maps show every lane — participant, TIMS, Field Office,
+     * The process maps show every lane — participant, TRAINS, Field Office,
      * HRD — because knowing what happens on the other side of a hand-off is
      * the point. A role that could not see them would see only its own lane.
      */

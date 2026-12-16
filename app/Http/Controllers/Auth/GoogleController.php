@@ -88,7 +88,7 @@ class GoogleController extends Controller
     }
 
     /**
-     * Begin connecting a Google account to the signed-in TIMS account.
+     * Begin connecting a Google account to the signed-in TRAINS account.
      *
      * The entry point for participants who registered with an email address
      * and a password: the account already exists, so this flow attaches an
@@ -159,7 +159,7 @@ class GoogleController extends Controller
      * Handle the callback from Google.
      *
      * Participants self-register, so an unrecognised Google account creates a
-     * TIMS account rather than being turned away. An existing account matched
+     * TRAINS account rather than being turned away. An existing account matched
      * by email gets its Google identity linked on first use.
      */
     public function callback(Request $request): RedirectResponse
@@ -215,7 +215,7 @@ class GoogleController extends Controller
             // No known identity, so the *email address* is about to decide
             // which account this is — or create one. That is only sound if
             // Google says it confirmed the address. Without this check,
-            // controlling any Google account that merely claims a TIMS user's
+            // controlling any Google account that merely claims a TRAINS user's
             // address is enough to sign in as them, with no password.
             if (! $identity['email_confirmed']) {
                 Log::warning('Google sign-in refused: unconfirmed email claim', [
@@ -383,7 +383,7 @@ class GoogleController extends Controller
             'google_email' => $identity['email'],
             'google_avatar_url' => $identity['avatar'],
             // Same rule as the connect flow: a Google account only vouches for
-            // the TIMS address when it carries that address *and* Google says
+            // the TRAINS address when it carries that address *and* Google says
             // it confirmed it. A participant signing in with a personal Gmail
             // against an agency registration still owes us the verification
             // email.
@@ -457,7 +457,7 @@ class GoogleController extends Controller
 
         $user = $request->user();
 
-        // One Google identity, one TIMS account. Without this a participant
+        // One Google identity, one TRAINS account. Without this a participant
         // could attach their Google account to a second registration and end
         // up with two sets of training records reachable by one sign-in.
         $taken = User::where('google_id', $identity['google_id'])
@@ -465,7 +465,7 @@ class GoogleController extends Controller
             ->exists();
 
         if ($taken) {
-            return $failed('That Google account is already connected to another TIMS account.');
+            return $failed('That Google account is already connected to another TRAINS account.');
         }
 
         // The addresses are deliberately not required to match. Participants
@@ -474,7 +474,7 @@ class GoogleController extends Controller
         // feature to agencies on Google Workspace, which is most of them not.
         //
         // What keeps that safe is that connecting is not an email change: the
-        // TIMS address is never touched here, so the account keeps the identity
+        // TRAINS address is never touched here, so the account keeps the identity
         // the office knows it by and only gains a second way to sign in.
         $user->forceFill([
             'google_id' => $identity['google_id'],

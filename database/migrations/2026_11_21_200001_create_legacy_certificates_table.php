@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
  * are what `tims:import-otrs-certificates` copies across, and what
  * LegacyCertificateController answers that old address from.
  *
- * Its own table rather than rows in `certificates`, on purpose: a TIMS
+ * Its own table rather than rows in `certificates`, on purpose: a TRAINS
  * certificate belongs to a registration, a user and a training, and OTRS
  * participants have no accounts here and their trainings no rows. Forcing
  * them in would mean inventing users and trainings to hang them on. This is

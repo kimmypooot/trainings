@@ -15,7 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * TIMS's summary for the IMIS Executive Dashboard: totals only, in the IMIS
+ * TRAINS's summary for the IMIS Executive Dashboard: totals only, in the IMIS
  * summary feed format (version 1, new-imis docs/executive-feed.md). IMIS
  * calls it every 30 minutes with the key generated in IMIS as a bearer token
  * (IMIS_FEED_KEY). No participant is ever named (RA 10173); breakdowns are

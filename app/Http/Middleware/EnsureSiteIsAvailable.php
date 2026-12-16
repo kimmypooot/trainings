@@ -30,7 +30,7 @@ class EnsureSiteIsAvailable
         // anyway meets the notice on the other side of it.
         'login', 'login.store', 'logout',
 
-        // IMIS signing someone out of TIMS: a server-to-server call that has to
+        // IMIS signing someone out of TRAINS: a server-to-server call that has to
         // work however the site is set.
         'sso.logout',
         'password.request', 'password.email', 'password.reset', 'password.store',

@@ -91,7 +91,7 @@ onBeforeUnmount(() => {
                         <p id="privacy-notice-title" class="text-sm font-semibold text-white">
                             {{ step === 1 ? 'Civil Service Commission' : 'Data Privacy Notice' }}
                         </p>
-                        <p class="text-xs text-white/70">Training Information Management System</p>
+                        <p class="text-xs text-white/70">Training Information System</p>
                     </div>
                 </header>
 
@@ -133,7 +133,7 @@ onBeforeUnmount(() => {
                         <p>
                             The Civil Service Commission is committed to protecting your personal data in accordance
                             with the <strong>Data Privacy Act of 2012 (RA 10173)</strong> and its implementing rules.
-                            This notice explains how the Training Information Management System collects, uses, stores,
+                            This notice explains how the Training Information System collects, uses, stores,
                             and protects your personal data.
                         </p>
                     </section>

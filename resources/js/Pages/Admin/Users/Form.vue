@@ -104,8 +104,8 @@ const unavailableMessage = computed(() =>
                         :disabled="!imis.available || imis.employees.length === 0"
                         :hint="
                             imis.available && imis.employees.length === 0
-                                ? 'Everyone eligible in IMIS already has a TIMS account.'
-                                : 'Only employees without a TIMS account are listed.'
+                                ? 'Everyone eligible in IMIS already has a TRAINS account.'
+                                : 'Only employees without a TRAINS account are listed.'
                         "
                         :error="form.errors.imis_user_id"
                         empty-text="No eligible IMIS employee matches."
@@ -132,7 +132,7 @@ const unavailableMessage = computed(() =>
                             <dd class="mt-0.5 text-csc-ink">{{ picked.position || '—' }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs text-csc-ink-subtle">TIMS Role</dt>
+                            <dt class="text-xs text-csc-ink-subtle">TRAINS Role</dt>
                             <dd class="mt-0.5">
                                 <span class="rounded-full bg-csc-blue-tint px-2.5 py-1 text-xs font-semibold text-csc-blue">
                                     {{ picked.role_label ?? '—' }}
@@ -151,12 +151,12 @@ const unavailableMessage = computed(() =>
                     </dl>
 
                     <AppAlert v-if="!picked.usable" tone="danger" class="mt-5">
-                        Their IMIS office does not match a TIMS field office, so a Field Office account would see
+                        Their IMIS office does not match a TRAINS field office, so a Field Office account would see
                         nobody. Correct their office in IMIS first.
                     </AppAlert>
                     <p v-else-if="!picked.role_granted" class="mt-5 text-xs leading-relaxed text-csc-ink-subtle">
                         They sign in from the IMIS portal once IMIS grants them access to the Training Information
-                        Management System. IMIS's grant decides their role from then on.
+                        System. IMIS's grant decides their role from then on.
                     </p>
                 </AppCard>
 
@@ -179,7 +179,7 @@ const unavailableMessage = computed(() =>
                 <AppAlert v-if="linked" tone="info" title="Managed in IMIS">
                     This account is linked to IMIS. Its name, email, role and office are rewritten from IMIS each time
                     the person signs in, so lasting changes belong there. Deactivating it here still ends their access
-                    to TIMS.
+                    to TRAINS.
                 </AppAlert>
 
                 <AppCard title="Account">

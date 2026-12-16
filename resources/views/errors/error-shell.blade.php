@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $heading ?? 'Error' }} - CSC TIMS</title>
+    <title>{{ $heading ?? 'Error' }} - CSC TRAINS</title>
 
     {{--
         Error pages are plain Blade, not the Inertia shell, so they do not get

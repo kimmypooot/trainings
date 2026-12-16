@@ -55,16 +55,16 @@ class PasswordChanged extends Notification
     {
         $message = (new MailMessage)
             ->subject($this->created
-                ? 'A password was added to your CSC TIMS account'
-                : 'Your CSC TIMS password was changed')
+                ? 'A password was added to your CSC TRAINS account'
+                : 'Your CSC TRAINS password was changed')
             ->greeting($this->greetingFor($notifiable));
 
         if ($this->created) {
             $message
-                ->line('A password has been created for your CSC TIMS account, which was originally set up with Google.')
+                ->line('A password has been created for your CSC TRAINS account, which was originally set up with Google.')
                 ->line('You can now sign in either with your email address and this password, or with Google as before.');
         } else {
-            $message->line('The password for your CSC TIMS account was changed just now.');
+            $message->line('The password for your CSC TRAINS account was changed just now.');
         }
 
         $this->withPreheader($message, $this->created

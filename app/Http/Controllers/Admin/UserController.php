@@ -109,7 +109,7 @@ class UserController extends Controller
      * in, and it signs them in. An account typed in here could name anybody at
      * any address, carried a password nobody would use once IMIS signs them in,
      * and was rewritten by the first sign-in anyway. So the form offers only
-     * IMIS employees from the offices TIMS staff come from — the field and
+     * IMIS employees from the offices TRAINS staff come from — the field and
      * satellite offices, the ORD and HRD (ImisDirectory) — who have no account
      * yet, and everything about the account is read from the pick.
      */
@@ -155,11 +155,11 @@ class UserController extends Controller
         $office = ImisStaff::fieldOffice($imis);
 
         if ($role === null || ($role === Role::FieldOffice && $office === null)) {
-            return back()->withErrors(['imis_user_id' => "Their IMIS office ({$imis['office_code']}) does not match a TIMS field office."]);
+            return back()->withErrors(['imis_user_id' => "Their IMIS office ({$imis['office_code']}) does not match a TRAINS field office."]);
         }
 
         if (User::where('imis_user_id', $imis['id'])->orWhere('email', $imis['email'])->exists()) {
-            return back()->withErrors(['imis_user_id' => 'This employee already has a TIMS account.']);
+            return back()->withErrors(['imis_user_id' => 'This employee already has a TRAINS account.']);
         }
 
         // Role, office, and active flag are set explicitly rather than being

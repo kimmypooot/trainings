@@ -40,7 +40,7 @@ class ResetPassword extends Notification
     {
         return $this->withPreheader(
             (new MailMessage)
-                ->subject('Reset your CSC TIMS password')
+                ->subject('Reset your CSC TRAINS password')
                 ->greeting($this->greetingFor($notifiable))
                 ->line('You are receiving this email because we received a password reset request for your account.')
                 ->action('Reset your password', $this->resetUrl($notifiable))

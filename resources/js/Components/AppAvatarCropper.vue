@@ -176,7 +176,7 @@ const close = () => emit('close');
     <AppModal
         :open="open"
         title="Position your photo"
-        subtitle="Drag to reposition, and zoom to fill the frame. It is shown as a circle everywhere in TIMS."
+        subtitle="Drag to reposition, and zoom to fill the frame. It is shown as a circle everywhere in TRAINS."
         size="sm"
         @close="close"
     >

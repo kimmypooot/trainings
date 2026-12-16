@@ -113,7 +113,7 @@ const submit = () => {
     <Head title="Sign in" />
 
     <AuthLayout
-        headline="Welcome back to CSC TIMS"
+        headline="Welcome back to CSC TRAINS"
         tagline="Register for training programs, download your certificates, and pull up your event QR code — all from one secure account."
         :benefits="['Reserve a slot in CSC programs', 'Keep every certificate in one place', 'Check in to events with a personal QR code']"
     >

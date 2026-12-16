@@ -7,10 +7,10 @@ use Illuminate\Support\Facades\Schema;
 /**
  * A certificate can be revoked.
  *
- * TIMS could regenerate an issued certificate but never withdraw one, so a
+ * TRAINS could regenerate an issued certificate but never withdraw one, so a
  * certificate released to somebody who should not have had it stayed valid
  * at the public verify page for as long as the paper existed. OTRS had a
- * `revoked` status for this; TIMS now has the same, kept as a fact with a
+ * `revoked` status for this; TRAINS now has the same, kept as a fact with a
  * date, a person and a reason rather than a status string, because "who
  * withdrew this and why" is the question a dispute asks.
  *

@@ -9,7 +9,7 @@ use Inertia\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * The address OTRS printed on every certificate it issued, answered by TIMS.
+ * The address OTRS printed on every certificate it issued, answered by TRAINS.
  *
  * OTRS's QR codes point at `…/verify-certificate.php?token=…` (or, on older
  * certificates, whatever query that URL carried). Once the old host is pointed
@@ -17,7 +17,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * a certificate already in someone's folder keeps verifying without anybody
  * reprinting it. The records come from `tims:import-otrs-certificates`.
  *
- * Rendered with the same page as a TIMS certificate, so an employer checking
+ * Rendered with the same page as a TRAINS certificate, so an employer checking
  * either sees one verification screen, which says plainly which system the
  * document came from.
  */

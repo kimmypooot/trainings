@@ -10,7 +10,7 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
         <section>
             <h2 class="mb-2 text-lg font-semibold text-csc-blue">1. Scope</h2>
             <p>
-                This Privacy Policy governs the Training Information Management System (TIMS) operated by the Civil
+                This Privacy Policy governs the Training Information System (TRAINS) operated by the Civil
                 Service Commission. It applies to all users of this site, including agency coordinators, nominated
                 personnel, subject matter experts, and Commission staff. It should be read together with the Data
                 Privacy Notice presented when you first visit the site.
@@ -21,7 +21,7 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
             <h2 class="mb-2 text-lg font-semibold text-csc-blue">2. Information We Collect</h2>
             <ul class="list-inside list-disc space-y-1 text-csc-ink-muted">
                 <li>
-                    <strong>Account data:</strong> name, official email address, agency, position, role in TIMS, and,
+                    <strong>Account data:</strong> name, official email address, agency, position, role in TRAINS, and,
                     if you choose to add one, a profile photo.
                 </li>
                 <li>
@@ -55,7 +55,7 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
                     comments you submit about them.
                 </li>
                 <li>
-                    <strong>Communications:</strong> a record of the emails TIMS sends you about your registrations,
+                    <strong>Communications:</strong> a record of the emails TRAINS sends you about your registrations,
                     payments, requests, and certificates.
                 </li>
                 <li>
@@ -121,11 +121,11 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
         <section>
             <h2 class="mb-2 text-lg font-semibold text-csc-blue">8. Cookies and Analytics</h2>
             <p>
-                TIMS uses cookies that are strictly necessary to keep you signed in and to protect the site against
+                TRAINS uses cookies that are strictly necessary to keep you signed in and to protect the site against
                 forgery — these cannot be switched off. Separately, and only once you accept the cookie notice shown on
                 your first visit, we load anonymised usage analytics (Google Analytics) to understand how the site is
                 used. Declining or dismissing the notice keeps analytics off; it does not affect your ability to use
-                TIMS.
+                TRAINS.
             </p>
         </section>
 

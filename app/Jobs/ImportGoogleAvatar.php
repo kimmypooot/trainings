@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
  * Take a copy of the photo on a newly connected Google account.
  *
  * The photo is imported *once*, when the Google identity is first attached,
- * and then belongs to TIMS like any upload. It is deliberately not a live
+ * and then belongs to TRAINS like any upload. It is deliberately not a live
  * mirror of the Google account:
  *
  *  - Rendering Google's URL directly would tell Google which participant

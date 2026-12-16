@@ -9,8 +9,8 @@ import { GRID, boxOf, columnX, laneTop, pathOf, routeOf } from '@/processMaps';
  *
  * The maps themselves live in processMaps.js; this only draws one. Colours are
  * the app's own tokens through fill-/stroke- utilities, so a map reads as part
- * of TIMS rather than a picture pasted into it, and the five box styles mean
- * the same thing on every map: a person acting, TIMS acting on its own, a good
+ * of TRAINS rather than a picture pasted into it, and the five box styles mean
+ * the same thing on every map: a person acting, TRAINS acting on its own, a good
  * outcome, a stop, and something optional or outside the system.
  *
  * Marker ids are prefixed with `id` because a guide shows several maps on one
@@ -79,10 +79,10 @@ const who = (lane) => lane.name.join(' ').replace(/\s+\/\s+/, ' / ');
 
 const legend = [
     { label: 'Action by a person', swatch: 'border-csc-blue bg-white' },
-    { label: 'Done by TIMS on its own', swatch: 'border-csc-blue bg-csc-blue-tint' },
+    { label: 'Done by TRAINS on its own', swatch: 'border-csc-blue bg-csc-blue-tint' },
     { label: 'Successful outcome', swatch: 'border-success bg-success-soft' },
     { label: 'Stops or ends early', swatch: 'border-danger bg-danger-soft' },
-    { label: 'Optional, or outside TIMS', swatch: 'border-dashed border-csc-ink-subtle bg-white' },
+    { label: 'Optional, or outside TRAINS', swatch: 'border-dashed border-csc-ink-subtle bg-white' },
 ];
 </script>
 
@@ -257,7 +257,7 @@ const legend = [
                                 <th scope="col" class="w-16 border-r border-csc-line px-4 py-3 text-center font-semibold">Step</th>
                                 <th scope="col" class="border-r border-csc-line px-4 py-3 font-semibold">Who</th>
                                 <th scope="col" class="border-r border-csc-line px-4 py-3 font-semibold">What happens</th>
-                                <th scope="col" class="px-4 py-3 font-semibold">What TIMS enforces</th>
+                                <th scope="col" class="px-4 py-3 font-semibold">What TRAINS enforces</th>
                             </tr>
                         </thead>
                         <tbody>

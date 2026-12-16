@@ -44,17 +44,17 @@ class ConfirmEmailChange extends Notification
     {
         return $this->withPreheader(
             (new MailMessage)
-                ->subject('Confirm your new CSC TIMS email address')
+                ->subject('Confirm your new CSC TRAINS email address')
                 // The account's owner, not the anonymous recipient this is
                 // routed to — see the note on the constructor.
                 ->greeting($this->greetingFor($this->user))
-                ->line('A request was made to move your CSC TIMS account to this email address.')
+                ->line('A request was made to move your CSC TRAINS account to this email address.')
                 ->line('Click below to confirm you can read this inbox. Until you do, your account keeps its current address and nothing changes.')
                 ->action('Confirm this address', $this->confirmationUrl())
                 ->line('This link expires in '.EmailChangeService::LINK_TTL_MINUTES.' minutes.')
                 ->line('If you were not expecting this, you can ignore this email — no change will be made, and the account will stay where it is.')
                 ->salutation($this->signature()),
-            'Confirm your new address to finish moving your CSC TIMS account.'
+            'Confirm your new address to finish moving your CSC TRAINS account.'
         );
     }
 

@@ -66,7 +66,7 @@ class ProfileController extends Controller
                 'avatar' => $user->avatarUrl(),
                 'has_google' => $user->hasGoogleAccount(),
                 // Named in the card rather than a bare "Connected": the Google
-                // address need not match the TIMS one, so this is the only way
+                // address need not match the TRAINS one, so this is the only way
                 // to notice the wrong account was connected.
                 'google_email' => $user->google_email,
                 // Drives the Linked Accounts card. Disconnect is hidden rather

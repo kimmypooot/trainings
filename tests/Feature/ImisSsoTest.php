@@ -17,7 +17,7 @@ use Tests\TestCase;
 
 /**
  * Staff sign in from the IMIS portal: the account is linked, created and kept
- * in step from IMIS, and cannot use a TIMS password or Google while it is.
+ * in step from IMIS, and cannot use a TRAINS password or Google while it is.
  */
 class ImisSsoTest extends TestCase
 {

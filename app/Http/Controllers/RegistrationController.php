@@ -284,7 +284,7 @@ class RegistrationController extends Controller
         $lines = [
             'BEGIN:VCALENDAR',
             'VERSION:2.0',
-            'PRODID:-//CSC TIMS//Training//EN',
+            'PRODID:-//CSC TRAINS//Training//EN',
             'CALSCALE:GREGORIAN',
             'METHOD:PUBLISH',
             'BEGIN:VEVENT',

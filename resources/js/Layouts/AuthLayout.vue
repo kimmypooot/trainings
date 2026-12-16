@@ -81,7 +81,7 @@ const patternId = useId();
                     class="inline-block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                 >
                     <AppLogo variant="light" size="lg" />
-                    <span class="sr-only">Back to CSC TIMS home</span>
+                    <span class="sr-only">Back to CSC TRAINS home</span>
                 </Link>
 
                 <div class="mt-10 max-w-lg">
@@ -154,7 +154,7 @@ const patternId = useId();
                     class="inline-block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                 >
                     <AppLogo variant="light" size="md" />
-                    <span class="sr-only">Back to CSC TIMS home</span>
+                    <span class="sr-only">Back to CSC TRAINS home</span>
                 </Link>
 
                 <p class="mt-4 max-w-prose text-sm leading-relaxed text-pretty text-white/85">

@@ -11,13 +11,13 @@
 {{--
     The short wordmark, not config('app.name').
 
-    APP_NAME is "CSC - Training Information Management System", which set
+    APP_NAME is "CSC - Training Information System", which set
     against the subtitle underneath produced a masthead that said "Training
-    Information Management System" twice in two sizes. This is the same pairing
+    Information System" twice in two sizes. This is the same pairing
     the site's own logo uses — short mark, then the body that issues the mail.
 --}}
 <x-mail::header :url="config('app.url')">
-CSC TIMS
+CSC TRAINS
 </x-mail::header>
 </x-slot:header>
 
@@ -74,9 +74,9 @@ CSC TIMS
 @endphp
 {!! implode("\\\n", $addressLines) !!}
 
-You are receiving this because you hold an account on the CSC Training Information Management System. This mailbox is not monitored — please write to [{{ config('office.email') }}](mailto:{{ config('office.email') }}) if you need to reach us.
+You are receiving this because you hold an account on the CSC Training Information System. This mailbox is not monitored — please write to [{{ config('office.email') }}](mailto:{{ config('office.email') }}) if you need to reach us.
 
-[Visit CSC TIMS]({{ url('/') }}) · [Privacy Policy]({{ url('/privacy-policy') }}) · [Terms of Service]({{ url('/terms-of-service') }})
+[Visit CSC TRAINS]({{ url('/') }}) · [Privacy Policy]({{ url('/privacy-policy') }}) · [Terms of Service]({{ url('/terms-of-service') }})
 
 © {{ date('Y') }} {{ config('office.name') }}. {{ __('All rights reserved.') }}
 </x-mail::footer>

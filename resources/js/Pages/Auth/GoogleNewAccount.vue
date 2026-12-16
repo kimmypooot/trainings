@@ -71,7 +71,7 @@ const signInInstead = () => {
         </p>
 
         <h2 class="mt-4 text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">
-            Have you used CSC TIMS before?
+            Have you used CSC TRAINS before?
         </h2>
 
         <p class="mt-3 text-sm leading-relaxed text-csc-ink-muted">

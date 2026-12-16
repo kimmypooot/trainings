@@ -1,4 +1,4 @@
-# Deploying CSC TIMS
+# Deploying CSC TRAINS
 
 This is the runbook. Before it existed, deployment guidance was four lines in
 the README about `APP_ENV`, `APP_DEBUG` and `SESSION_SECURE_COOKIE` — which
@@ -524,10 +524,10 @@ Every certificate OTRS issued has a QR code pointing at
 `https://otrs.cscro8.com/verify-certificate.php?token=…` (older ones carry a
 different query on the same path). Switch OTRS off without this and every one of
 those becomes a document an employer cannot check, which reads exactly like a
-forgery. TIMS answers that same path at `/verify-certificate.php`, from records
+forgery. TRAINS answers that same path at `/verify-certificate.php`, from records
 copied out of OTRS.
 
-1. **Point TIMS at the OTRS database**, read-only, with the `OTRS_DB_*`
+1. **Point TRAINS at the OTRS database**, read-only, with the `OTRS_DB_*`
    variables in `.env` (see `.env.example`). A copy restored from an OTRS dump is
    fine and safer than the live one.
 2. **Rehearse:** `php artisan tims:import-otrs-certificates --dry-run` reports how
@@ -535,19 +535,19 @@ copied out of OTRS.
    `--dry-run`. It is keyed on the certificate number, so running it again
    updates rather than duplicates.
 3. **Check one:** open a QR code from a real OTRS certificate, replacing the host
-   with TIMS's. It should show the certificate, marked as issued through OTRS.
+   with TRAINS's. It should show the certificate, marked as issued through OTRS.
 4. **At cut-over, run the import once more** to catch anything OTRS issued since
    the rehearsal, then stop issuing from OTRS.
-5. **Send the old address to TIMS.** Do not point the `otrs.cscro8.com` DNS at the
-   TIMS server: TIMS refuses requests for any host but its own `APP_URL`
+5. **Send the old address to TRAINS.** Do not point the `otrs.cscro8.com` DNS at the
+   TRAINS server: TRAINS refuses requests for any host but its own `APP_URL`
    (`trustHosts()`), so those would fail. Instead leave this one file as
    `verify-certificate.php` on the old host, and nothing else:
 
    ```php
    <?php
-   // Certificates moved to TIMS. Keep this file for as long as OTRS certificates circulate.
-   $tims = 'https://TIMS-HOST-HERE/verify-certificate.php';
+   // Certificates moved to TRAINS. Keep this file for as long as OTRS certificates circulate.
+   $tims = 'https://TRAINS-HOST-HERE/verify-certificate.php';
    header('Location: '.$tims.(empty($_SERVER['QUERY_STRING']) ? '' : '?'.$_SERVER['QUERY_STRING']), true, 301);
    ```
 
-6. Unset `OTRS_DB_*` once the final import is done. Nothing else in TIMS reads it.
+6. Unset `OTRS_DB_*` once the final import is done. Nothing else in TRAINS reads it.

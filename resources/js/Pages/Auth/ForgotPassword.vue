@@ -22,7 +22,7 @@ const submit = () => {
 
     <AuthLayout
         headline="We'll help you back in"
-        tagline="Enter the email on your CSC TIMS account and we'll send a link to set a new password."
+        tagline="Enter the email on your CSC TRAINS account and we'll send a link to set a new password."
         :benefits="['Reserve a slot in CSC programs', 'Keep every certificate in one place', 'Check in to events with a personal QR code']"
     >
         <h2 class="text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">

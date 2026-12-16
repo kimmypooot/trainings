@@ -87,7 +87,7 @@ return [
     'phone' => env('OFFICE_PHONE'),
 
     /*
-     * The Human Resource Division operates TIMS, so its mailbox is the one a
+     * The Human Resource Division operates TRAINS, so its mailbox is the one a
      * participant should reach for — not a generic address for the office as a
      * whole, which routes a training question through a mail room before it
      * gets to anyone who can answer it.

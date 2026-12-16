@@ -56,7 +56,7 @@ abstract class ParticipantNotification extends Notification implements ShouldQue
      */
     public function action(object $notifiable): ?string
     {
-        return 'View in CSC TIMS';
+        return 'View in CSC TRAINS';
     }
 
     /**

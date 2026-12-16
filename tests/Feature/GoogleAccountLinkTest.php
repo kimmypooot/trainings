@@ -112,7 +112,7 @@ class GoogleAccountLinkTest extends TestCase
 
         $this->assertSame('google-123', $user->google_id);
 
-        // The photo is copied into TIMS, not linked to Google.
+        // The photo is copied into TRAINS, not linked to Google.
         Queue::assertPushed(
             ImportGoogleAvatar::class,
             fn (ImportGoogleAvatar $job) => $job->userId === $user->getKey()
@@ -139,7 +139,7 @@ class GoogleAccountLinkTest extends TestCase
     }
 
     /**
-     * The sign-up path: a participant who has never used TIMS signs in with
+     * The sign-up path: a participant who has never used TRAINS signs in with
      * Google and gets an account with their Google photo already on it.
      *
      * Two requests now, not one — the confirmation screen sits in between.

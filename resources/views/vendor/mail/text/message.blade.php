@@ -33,7 +33,7 @@
 @if (config('office.address')){{ config('office.address') }}@endif
 @if (config('office.phone')){{ config('office.phone') }}@endif
 
-You are receiving this because you hold an account on the CSC Training Information Management System. Replies to this address are not monitored — contact the office at {{ url('/#contact') }} if you need to reach us.
+You are receiving this because you hold an account on the CSC Training Information System. Replies to this address are not monitored — contact the office at {{ url('/#contact') }} if you need to reach us.
 
 {{ url('/') }}
 

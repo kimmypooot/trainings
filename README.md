@@ -1,6 +1,6 @@
-# CSC TIMS
+# CSC TRAINS
 
-A Training Information Management System for a Civil Service Commission regional
+A Training Information System for a Civil Service Commission regional
 office. It runs the whole life of a training: the public catalogue an agency
 reads before nominating anyone, registration and the fee that follows, the door
 on the morning of day one, the evaluation on the evening of the last day, and
@@ -59,9 +59,9 @@ demo participant, then randomised participants, then activity.
 
 **Staff are the real CSC RO VIII accounts, and they sign in through IMIS.**
 `ImisStaffSeeder` reads `database/data/imis-staff.json` — an export of who IMIS
-grants the Training Information Management System to: the Human Resource
+grants the Training Information System to: the Human Resource
 Division, the field offices, and the regional directors — and links each account
-by its IMIS id. They have no TIMS password; open TIMS from the IMIS portal
+by its IMIS id. They have no TRAINS password; open TRAINS from the IMIS portal
 (IMIS must be running and `IMIS_SSO_URL` set). Refresh the file when grants
 change in IMIS.
 
@@ -314,7 +314,7 @@ php artisan tims:backup                        # 02:00 — db + storage/app/priv
 ```
 
 A fourth, `prune-imis-sessions` (a closure, daily at 00:00), deletes the
-`imis_sessions` rows that link IMIS sign-ins to TIMS sessions once they are 30
+`imis_sessions` rows that link IMIS sign-ins to TRAINS sessions once they are 30
 days old — see [Single sign-out](#single-sign-out).
 
 Two more that are run by hand:
@@ -428,7 +428,7 @@ keep their own sign-in and Google. IMIS sends the browser to
   participant), created on first sign-in, and has its name, role and field office
   rewritten from IMIS each time. Field offices are matched through
   `field_offices.imis_code`; a field-office role needs a match.
-- Staff cannot use a TIMS password or Google while IMIS sign-in is on; a Super
+- Staff cannot use a TRAINS password or Google while IMIS sign-in is on; a Super
   Administrator keeps the password as the break-glass way in. The
   collecting-officer designation stays managed here.
 - The IMIS photo is copied once into private storage (`ImportGoogleAvatar`, source
@@ -439,8 +439,8 @@ keep their own sign-in and Google. IMIS sends the browser to
 
 ### Single sign-out
 
-Signing out of IMIS signs the person out of TIMS too. Signing out of TIMS ends
-only the TIMS session; it does not sign them out of IMIS or of another system.
+Signing out of IMIS signs the person out of TRAINS too. Signing out of TRAINS ends
+only the TRAINS session; it does not sign them out of IMIS or of another system.
 The contract between IMIS and a system is IMIS's `docs/sso-logout.md`.
 
 - **The link.** The sign-in response from IMIS carries `user.sid`, 64 random
@@ -461,7 +461,7 @@ The contract between IMIS and a system is IMIS's `docs/sso-logout.md`.
   8-hour cap, is signed out by an administrator, or is deactivated; for an idle
   timeout, within about five minutes.
 - **A new sign-in wins.** A token from IMIS is always a new sign-in. If the
-  browser still holds a TIMS session (one IMIS could not end), `POST /sso` signs
+  browser still holds a TRAINS session (one IMIS could not end), `POST /sso` signs
   it out and clears it before signing in the person IMIS names, so a different
   person never lands as the previous one. `GET /sso` with no token still sends a
   signed-in user to the dashboard.

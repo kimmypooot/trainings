@@ -22,7 +22,7 @@ import { authSplash as splash } from '@/authSplash';
  * the app (app.js) so it outlives the page swap.
  *
  * The three stages read as IMIS's do: "Signing you in" (or the stage's own
- * title, e.g. "Creating your account", "Opening TIMS"), "Login Successful /
+ * title, e.g. "Creating your account", "Opening TRAINS"), "Login Successful /
  * Welcome back, <name>", and "Signing Out".
  *
  * The body scroll is locked while it is up: the splash fades out over a live

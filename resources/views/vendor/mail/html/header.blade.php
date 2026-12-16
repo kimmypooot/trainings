@@ -5,7 +5,7 @@
     Most mail clients hide remote images until the reader asks for them, so a
     header that is only a logo arrives as an empty box above the greeting. The
     wordmark underneath is therefore real text, not part of the image: with
-    pictures off this still reads "CSC TIMS / Training Information Management
+    pictures off this still reads "CSC TRAINS / Training Information
     System" in brand blue, which is all the identification the message needs.
 
     The seal itself is embedded rather than linked — see App\Support\MailBranding

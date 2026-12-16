@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  * the fee. HRD used it to see which office had filled which run and who still
  * owed; the Field Office uses the same screen for its own people.
  *
- * The columns are OTRS's, in TIMS's words: Paid, For Verification, Promissory
+ * The columns are OTRS's, in TRAINS's words: Paid, For Verification, Promissory
  * Note and Unpaid are the four payment states the roster shows
  * (RosterFilter::paymentState), Free is a slot on a training with no fee, and
  * Waitlisted and Cancelled are counted beside them rather than inside Total —

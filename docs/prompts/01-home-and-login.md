@@ -1,15 +1,15 @@
-# Prompt: CSC TIMS — Home Page & Login Page
+# Prompt: CSC TRAINS — Home Page & Login Page
 
 Copy everything below the line into Claude Code.
 
 ---
 
-Build the **Home page** and **Login page** for CSC TIMS in this Laravel + Inertia + Vue 3 + Tailwind v4 project. This is the first UI work in the repo, so establish the design foundation as you go — later pages will follow it.
+Build the **Home page** and **Login page** for CSC TRAINS in this Laravel + Inertia + Vue 3 + Tailwind v4 project. This is the first UI work in the repo, so establish the design foundation as you go — later pages will follow it.
 
 ## Current state (verify before assuming)
 
 - Laravel 13, PHP 8.3, `inertiajs/inertia-laravel` installed.
-- `resources/js/app.js` already bootstraps Inertia with pages resolved from `resources/js/Pages/**/*.vue` and the title template `"{title} - CSC TIMS"`.
+- `resources/js/app.js` already bootstraps Inertia with pages resolved from `resources/js/Pages/**/*.vue` and the title template `"{title} - CSC TRAINS"`.
 - There is **no** `resources/views/app.blade.php` root view, **no** `HandleInertiaRequests` middleware registered, and **no** `Pages/` directory yet. Create and wire these up.
 - Tailwind v4 is configured via `@tailwindcss/vite`; theme tokens live in the `@theme` block in `resources/css/app.css`. Font is Instrument Sans (already loaded via the Vite fonts plugin).
 - Only `routes/web.php` exists with a single `/` closure returning the `welcome` view. Replace it.
@@ -70,7 +70,7 @@ Use Inertia's `useForm` for state. Wire `POST /login` to a `LoginController@stor
 
 ### 4. Logo
 
-There is no logo asset in the repo. Create `resources/js/Components/AppLogo.vue` as an inline SVG placeholder: a blue roundel with a red accent element and the "CSC TIMS" wordmark, accepting `variant="light|dark"` and a size prop. Note in the component with a comment that it should be swapped for the official asset.
+There is no logo asset in the repo. Create `resources/js/Components/AppLogo.vue` as an inline SVG placeholder: a blue roundel with a red accent element and the "CSC TRAINS" wordmark, accepting `variant="light|dark"` and a size prop. Note in the component with a comment that it should be swapped for the official asset.
 
 ## Quality bar
 

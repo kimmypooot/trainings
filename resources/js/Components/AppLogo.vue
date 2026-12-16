@@ -76,7 +76,7 @@ const plateSize = computed(
                 :class="[titleSize, light ? 'text-white' : 'text-csc-blue']"
                 class="font-semibold tracking-tight"
             >
-                CSC <span class="font-normal">TIMS</span>
+                CSC <span class="font-normal">TRAINS</span>
             </span>
             <span
                 :class="[subSize, light ? 'text-white/70' : 'text-csc-ink-subtle']"

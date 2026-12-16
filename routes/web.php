@@ -346,9 +346,9 @@ Route::middleware('auth')->group(function () {
 // Sign-in from the IMIS portal (one-time token; see ImisSsoController).
 Route::get('/sso', [ImisSsoController::class, 'show'])->middleware('throttle:30,1')->name('sso');
 Route::post('/sso', [ImisSsoController::class, 'store'])->middleware('throttle:30,1')->name('sso.store');
-// IMIS signs the person out of TIMS when they sign out of IMIS.
+// IMIS signs the person out of TRAINS when they sign out of IMIS.
 Route::post('/sso/logout', ImisSsoLogoutController::class)->middleware('throttle:60,1')->name('sso.logout');
-// The IMIS Executive Dashboard pulls TIMS's totals (bearer key; see ImisSummaryController).
+// The IMIS Executive Dashboard pulls TRAINS's totals (bearer key; see ImisSummaryController).
 Route::get('/api/imis/summary', ImisSummaryController::class)->middleware('throttle:30,1')->name('imis.summary');
 
 Route::get('/auth/google', [GoogleController::class, 'redirect'])->name('auth.google');

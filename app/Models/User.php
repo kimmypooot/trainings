@@ -93,7 +93,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
      *
      * Management touches no money; the region's deposit details stay narrower
      * still (managesPaymentSettings(), HRD only). The collecting-officer role
-     * that preceded the designation is gone as well, in TIMS and in IMIS.
+     * that preceded the designation is gone as well, in TRAINS and in IMIS.
      */
     public function collectsPayments(): bool
     {
@@ -197,7 +197,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
     }
 
     /**
-     * Staff whose account is managed in IMIS, so they have no TIMS password or
+     * Staff whose account is managed in IMIS, so they have no TRAINS password or
      * Google sign-in. Off while IMIS sign-in is not configured, and never for a
      * Super Administrator, who keeps the password as the break-glass way in.
      * Participants are external and unaffected.

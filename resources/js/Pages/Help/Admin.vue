@@ -75,11 +75,11 @@ const sections = [
         steps: [
             {
                 heading: 'Read a map left to right',
-                body: 'Each band is one actor — the participant, TIMS itself, the Field Office, HRD. A box sits in the band of whoever does that step, and an arrow crossing bands is a hand-off. Blue boxes are done by TIMS on its own; green is a good outcome; red is where it stops.',
+                body: 'Each band is one actor — the participant, TRAINS itself, the Field Office, HRD. A box sits in the band of whoever does that step, and an arrow crossing bands is a hand-off. Blue boxes are done by TRAINS on its own; green is a good outcome; red is where it stops.',
             },
             {
                 heading: 'The table under each map is the detail',
-                body: 'Open "Step by step" for what happens at each numbered step and what TIMS enforces there — the rule that holds whether or not anybody remembers it.',
+                body: 'Open "Step by step" for what happens at each numbered step and what TRAINS enforces there — the rule that holds whether or not anybody remembers it.',
             },
         ],
     },

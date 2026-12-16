@@ -44,9 +44,9 @@ class EmailChangeRequested extends Notification
     {
         return $this->withPreheader(
             (new MailMessage)
-                ->subject('A change of email address was requested on your CSC TIMS account')
+                ->subject('A change of email address was requested on your CSC TRAINS account')
                 ->greeting($this->greetingFor($notifiable))
-                ->line('A request was made to move your CSC TIMS account to **'.$this->newEmail.'**.')
+                ->line('A request was made to move your CSC TRAINS account to **'.$this->newEmail.'**.')
                 ->line('Nothing has changed yet. The move only takes effect if the confirmation link sent to that address is opened.')
                 ->line('If this was you, no action is needed here — just confirm from the new address.')
                 // The office from config, matching signature() below — see the

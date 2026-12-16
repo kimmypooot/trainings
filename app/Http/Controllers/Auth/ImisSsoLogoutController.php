@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Session;
 /**
  * Where IMIS says a person has signed out of IMIS (docs/sso-logout.md in
  * IMIS). Server-to-server, so there is no session or CSRF token: the `sid`
- * IMIS gave at sign-in is the only credential. Ends the TIMS session that
+ * IMIS gave at sign-in is the only credential. Ends the TRAINS session that
  * sign-in started; an unknown or already-ended `sid` is not an error.
  *
  * Request:  POST sid=<64 characters>

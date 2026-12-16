@@ -100,7 +100,7 @@ const printSheets = () => window.print();
                 Scan this code to rate today's session
             </p>
             <p class="mt-1 text-sm text-csc-ink-muted">
-                Sign in with your CSC TIMS account — your evaluation is linked to you automatically.
+                Sign in with your CSC TRAINS account — your evaluation is linked to you automatically.
             </p>
 
             <!--

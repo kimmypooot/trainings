@@ -7,7 +7,7 @@ use App\Models\FieldOffice;
 use Illuminate\Support\Str;
 
 /**
- * How an IMIS user record becomes a TIMS staff account's name and office.
+ * How an IMIS user record becomes a TRAINS staff account's name and office.
  *
  * Two places build staff accounts from IMIS data: ImisSsoController on every
  * sign-in, from the record IMIS returns for a token, and ImisStaffSeeder, from
@@ -31,7 +31,7 @@ class ImisStaff
     }
 
     /**
-     * Whether the person's IMIS office is one TIMS staff come from: a field or
+     * Whether the person's IMIS office is one TRAINS staff come from: a field or
      * satellite office, the ORD, or the Human Resource Division.
      */
     public static function isEligible(array $imis): bool
@@ -43,7 +43,7 @@ class ImisStaff
     /**
      * The role a new account starts with.
      *
-     * The TIMS role IMIS already grants wins, because the sign-in rewrites the
+     * The TRAINS role IMIS already grants wins, because the sign-in rewrites the
      * role from that grant every time — pre-filling anything else would be
      * undone the moment the person signs in. Without a grant, the office says
      * it: a field office's staff are Field Office, the ORD's directors are
@@ -66,7 +66,7 @@ class ImisStaff
     }
 
     /**
-     * The TIMS field office for the person's IMIS unit. Only a field or
+     * The TRAINS field office for the person's IMIS unit. Only a field or
      * satellite office maps to one; an HRD or ORD unit is region-wide.
      */
     public static function fieldOffice(array $imis): ?FieldOffice

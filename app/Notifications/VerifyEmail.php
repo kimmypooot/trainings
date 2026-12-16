@@ -34,13 +34,13 @@ class VerifyEmail extends Notification
     {
         return $this->withPreheader(
             (new MailMessage)
-                ->subject('Verify your CSC TIMS email')
+                ->subject('Verify your CSC TRAINS email')
                 ->greeting($this->greetingFor($notifiable))
-                ->line('Thanks for registering with CSC TIMS. Please confirm that this is your email address by clicking the button below.')
+                ->line('Thanks for registering with CSC TRAINS. Please confirm that this is your email address by clicking the button below.')
                 ->action('Verify my email', $this->verificationUrl($notifiable))
                 ->line('This link will expire in 60 minutes. If you did not create this account, you can ignore this email.')
                 ->salutation($this->signature()),
-            'Confirm your email address to activate your CSC TIMS account.'
+            'Confirm your email address to activate your CSC TRAINS account.'
         );
     }
 

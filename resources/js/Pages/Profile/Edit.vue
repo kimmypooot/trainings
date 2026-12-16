@@ -749,7 +749,7 @@ onBeforeUnmount(() => {
                 anyway.
             -->
             <div class="grid items-stretch gap-5 lg:grid-cols-2">
-                <AppCard title="Profile Photo" subtitle="Shown beside your name across TIMS.">
+                <AppCard title="Profile Photo" subtitle="Shown beside your name across TRAINS.">
                     <div class="flex items-center gap-4">
                         <!--
                             The avatar doubles as the upload control: clicking
@@ -918,7 +918,7 @@ onBeforeUnmount(() => {
                                 </p>
                                 <!--
                                     Named, not just "Connected": the Google
-                                    address does not have to match the TIMS one,
+                                    address does not have to match the TRAINS one,
                                     so this is what makes a wrong account
                                     noticeable. Phrased as a sign-in identity,
                                     because that is all it is — it never

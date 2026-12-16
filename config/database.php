@@ -68,7 +68,7 @@ return [
          * The retired OTRS database, read once by tims:import-otrs-certificates
          * so certificates OTRS issued keep verifying here. Read-only use, and
          * only configured on the machine running the import — nothing else in
-         * TIMS touches it.
+         * TRAINS touches it.
          */
         'otrs' => [
             'driver' => 'mysql',

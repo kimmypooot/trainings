@@ -123,7 +123,7 @@ class UserManagementTest extends TestCase
     }
 
     /**
-     * Point TIMS at a fake IMIS directory answering with these employees.
+     * Point TRAINS at a fake IMIS directory answering with these employees.
      *
      * @param  list<array<string, mixed>>  $employees
      */
@@ -176,7 +176,7 @@ class UserManagementTest extends TestCase
                 ->where('imis.employees.1.role', Role::Management->value)
                 ->where('imis.employees.2.role', Role::Admin->value)
                 ->where('imis.employees.2.field_office', null)
-                // ...unless IMIS already grants a TIMS role, which the sign-in will apply anyway.
+                // ...unless IMIS already grants a TRAINS role, which the sign-in will apply anyway.
                 ->where('imis.employees.3.role', Role::Management->value)
                 ->where('imis.employees.3.role_granted', true)
                 ->where('imis.employees.4.role', Role::FieldOffice->value)
@@ -218,7 +218,7 @@ class UserManagementTest extends TestCase
         $this->imisDirectory([
             $this->employee(51, 'ESD', 'regional_support_unit'),
             $this->employee(52, 'HRD', 'regional_support_unit'),
-            $this->employee(53, 'XFO', 'field_office'),     // no TIMS field office carries this code
+            $this->employee(53, 'XFO', 'field_office'),     // no TRAINS field office carries this code
         ]);
 
         $superadmin = $this->superAdmin();

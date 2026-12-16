@@ -9,12 +9,12 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * The IMIS employees a superadmin may add as TIMS staff.
+ * The IMIS employees a superadmin may add as TRAINS staff.
  *
  * Read from IMIS's `GET /api/v1/tims/employees`, which already narrows the
  * list to the field and satellite offices, the ORD and the Human Resource
  * Division. Narrowed again here (ImisStaff::isEligible) rather than trusted,
- * because which offices may hold a TIMS account is this application's rule
+ * because which offices may hold a TRAINS account is this application's rule
  * and an IMIS change should not widen it silently.
  *
  * Each row is in the field names IMIS's sign-in returns, so ImisStaff builds
@@ -82,7 +82,7 @@ class ImisDirectory
     }
 
     /**
-     * Those who do not yet have a TIMS account — by IMIS link or by address.
+     * Those who do not yet have a TRAINS account — by IMIS link or by address.
      *
      * @return list<array<string, mixed>>|null
      */

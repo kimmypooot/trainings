@@ -336,7 +336,7 @@ const contacts = computed(() =>
         >
             <template #intro>
                 <p class="text-sm leading-relaxed text-csc-ink-muted">
-                    How to use CSC TIMS, from signing in to downloading your certificate. If you cannot find
+                    How to use CSC TRAINS, from signing in to downloading your certificate. If you cannot find
                     what you need here, {{ office.short_name ?? 'the office' }} is happy to help — the contact
                     details are at the bottom of this page.
                 </p>

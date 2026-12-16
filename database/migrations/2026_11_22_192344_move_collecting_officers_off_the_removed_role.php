@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The collecting-officer role is gone — from `App\Enums\Role` here, and from
- * TIMS's roles in IMIS — so no account may keep it: a `role` value the enum
+ * TRAINS's roles in IMIS — so no account may keep it: a `role` value the enum
  * does not hold fails to cast, and every page that reads the user errors.
  *
  * Anyone left on it becomes Field Office **with no office**, which fails
