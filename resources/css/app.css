@@ -120,6 +120,7 @@
      * still under the sticky header — see AppCard's allowOverflow. */
     --z-raised: 10;
     --z-tabbar: 20;
+    --tabbar-height: 4.75rem;
     --z-header: 20;
     --z-popover: 30;
     --z-backdrop: 30;
@@ -200,6 +201,24 @@
     --color-chart-ramp-4: #3d49c0;
     --color-chart-ramp-5: #2a338f;
 
+    /*
+     * Elevation, tinted with the deep brand blue instead of black.
+     *
+     * These replace Tailwind's own shadow steps, so every existing `shadow-sm`
+     * to `shadow-2xl` in the app picks them up. Neutral black over the blue
+     * ground greys it; a shadow in the ground's own hue reads as depth.
+     */
+    --shadow-xs: 0 1px 1px rgb(30 38 104 / 0.05);
+    --shadow-sm: 0 1px 2px rgb(30 38 104 / 0.06), 0 2px 6px -2px rgb(30 38 104 / 0.06);
+    --shadow-md: 0 2px 4px -1px rgb(30 38 104 / 0.06), 0 8px 20px -6px rgb(30 38 104 / 0.14);
+    --shadow-lg: 0 4px 8px -2px rgb(30 38 104 / 0.07), 0 16px 32px -10px rgb(30 38 104 / 0.2);
+    --shadow-xl: 0 6px 12px -4px rgb(30 38 104 / 0.08), 0 24px 44px -14px rgb(30 38 104 / 0.24);
+    --shadow-2xl: 0 32px 64px -16px rgb(30 38 104 / 0.38);
+
+    /* One curve for everything that responds to a person: quick off the mark,
+       long settle. Tailwind's `transition-*` utilities default to it. */
+    --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+
     /* Chart chrome: gridlines and axis rules, one step off the surface. */
     --color-chart-grid: #eceef3;
 }
@@ -223,6 +242,169 @@
 
 .page-enter-active {
     animation: page-enter 0.18s ease-out both;
+}
+
+/*
+ * The signed-in app's ground: the tint, lifted halfway to white so the white
+ * cards separate by their shadow rather than by a heavy lavender field, with a
+ * little more of the brand gathered at the top edge under the header.
+ */
+.app-ground {
+    background:
+        linear-gradient(var(--color-csc-blue-tint), transparent 22rem) no-repeat,
+        color-mix(in srgb, var(--color-csc-blue-tint) 50%, white);
+}
+
+/*
+ * The header lifts off the page once content is under it. Driven by scroll
+ * position rather than a listener; where scroll timelines are unsupported the
+ * header keeps the border it always had.
+ */
+@supports (animation-timeline: scroll()) {
+    @keyframes header-lift {
+        to {
+            box-shadow: var(--shadow-md);
+        }
+    }
+
+    .header-lift {
+        animation: header-lift linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 4rem;
+    }
+}
+
+/* Popovers grow out of the control that opened them. Set the origin with a
+   Tailwind `origin-*` utility on the same element. */
+@keyframes pop-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.97);
+    }
+}
+
+.pop-in {
+    animation: pop-in 0.16s cubic-bezier(0.2, 0, 0, 1);
+}
+
+/*
+ * Dialogs. The scrim fades while the panel arrives: up from the bottom edge as
+ * a sheet on a phone, a short settle in the centre from `sm` up. Used by
+ * AppModal's <Transition name="modal">.
+ */
+.modal-enter-active,
+.modal-leave-active {
+    transition: opacity 0.2s ease;
+}
+
+.modal-enter-active .modal-panel,
+.modal-leave-active .modal-panel {
+    transition: transform 0.28s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.modal-leave-active,
+.modal-leave-active .modal-panel {
+    transition-duration: 0.15s;
+}
+
+.modal-enter-from,
+.modal-leave-to {
+    opacity: 0;
+}
+
+.modal-enter-from .modal-panel,
+.modal-leave-to .modal-panel {
+    transform: translateY(2.5rem);
+}
+
+@media (min-width: 40rem) {
+    .modal-enter-from .modal-panel,
+    .modal-leave-to .modal-panel {
+        transform: translateY(0.75rem) scale(0.98);
+    }
+}
+
+/*
+ * Left-to-right reveals: the ribbon unfurling (AppRibbon), a sparkline being
+ * traced, a meter filling. Each is a wipe over finished artwork, so nothing
+ * reflows and the resting state needs no animation to be correct.
+ */
+@keyframes wipe-in {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+
+    to {
+        clip-path: inset(0 0 0 0);
+    }
+}
+
+.wipe-in {
+    animation: wipe-in var(--wipe, 0.7s) cubic-bezier(0.3, 0, 0.1, 1) var(--delay, 0s) backwards;
+}
+
+/* A highlight passing over placeholder shapes. It masks the shapes themselves,
+   so it needs no extra element and works on any ground. */
+@keyframes sheen {
+    from {
+        mask-position: 100% 0;
+    }
+
+    to {
+        mask-position: 0 0;
+    }
+}
+
+.sheen {
+    mask-image: linear-gradient(100deg, #000 35%, rgb(0 0 0 / 0.4) 50%, #000 65%);
+    mask-size: 300% 100%;
+    animation: sheen 1.5s linear infinite;
+}
+
+/*
+ * The training pass: the participant's next training drawn as an admission
+ * ticket. `--stub` is the size of the tear-off date panel, and the two notches
+ * sit on the seam it makes: left and right on a phone, where the stub is on
+ * top, and above and below from `sm` up, where it is at the side.
+ *
+ * The notches are cut with a mask, which would cut a box-shadow off too, so
+ * the shadow is a filter on the wrapper.
+ */
+.training-pass-wrap {
+    filter: drop-shadow(0 12px 18px rgb(30 38 104 / 0.22));
+}
+
+.training-pass {
+    --stub: 6rem;
+    --notch: 0.625rem;
+    mask-image:
+        radial-gradient(circle var(--notch) at 0 var(--stub), transparent 97%, #000),
+        radial-gradient(circle var(--notch) at 100% var(--stub), transparent 97%, #000);
+    mask-composite: intersect;
+}
+
+@media (min-width: 40rem) {
+    .training-pass {
+        --stub: 10rem;
+        mask-image:
+            radial-gradient(circle var(--notch) at var(--stub) 0, transparent 97%, #000),
+            radial-gradient(circle var(--notch) at var(--stub) 100%, transparent 97%, #000);
+    }
+}
+
+/*
+ * The line joining the four steps on the landing page draws as the section
+ * scrolls into view, because the steps are a sequence and the line says so.
+ * Unsupported browsers get the finished line.
+ */
+@supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+        .journey-line {
+            animation: wipe-in linear both;
+            animation-timeline: view();
+            animation-range: entry 100% cover 45%;
+        }
+    }
 }
 
 /*
@@ -426,8 +608,25 @@
         margin: 1.5cm;
     }
 
-    body {
+    body,
+    .app-ground {
         background: #fff !important;
+    }
+
+    /* Paper gets the finished state, never a frame partway through a reveal,
+       and a ticket with no notches or shadow. */
+    .wipe-in,
+    .journey-line,
+    .sheen {
+        animation: none !important;
+    }
+
+    .training-pass {
+        mask: none !important;
+    }
+
+    .training-pass-wrap {
+        filter: none !important;
     }
 
     /*
@@ -661,6 +860,12 @@
 
     .data-table tbody tr:hover {
         background-color: color-mix(in srgb, var(--color-csc-blue-tint) 50%, transparent);
+    }
+
+    /* The row under the pointer is marked at its leading edge as well: on a wide
+       register the tint alone is easy to lose track of. */
+    .data-table tbody tr:hover > :first-child {
+        box-shadow: inset 3px 0 0 var(--color-csc-blue);
     }
 
     .data-table tbody tr:last-child :where(th, td) {

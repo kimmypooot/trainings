@@ -119,7 +119,7 @@ const sizes = {
 
     <div
         v-else
-        class="gap-1 rounded-xl bg-csc-blue-tint p-1 print:hidden"
+        class="gap-1 rounded-xl bg-white p-1 shadow-sm ring-1 ring-csc-line print:hidden"
         :class="block ? 'flex w-full' : 'inline-flex flex-wrap'"
         role="tablist"
         :aria-label="ariaLabel"
@@ -136,7 +136,7 @@ const sizes = {
                 block ? 'flex flex-1 justify-center' : 'inline-flex',
                 modelValue === tab.key
                     ? 'bg-csc-blue text-white shadow-sm'
-                    : 'text-csc-ink-muted hover:bg-white/70 hover:text-csc-blue',
+                    : 'text-csc-ink-muted hover:bg-csc-blue-tint hover:text-csc-blue',
             ]"
             @click="$emit('update:modelValue', tab.key)"
         >

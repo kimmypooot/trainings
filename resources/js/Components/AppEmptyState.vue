@@ -27,7 +27,7 @@ defineProps({
         :class="compact ? 'py-6' : 'px-6 py-12'"
     >
         <span
-            class="inline-flex items-center justify-center rounded-full bg-csc-blue-tint text-csc-blue"
+            class="inline-flex items-center justify-center rounded-full bg-csc-blue-tint text-csc-blue ring-8 ring-csc-blue-tint/45"
             :class="compact ? 'size-11' : 'size-14'"
         >
             <AppIcon :name="icon" :size="compact ? 'md' : 'lg'" />

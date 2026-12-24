@@ -36,6 +36,12 @@ defineProps({
      */
     allowAll: { type: Boolean, default: false },
     allLabel: { type: String, default: 'All' },
+    /** `sm` where several strips stack above one list, as on the roster. */
+    size: {
+        type: String,
+        default: 'md',
+        validator: (value) => ['sm', 'md'].includes(value),
+    },
     /** The total behind the "All" chip, when the caller has one. */
     allCount: { type: [Number, null], default: null },
 });
@@ -50,12 +56,13 @@ defineEmits(['update:modelValue']);
             type="button"
             role="tab"
             :aria-selected="modelValue === null"
-            class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-            :class="
+            class="inline-flex items-center gap-1.5 rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+            :class="[
+                size === 'sm' ? 'px-3 py-1.5' : 'px-4 py-2',
                 modelValue === null
-                    ? 'bg-csc-blue text-white'
-                    : 'bg-white text-csc-ink-muted ring-1 ring-csc-line hover:text-csc-blue'
-            "
+                    ? 'bg-csc-blue text-white shadow-sm'
+                    : 'bg-white text-csc-ink-muted ring-1 ring-csc-line hover:text-csc-blue hover:ring-csc-blue/40',
+            ]"
             @click="$emit('update:modelValue', null)"
         >
             {{ allLabel }}
@@ -74,12 +81,13 @@ defineEmits(['update:modelValue']);
             type="button"
             role="tab"
             :aria-selected="modelValue === option.value"
-            class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-            :class="
+            class="inline-flex items-center gap-1.5 rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+            :class="[
+                size === 'sm' ? 'px-3 py-1.5' : 'px-4 py-2',
                 modelValue === option.value
-                    ? 'bg-csc-blue text-white'
-                    : 'bg-white text-csc-ink-muted ring-1 ring-csc-line hover:text-csc-blue'
-            "
+                    ? 'bg-csc-blue text-white shadow-sm'
+                    : 'bg-white text-csc-ink-muted ring-1 ring-csc-line hover:text-csc-blue hover:ring-csc-blue/40',
+            ]"
             @click="$emit('update:modelValue', option.value)"
         >
             {{ option.label }}

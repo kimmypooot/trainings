@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import AppFormSection from '@/Components/AppFormSection.vue';
 import AppLogo from '@/Components/AppLogo.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppIcon from '@/Components/AppIcon.vue';
@@ -366,6 +367,27 @@ const validate = () => {
     return errors;
 };
 
+/*
+ * What is left to answer, live, per section and in all.
+ *
+ * Counted by the same validate() that guards the submit, so the form never
+ * says a section is done and then refuses it.
+ */
+const EMPLOYMENT_FIELDS = [
+    'employmentType', 'position_title', 'salary_grade', 'organization_name', 'sector',
+    'field_office_id', 'position_level', 'employment_status', 'organization_address',
+];
+
+const remaining = computed(() => {
+    const keys = Object.keys(validate());
+    const employment = keys.filter((key) => EMPLOYMENT_FIELDS.includes(key)).length;
+    const consent = keys.includes('consent') ? 1 : 0;
+
+    return { personal: keys.length - employment - consent, employment, consent, total: keys.length };
+});
+
+const answersLeft = (count) => `${count} required answer${count === 1 ? '' : 's'} left`;
+
 // A failed submit clears each field's error as soon as the user types a new
 // value, so the red never outlives the mistake that caused it.
 watch(
@@ -465,7 +487,7 @@ onMounted(() => {
     <div class="min-h-screen bg-csc-blue-tint">
         <!-- Header -->
         <header class="bg-csc-blue">
-            <div class="mx-auto flex max-w-4xl items-center justify-between gap-4 px-6 py-3 sm:px-6">
+            <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
                 <AppLogo variant="light" size="md" />
                 <AppButton
                     variant="ghost"
@@ -479,19 +501,14 @@ onMounted(() => {
             </div>
         </header>
 
-        <main class="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
+        <main class="mx-auto px-4 py-10 sm:px-6 sm:py-12" :class="props.registration_complete ? 'max-w-4xl' : 'max-w-6xl'">
             <template v-if="!props.registration_complete">
             <div class="mb-8">
-                <p
-                    class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-2xs font-semibold tracking-widest text-csc-blue uppercase"
-                >
-                    Step 2 of 2 · Profile details
-                </p>
-                <h1 class="mt-4 text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">
+                <h1 class="text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">
                     Complete your profile
                 </h1>
-                <p class="mt-3 text-sm leading-relaxed text-csc-ink-muted">
-                    Signed in as {{ props.user.email }}. We need a few details before you can register for
+                <p class="mt-3 max-w-2xl text-sm leading-relaxed text-csc-ink-muted">
+                    This is the last step. Signed in as {{ props.user.email }}. We need a few details before you can register for
                     trainings. Free-text records are kept in uppercase, and your progress is saved on this device.
                 </p>
             </div>
@@ -508,22 +525,25 @@ onMounted(() => {
                 Please review the highlighted fields below.
             </p>
 
-            <form ref="formEl" class="space-y-8" novalidate @submit.prevent="submit">
+            <form ref="formEl" class="space-y-5" novalidate @submit.prevent="submit">
                 <!-- Personal information -->
-                <fieldset id="section-personal" tabindex="-1" class="rounded-xl border border-csc-line bg-white p-6 sm:p-8 focus:outline-none">
-                    <legend class="sr-only">Personal Information</legend>
-
-                    <h2 class="flex items-center gap-2.5 text-sm font-semibold tracking-wide text-csc-blue uppercase">
-                        <span
-                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-csc-blue-tint text-xs text-csc-blue"
-                            aria-hidden="true"
+                <AppFormSection
+                    id="section-personal"
+                    tabindex="-1"
+                    title="Personal Information"
+                    description="Your name is printed on every certificate, so check the spelling."
+                >
+                    <template #status>
+                        <p
+                            class="mt-3 flex items-center gap-1.5 text-sm font-medium"
+                            :class="remaining.personal ? 'text-csc-ink-muted' : 'text-success'"
                         >
-                            1
-                        </span>
-                        Personal Information
-                    </h2>
+                            <AppIcon v-if="!remaining.personal" name="check" size="sm" />
+                            {{ remaining.personal ? answersLeft(remaining.personal) : 'All answered' }}
+                        </p>
+                    </template>
 
-                    <div class="mt-5 grid gap-5 sm:grid-cols-12">
+                    <div class="grid gap-5 sm:grid-cols-12">
                         <div class="sm:col-span-4">
                             <AppInput
                                 v-model="form.first_name"
@@ -669,25 +689,28 @@ onMounted(() => {
                             />
                         </div>
                     </div>
-                </fieldset>
+                </AppFormSection>
 
                 <!-- Employment details -->
-                <fieldset id="section-employment" tabindex="-1" class="rounded-xl border border-csc-line bg-white p-6 sm:p-8 focus:outline-none">
-                    <legend class="sr-only">Employment Details</legend>
-
-                    <h2 class="flex items-center gap-2.5 text-sm font-semibold tracking-wide text-csc-blue uppercase">
-                        <span
-                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-csc-blue-tint text-xs text-csc-blue"
-                            aria-hidden="true"
+                <AppFormSection
+                    id="section-employment"
+                    tabindex="-1"
+                    title="Employment Details"
+                    description="Your agency decides which CSC field office looks after you."
+                >
+                    <template #status>
+                        <p
+                            class="mt-3 flex items-center gap-1.5 text-sm font-medium"
+                            :class="remaining.employment ? 'text-csc-ink-muted' : 'text-success'"
                         >
-                            2
-                        </span>
-                        Employment Details
-                    </h2>
+                            <AppIcon v-if="!remaining.employment" name="check" size="sm" />
+                            {{ remaining.employment ? answersLeft(remaining.employment) : 'All answered' }}
+                        </p>
+                    </template>
 
                     <!-- Employment classification gate: the details only appear once
                          the participant says which kind of employee they are. -->
-                    <div class="mt-5">
+                    <div>
                         <p id="employment-type-label" class="mb-2 text-sm font-medium text-csc-ink">
                             Are you a government employee?
                             <span class="text-danger" aria-hidden="true">*</span>
@@ -819,10 +842,10 @@ onMounted(() => {
                             />
                         </div>
                     </div>
-                </fieldset>
+                </AppFormSection>
 
                 <!-- Consent -->
-                <div id="section-consent" tabindex="-1" class="rounded-xl border border-csc-line bg-white p-6 sm:p-8 focus:outline-none">
+                <AppFormSection id="section-consent" tabindex="-1" title="Consent">
                     <label class="flex items-start gap-3 text-sm text-csc-ink">
                         <input
                             v-model="form.consent"
@@ -841,13 +864,13 @@ onMounted(() => {
                     <p v-if="errorFor('consent')" id="consent-error" class="mt-2 text-xs font-medium text-danger">
                         {{ errorFor('consent') }}
                     </p>
-                </div>
+                </AppFormSection>
 
                 <!-- Sticky submit bar: the way forward stays in view while the long form is scrolled -->
-                <div class="sticky bottom-0 -mx-4 border-t border-csc-line bg-white/90 px-4 py-4 backdrop-blur sm:-mx-6 sm:px-6">
-                    <div class="flex items-center justify-between gap-4">
-                        <p class="hidden text-sm font-medium text-csc-ink-subtle sm:block">
-                            Step 2 of 2 · Profile details
+                <div class="sticky bottom-0 z-(--z-tabbar) -mx-4 border-t border-csc-line bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-t-xl sm:border-x sm:px-6">
+                    <div class="flex flex-col items-center gap-2 sm:flex-row sm:justify-between sm:gap-4">
+                        <p class="text-sm font-medium" :class="remaining.total ? 'text-csc-ink-muted' : 'text-success'">
+                            {{ remaining.total ? answersLeft(remaining.total) : 'Ready to review' }}
                         </p>
                         <AppButton type="button" size="lg" block class="sm:w-auto" icon="check" @click="openPreview">
                             Review &amp; Submit
@@ -881,7 +904,7 @@ onMounted(() => {
                         <AppButton variant="ghost" :loading="sending" @click="resendVerification">
                             Resend verification email
                         </AppButton>
-                        <AppButton icon="arrow-right" @click="router.get('/email/verify')">Continue</AppButton>
+                        <AppButton icon="arrow-forward" @click="router.get('/email/verify')">Continue</AppButton>
                     </div>
                 </div>
             </template>
@@ -1023,7 +1046,7 @@ onMounted(() => {
                     <AppButton variant="ghost" :loading="sending" @click="resendVerification">
                         Resend verification email
                     </AppButton>
-                    <AppButton icon="arrow-right" @click="router.get('/email/verify')">Continue</AppButton>
+                    <AppButton icon="arrow-forward" @click="router.get('/email/verify')">Continue</AppButton>
                 </div>
             </template>
         </AppModal>

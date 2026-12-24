@@ -100,7 +100,7 @@ const resend = () => {
                     <AppButton block icon="envelope" :loading="sending" @click="resend">
                         Resend verification email
                     </AppButton>
-                    <AppButton block variant="ghost" icon="arrow-right" href="/email/verify/continue">
+                    <AppButton block variant="ghost" icon="arrow-forward" href="/email/verify/continue">
                         I've already verified — continue
                     </AppButton>
                 </div>

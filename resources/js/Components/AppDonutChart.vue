@@ -128,7 +128,7 @@ const summary = computed(
             -->
             <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                 <span class="text-2xl font-bold text-csc-blue">{{ heroValue }}</span>
-                <span class="mt-0.5 max-w-[6.5rem] text-center text-2xs text-csc-ink-subtle">
+                <span class="mt-0.5 max-w-[4.75rem] text-center text-2xs leading-tight text-csc-ink-subtle">
                     {{ centerLabel }}
                 </span>
             </div>

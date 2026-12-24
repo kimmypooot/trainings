@@ -341,7 +341,7 @@ const exportUrl = computed(() => {
                 <template v-else>
                     <div
                         v-if="selected.size"
-                        class="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-(--z-tabbar) flex flex-wrap items-center gap-3 border-y border-csc-line bg-white/95 px-5 py-3 backdrop-blur sm:px-6 md:bottom-0 print:hidden"
+                        class="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-(--z-tabbar) flex flex-wrap items-center gap-3 border-y border-csc-line bg-white/95 px-5 py-3 backdrop-blur sm:px-6 md:bottom-0 print:hidden"
                     >
                         <p class="text-sm font-medium text-csc-ink" role="status">
                             {{ selected.size }} selected

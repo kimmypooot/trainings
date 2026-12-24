@@ -22,7 +22,7 @@ defineProps({
 <template>
     <div role="status" :aria-label="label">
         <!-- Paragraph-ish runs of text -->
-        <div v-if="variant === 'text'" class="animate-pulse space-y-3" aria-hidden="true">
+        <div v-if="variant === 'text'" class="sheen space-y-3" aria-hidden="true">
             <div
                 v-for="line in count"
                 :key="line"
@@ -32,7 +32,7 @@ defineProps({
         </div>
 
         <!-- Rows of a divided list: title, meta line, trailing control -->
-        <ul v-else-if="variant === 'list'" class="animate-pulse divide-y divide-csc-line" aria-hidden="true">
+        <ul v-else-if="variant === 'list'" class="sheen divide-y divide-csc-line" aria-hidden="true">
             <li v-for="row in count" :key="row" class="flex items-center justify-between gap-3 py-3.5">
                 <div class="min-w-0 flex-1 space-y-2">
                     <div class="h-3.5 w-2/5 rounded-full bg-csc-line" />
@@ -43,7 +43,7 @@ defineProps({
         </ul>
 
         <!-- The stat-tile row -->
-        <div v-else class="grid animate-pulse grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden="true">
+        <div v-else class="grid sheen grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden="true">
             <div
                 v-for="tile in count"
                 :key="tile"

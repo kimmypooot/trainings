@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
         <div
             v-if="open"
             id="notifications-popover"
-            class="absolute top-full right-0 z-(--z-popover) mt-2 w-80 overflow-hidden rounded-xl border border-csc-line bg-white shadow-lg sm:w-96"
+            class="absolute top-full right-0 z-(--z-popover) mt-2 w-80 overflow-hidden rounded-xl border border-csc-line bg-white shadow-lg pop-in origin-top-right sm:w-96"
             role="dialog"
             aria-label="Notifications"
         >

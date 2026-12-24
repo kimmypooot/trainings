@@ -97,8 +97,8 @@ onBeforeUnmount(() => {
 <template>
     <Teleport to="body">
         <Transition
-            enter-active-class="transition duration-200"
-            enter-from-class="translate-y-2 opacity-0"
+            enter-active-class="transition duration-300"
+            enter-from-class="translate-y-4 scale-95 opacity-0"
             leave-active-class="transition duration-150"
             leave-to-class="translate-y-2 opacity-0"
         >
@@ -113,9 +113,18 @@ onBeforeUnmount(() => {
                 aria-live="polite"
             >
                 <div
-                    class="flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg"
+                    class="relative flex items-start gap-3 overflow-hidden rounded-xl border px-4 py-3 shadow-lg"
                     :class="toast.classes"
                 >
+                    <!-- The undo window running out, drawn. The seconds beside
+                         the Undo button say the same thing in text. -->
+                    <span
+                        v-if="undo"
+                        class="absolute inset-x-0 bottom-0 h-1 origin-left bg-current opacity-40 transition-transform duration-1000 ease-linear"
+                        :style="{ transform: `scaleX(${(remaining - 1) / undo.seconds})` }"
+                        aria-hidden="true"
+                    />
+
                     <AppIcon :name="toast.icon" size="sm" class="mt-0.5 shrink-0" />
 
                     <div class="flex-1">

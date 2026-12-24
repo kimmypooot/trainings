@@ -6,6 +6,7 @@ import AppAlert from '@/Components/AppAlert.vue';
 import AppAvatar from '@/Components/AppAvatar.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppCard from '@/Components/AppCard.vue';
+import AppFormSection from '@/Components/AppFormSection.vue';
 import AgencyFields from '@/Components/AgencyFields.vue';
 import AppInput from '@/Components/AppInput.vue';
 import AppSelect from '@/Components/AppSelect.vue';
@@ -121,7 +122,7 @@ const submit = () => form.put(`/admin/participants/${props.participant.id}`);
     <Head :title="`Edit ${participant.name ?? participant.email}`" />
 
     <AuthenticatedLayout title="Edit Participant" current="admin-participants">
-        <div class="mx-auto max-w-4xl space-y-5">
+        <div class="mx-auto max-w-6xl space-y-5">
             <Link
                 :href="participant.show_url"
                 class="inline-flex items-center gap-1.5 text-sm font-medium text-csc-blue hover:text-csc-blue-deep"
@@ -151,8 +152,11 @@ const submit = () => form.put(`/admin/participants/${props.participant.id}`);
                 entered here. The participant's consent record, password, and photo are left untouched.
             </AppAlert>
 
-            <form class="space-y-6" novalidate @submit.prevent="submit">
-                <AppCard title="Personal Information" subtitle="Free-text records are kept in uppercase.">
+            <form class="space-y-5" novalidate @submit.prevent="submit">
+                <AppFormSection
+                    title="Personal Information"
+                    description="The name is printed on certificates. Text is kept in uppercase."
+                >
                     <div class="grid gap-5 sm:grid-cols-12">
                         <div class="sm:col-span-4">
                             <AppInput
@@ -261,9 +265,9 @@ const submit = () => form.put(`/admin/participants/${props.participant.id}`);
                             />
                         </div>
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Employment Details">
+                <AppFormSection title="Employment Details">
                     <div class="grid gap-5 sm:grid-cols-12">
                         <div class="sm:col-span-9">
                             <AppInput
@@ -325,9 +329,9 @@ const submit = () => form.put(`/admin/participants/${props.participant.id}`);
                             />
                         </div>
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Location">
+                <AppFormSection title="Location" description="Where the participant lives.">
                     <div class="grid gap-5 sm:grid-cols-12">
                         <div class="sm:col-span-4">
                             <AppSelect
@@ -362,11 +366,14 @@ const submit = () => form.put(`/admin/participants/${props.participant.id}`);
                             />
                         </div>
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <div class="flex flex-col gap-3 sm:flex-row sm:justify-end">
-                    <AppButton :href="participant.show_url" variant="ghost" size="lg">Cancel</AppButton>
-                    <AppButton type="submit" size="lg" :loading="form.processing">Save Changes</AppButton>
+                <!-- Clears the phone tab bar the way the roster's bulk bar does. -->
+                <div
+                    class="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-(--z-tabbar) flex justify-end gap-3 rounded-xl border border-csc-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6 md:bottom-3"
+                >
+                    <AppButton :href="participant.show_url" variant="ghost">Cancel</AppButton>
+                    <AppButton type="submit" :loading="form.processing">Save Changes</AppButton>
                 </div>
             </form>
         </div>

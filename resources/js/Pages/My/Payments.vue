@@ -10,9 +10,11 @@ import AppInput from '@/Components/AppInput.vue';
 import AppTextarea from '@/Components/AppTextarea.vue';
 import AppSelect from '@/Components/AppSelect.vue';
 import AppAlert from '@/Components/AppAlert.vue';
+import AppDateTile from '@/Components/AppDateTile.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
 import AppHelpLink from '@/Components/AppHelpLink.vue';
 import AppRowActions from '@/Components/AppRowActions.vue';
+import AppStageTrack from '@/Components/AppStageTrack.vue';
 import AppStatTile from '@/Components/AppStatTile.vue';
 import AppFileField from '@/Components/AppFileField.vue';
 import AppModal from '@/Components/AppModal.vue';
@@ -353,7 +355,7 @@ const submitPhysicalOr = () =>
             >
                 <AppStatTile
                     label="Owed"
-                    :value="'PHP ' + money(owed)"
+                    :value="'₱' + money(owed)"
                     icon="card"
                     :tone="owed > 0 ? 'warning' : 'brand'"
                     :caption="
@@ -364,7 +366,7 @@ const submitPhysicalOr = () =>
                 />
                 <AppStatTile
                     label="Awaiting Review"
-                    :value="'PHP ' + money(underReview)"
+                    :value="'₱' + money(underReview)"
                     icon="clock"
                     caption="Submitted, not yet verified"
                 />
@@ -377,7 +379,7 @@ const submitPhysicalOr = () =>
                 -->
                 <AppStatTile
                     label="Paid"
-                    :value="'PHP ' + money(verified)"
+                    :value="'₱' + money(verified)"
                     icon="check-circle"
                     :tone="verified > 0 ? 'success' : 'brand'"
                     caption="Confirmed by CSC"
@@ -388,180 +390,201 @@ const submitPhysicalOr = () =>
             <AppHelpLink anchor="payments">How paying a training fee works</AppHelpLink>
 
             <!-- Owed -->
-            <AppCard v-if="awaitingPayment.length" title="Awaiting Payment">
+            <div
+                v-if="awaitingPayment.length"
+                class="grid items-start gap-5"
+                :class="payment_settings ? 'lg:grid-cols-[minmax(0,1fr)_19rem]' : ''"
+            >
                 <!--
-                    Where the money goes. The bank account is an admin-editable
-                    setting, so it is rendered, never hard-coded.
+                    Where the money goes, laid out like the deposit slip it gets
+                    copied onto. First on a phone, because nobody can pay before
+                    reading it. The account is an admin-editable setting, so it
+                    is rendered, never hard-coded.
                 -->
-                <div
+                <section
                     v-if="payment_settings"
-                    class="mb-4 rounded-lg border border-csc-line bg-csc-mist/40 p-3 text-sm"
+                    class="rounded-xl bg-csc-blue p-5 text-white shadow-md sm:p-6 lg:sticky lg:top-20 lg:order-last"
                 >
-                    <p class="font-medium text-csc-ink">Deposit to</p>
-                    <dl class="mt-1.5 grid gap-y-1 text-csc-ink-muted sm:grid-cols-2">
-                        <div class="flex gap-2">
-                            <dt class="w-28 shrink-0 text-csc-ink-subtle">Bank</dt>
-                            <dd class="font-semibold text-csc-ink">{{ payment_settings.bank_name }}</dd>
-                        </div>
-                        <div class="flex gap-2">
-                            <dt class="w-28 shrink-0 text-csc-ink-subtle">Account name</dt>
-                            <dd class="text-csc-ink">{{ payment_settings.account_name }}</dd>
-                        </div>
-                        <div class="flex gap-2">
-                            <dt class="w-28 shrink-0 text-csc-ink-subtle">Account no.</dt>
-                            <dd class="font-mono font-semibold text-csc-ink">{{ payment_settings.account_number }}</dd>
-                        </div>
-                    </dl>
+                    <h2 class="text-base font-semibold tracking-tight sm:text-lg">Deposit to</h2>
                     <p
                         v-if="payment_settings.instructions"
-                        class="mt-2 border-t border-csc-line pt-2 leading-relaxed text-csc-ink-muted"
+                        class="mt-2 border-b border-dashed border-white/40 pb-4 text-sm leading-relaxed text-white/85"
                     >
                         {{ payment_settings.instructions }}
                     </p>
-                </div>
-
-                <ul class="space-y-3">
-                    <li
-                        v-for="item in awaitingPayment"
-                        :key="item.registration_id"
-                        class="rounded-lg border border-csc-line p-4"
-                    >
-                        <div class="flex flex-wrap items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="font-semibold text-csc-ink">{{ item.training.title }}</p>
-                                <p class="mt-0.5 text-sm text-csc-ink-subtle">₱{{ money(item.amount) }}</p>
-                                <p class="text-xs text-csc-ink-subtle">
-                                    {{ formatDateRange(item.training.starts_at, item.training.ends_at) }}
-                                    <span v-if="item.training.mode_label">· {{ item.training.mode_label }}</span>
-                                </p>
-                            </div>
-                            <AppButton
-                                v-if="paying?.registration_id !== item.registration_id"
-                                size="sm"
-                                icon="plus"
-                                @click="startPaying(item)"
-                            >
-                                Record Payment
-                            </AppButton>
+                    <dl class="mt-4 space-y-3 text-sm">
+                        <div>
+                            <dt class="text-xs text-white/75">Account no.</dt>
+                            <!-- One tap selects the whole number, ready to copy. -->
+                            <dd class="mt-0.5 font-mono text-xl font-semibold tracking-wide break-all select-all">
+                                {{ payment_settings.account_number }}
+                            </dd>
                         </div>
+                        <div>
+                            <dt class="text-xs text-white/75">Account name</dt>
+                            <dd class="mt-0.5 font-medium">{{ payment_settings.account_name }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-white/75">Bank</dt>
+                            <dd class="mt-0.5 font-medium">{{ payment_settings.bank_name }}</dd>
+                        </div>
+                    </dl>
+                </section>
 
-                        <form
-                            v-if="paying?.registration_id === item.registration_id"
-                            class="mt-5 grid gap-5 border-t border-csc-line pt-5"
-                            novalidate
-                            @submit.prevent="submit"
+                <AppCard title="Awaiting Payment">
+                    <ul class="divide-y divide-csc-line">
+                        <li
+                            v-for="item in awaitingPayment"
+                            :key="item.registration_id"
+                            class="py-5 first:pt-0 last:pb-0"
                         >
-                            <!--
-                                The three answers, on one line. They fitted a
-                                two-column grid awkwardly while the reference
-                                number was among them; without it the row is
-                                exactly what a payment is — how much, how, and
-                                when.
-                            -->
-                            <div class="grid gap-5 sm:grid-cols-3">
-                                <AppInput
-                                    v-model="form.amount"
-                                    label="Amount Paid"
-                                    type="number"
-                                    :error="form.errors.amount"
-                                    required
+                            <div class="flex flex-wrap items-start gap-4">
+                                <AppDateTile
+                                    :day="item.training.starts_at.split(' ')[0]"
+                                    :month="item.training.starts_at.split(' ')[1]"
                                 />
-
-                                <AppSelect
-                                    v-model="form.payment_method"
-                                    label="Method"
-                                    :options="availableMethods"
-                                    :error="form.errors.payment_method"
-                                    required
-                                />
-
-                                <AppInput
-                                    v-model="form.payment_date"
-                                    :label="isPromissory ? 'Date Signed' : 'Date Paid'"
-                                    type="date"
-                                    :error="form.errors.payment_date"
-                                    required
-                                />
+                                <div class="min-w-0 flex-1 basis-48">
+                                    <p class="font-semibold text-csc-ink">{{ item.training.title }}</p>
+                                    <p class="mt-0.5 text-sm text-csc-ink-subtle">
+                                        {{ formatDateRange(item.training.starts_at, item.training.ends_at) }}
+                                    </p>
+                                    <p v-if="item.training.mode_label" class="text-sm text-csc-ink-subtle">
+                                        {{ item.training.mode_label }}
+                                    </p>
+                                </div>
+                                <div
+                                    class="flex w-full items-center justify-between gap-3 sm:w-auto sm:flex-col sm:items-end"
+                                >
+                                    <p class="text-xl font-bold text-csc-blue">₱{{ money(item.amount) }}</p>
+                                    <AppButton
+                                        v-if="paying?.registration_id !== item.registration_id"
+                                        size="sm"
+                                        icon="plus"
+                                        @click="startPaying(item)"
+                                    >
+                                        Record Payment
+                                    </AppButton>
+                                </div>
                             </div>
 
-                            <AppAlert v-if="isPromissory" tone="info">
-                                A promissory note secures your slot and gives you access to the training,
-                                including the join link for online sessions. Your certificate is held until
-                                the fee is paid and verified.
-                            </AppAlert>
+                            <form
+                                v-if="paying?.registration_id === item.registration_id"
+                                class="mt-5 grid gap-5 border-t border-csc-line pt-5"
+                                novalidate
+                                @submit.prevent="submit"
+                            >
+                                <!--
+                                    The three answers, on one line. They fitted a
+                                    two-column grid awkwardly while the reference
+                                    number was among them; without it the row is
+                                    exactly what a payment is — how much, how, and
+                                    when.
+                                -->
+                                <div class="grid gap-5 sm:grid-cols-3">
+                                    <AppInput
+                                        v-model="form.amount"
+                                        label="Amount Paid"
+                                        type="number"
+                                        :error="form.errors.amount"
+                                        required
+                                    />
 
-                            <!--
-                                Emphasised on purpose, not folded into the file
-                                field's hint: the two most common reasons a
-                                verification stalls are a screenshot of a
-                                transfer that never actually went through, and
-                                a photo too blurry to read the amount or
-                                reference number against. Scoped to an actual
-                                online transfer — the wording does not fit a
-                                counter receipt or an already-issued OR.
-                            -->
-                            <AppAlert v-else-if="isOnlineTransfer" tone="warning" title="Before you upload">
-                                <ul class="list-disc space-y-1.5 pl-4">
-                                    <li>
-                                        Open your screenshot or receipt and check that it clearly shows
-                                        <strong>“TRANSFER SUCCESSFUL”</strong> (or your bank/e-wallet’s own
-                                        success message). A pending, failed, or cancelled transaction cannot
-                                        be verified.
-                                    </li>
-                                    <li>
-                                        Make sure the amount, date, and reference number are sharp and
-                                        easy to read — not cropped out, covered, or blurry.
-                                    </li>
-                                </ul>
-                            </AppAlert>
+                                    <AppSelect
+                                        v-model="form.payment_method"
+                                        label="Method"
+                                        :options="availableMethods"
+                                        :error="form.errors.payment_method"
+                                        required
+                                    />
 
-                            <!--
-                                Filing a fee already paid at a counter that
-                                never made it into a registration here — the
-                                gap this method exists for. Says so up front so
-                                it is not chosen by mistake for an ordinary
-                                counter payment the field office already has on
-                                record.
-                            -->
-                            <AppAlert v-else-if="isOfficialReceipt" tone="info" title="Already paid, not yet reflected">
-                                Use this only if you already paid in person — for example at your field
-                                office — and hold a physical Official Receipt, but the payment is not
-                                showing up here. Enter the OR number exactly as printed and attach a clear
-                                photo of the receipt; CSC staff will verify it directly with the field
-                                office.
-                            </AppAlert>
+                                    <AppInput
+                                        v-model="form.payment_date"
+                                        :label="isPromissory ? 'Date Signed' : 'Date Paid'"
+                                        type="date"
+                                        :error="form.errors.payment_date"
+                                        required
+                                    />
+                                </div>
 
-                            <AppInput
-                                v-if="isOfficialReceipt"
-                                v-model="form.reference_number"
-                                label="Official Receipt (OR) Number"
-                                hint="Exactly as printed on the receipt."
-                                :error="form.errors.reference_number"
-                                required
-                            />
+                                <AppAlert v-if="isPromissory" tone="info">
+                                    A promissory note secures your slot and gives you access to the training,
+                                    including the join link for online sessions. Your certificate is held until
+                                    the fee is paid and verified.
+                                </AppAlert>
 
-                            <AppFileField
-                                id="proof"
-                                :label="proofLabel"
-                                accept=".pdf,.jpg,.jpeg,.png"
-                                :hint="proofHint"
-                                :preview-hint="proofPreviewHint"
-                                :required="proofRequired"
-                                :error="form.errors.proof"
-                                :progress="form.progress"
-                                @change="form.proof = $event"
-                            />
+                                <!--
+                                    Emphasised on purpose, not folded into the file
+                                    field's hint: the two most common reasons a
+                                    verification stalls are a screenshot of a
+                                    transfer that never actually went through, and
+                                    a photo too blurry to read the amount or
+                                    reference number against. Scoped to an actual
+                                    online transfer — the wording does not fit a
+                                    counter receipt or an already-issued OR.
+                                -->
+                                <AppAlert v-else-if="isOnlineTransfer" tone="warning" title="Before you upload">
+                                    <ul class="list-disc space-y-1.5 pl-4">
+                                        <li>
+                                            Open your screenshot or receipt and check that it clearly shows
+                                            <strong>“TRANSFER SUCCESSFUL”</strong> (or your bank/e-wallet’s own
+                                            success message). A pending, failed, or cancelled transaction cannot
+                                            be verified.
+                                        </li>
+                                        <li>
+                                            Make sure the amount, date, and reference number are sharp and
+                                            easy to read — not cropped out, covered, or blurry.
+                                        </li>
+                                    </ul>
+                                </AppAlert>
 
-                            <div class="flex flex-wrap justify-end gap-3">
-                                <AppButton variant="ghost" type="button" @click="paying = null">
-                                    Cancel
-                                </AppButton>
-                                <AppButton type="submit" :loading="form.processing" icon="check">Submit</AppButton>
-                            </div>
-                        </form>
-                    </li>
-                </ul>
-            </AppCard>
+                                <!--
+                                    Filing a fee already paid at a counter that
+                                    never made it into a registration here — the
+                                    gap this method exists for. Says so up front so
+                                    it is not chosen by mistake for an ordinary
+                                    counter payment the field office already has on
+                                    record.
+                                -->
+                                <AppAlert v-else-if="isOfficialReceipt" tone="info" title="Already paid, not yet reflected">
+                                    Use this only if you already paid in person — for example at your field
+                                    office — and hold a physical Official Receipt, but the payment is not
+                                    showing up here. Enter the OR number exactly as printed and attach a clear
+                                    photo of the receipt; CSC staff will verify it directly with the field
+                                    office.
+                                </AppAlert>
+
+                                <AppInput
+                                    v-if="isOfficialReceipt"
+                                    v-model="form.reference_number"
+                                    label="Official Receipt (OR) Number"
+                                    hint="Exactly as printed on the receipt."
+                                    :error="form.errors.reference_number"
+                                    required
+                                />
+
+                                <AppFileField
+                                    id="proof"
+                                    :label="proofLabel"
+                                    accept=".pdf,.jpg,.jpeg,.png"
+                                    :hint="proofHint"
+                                    :preview-hint="proofPreviewHint"
+                                    :required="proofRequired"
+                                    :error="form.errors.proof"
+                                    :progress="form.progress"
+                                    @change="form.proof = $event"
+                                />
+
+                                <div class="flex flex-wrap justify-end gap-3">
+                                    <AppButton variant="ghost" type="button" @click="paying = null">
+                                        Cancel
+                                    </AppButton>
+                                    <AppButton type="submit" :loading="form.processing" icon="check">Submit</AppButton>
+                                </div>
+                            </form>
+                        </li>
+                    </ul>
+                </AppCard>
+            </div>
 
             <!-- History -->
             <AppCard title="My Payments" :padded="payments.length > 0">
@@ -572,10 +595,15 @@ const submitPhysicalOr = () =>
                     icon="card"
                 />
 
-                <ul v-else class="space-y-3">
-                    <li v-for="payment in payments" :key="payment.id" class="rounded-lg border border-csc-line p-4">
-                        <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div class="min-w-0">
+                <ul v-else class="divide-y divide-csc-line">
+                    <li v-for="payment in payments" :key="payment.id" class="py-5 first:pt-0 last:pb-0">
+                        <div class="flex flex-wrap items-start gap-4">
+                            <AppDateTile
+                                v-if="payment.training.starts_at"
+                                :day="payment.training.starts_at.split(' ')[0]"
+                                :month="payment.training.starts_at.split(' ')[1]"
+                            />
+                            <div class="min-w-0 flex-1 basis-48">
                                 <!--
                                     A Link, not an anchor. This is an in-app
                                     route, and a plain <a> tears the SPA down
@@ -590,22 +618,29 @@ const submitPhysicalOr = () =>
                                         {{ payment.training.title }}
                                     </Link>
                                 </p>
-                                <p class="mt-0.5 text-sm text-csc-ink-subtle">
-                                    ₱{{ money(payment.amount) }} · {{ payment.method }} ·
-                                    {{ payment.payment_date }}
-                                </p>
-                                <p v-if="payment.training.starts_at" class="text-xs text-csc-ink-subtle">
+                                <p v-if="payment.training.starts_at" class="mt-0.5 text-sm text-csc-ink-subtle">
                                     {{ formatDateRange(payment.training.starts_at, payment.training.ends_at) }}
-                                    <span v-if="payment.training.mode_label">· {{ payment.training.mode_label }}</span>
+                                    <template v-if="payment.training.mode_label">
+                                        · {{ payment.training.mode_label }}
+                                    </template>
                                 </p>
-                                <p v-if="payment.reference_number" class="text-xs text-csc-ink-subtle">
+                                <p class="mt-2 text-sm text-csc-ink-muted">
+                                    Paid by {{ payment.method }} on {{ payment.payment_date }}
+                                </p>
+                                <p v-if="payment.reference_number" class="text-sm text-csc-ink-subtle">
                                     Ref {{ payment.reference_number }}
                                 </p>
                             </div>
-                            <AppBadge :status="payment.status" :label="payment.status_label" />
+                            <div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end">
+                                <p class="text-xl font-bold text-csc-blue">₱{{ money(payment.amount) }}</p>
+                                <AppBadge :status="payment.status" :label="payment.status_label" />
+                            </div>
                         </div>
 
-                        <p v-if="payment.rejection_reason" class="mt-3 text-sm text-danger">
+                        <p
+                            v-if="payment.rejection_reason"
+                            class="mt-4 rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger"
+                        >
                             {{ payment.rejection_reason }}
                         </p>
 
@@ -643,7 +678,7 @@ const submitPhysicalOr = () =>
                         <!-- A claim in flight: where it is, and how far along. -->
                         <div
                             v-if="payment.refund"
-                            class="mt-4 rounded-lg border border-csc-line bg-csc-mist/40 p-3"
+                            class="mt-4 rounded-lg border border-csc-line bg-csc-blue-tint/40 p-4"
                         >
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="text-sm font-medium text-csc-ink">
@@ -662,29 +697,12 @@ const submitPhysicalOr = () =>
                                 {{ payment.refund.rejection_reason }}
                             </p>
 
-                            <!--
-                                The stage track. Status is never colour-alone
-                                here either: a reached stage is named and
-                                marked, not merely tinted.
-                            -->
-                            <ol
+                            <AppStageTrack
                                 v-if="payment.refund.stages.length"
-                                class="mt-3 flex flex-wrap gap-x-4 gap-y-1.5"
-                            >
-                                <li
-                                    v-for="stage in payment.refund.stages"
-                                    :key="stage.label"
-                                    class="flex items-center gap-1.5 text-xs"
-                                    :class="stage.reached ? 'text-csc-ink' : 'text-csc-ink-subtle'"
-                                >
-                                    <AppIcon
-                                        :name="stage.reached ? 'check' : 'clock'"
-                                        class="size-3.5"
-                                        aria-hidden="true"
-                                    />
-                                    {{ stage.label }}
-                                </li>
-                            </ol>
+                                :stages="payment.refund.stages"
+                                aria-label="Refund progress"
+                                class="mt-4"
+                            />
                         </div>
 
                         <!-- A physical OR request in flight, rendered the same
@@ -692,7 +710,7 @@ const submitPhysicalOr = () =>
                              along the delivery pipeline that is. -->
                         <div
                             v-if="payment.physical_or"
-                            class="mt-4 rounded-lg border border-csc-line bg-csc-mist/40 p-3"
+                            class="mt-4 rounded-lg border border-csc-line bg-csc-blue-tint/40 p-4"
                         >
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="text-sm font-medium text-csc-ink">
@@ -716,24 +734,12 @@ const submitPhysicalOr = () =>
                                 {{ payment.physical_or.rejection_reason }}
                             </p>
 
-                            <ol
+                            <AppStageTrack
                                 v-if="payment.physical_or.stages.length"
-                                class="mt-3 flex flex-wrap gap-x-4 gap-y-1.5"
-                            >
-                                <li
-                                    v-for="stage in payment.physical_or.stages"
-                                    :key="stage.label"
-                                    class="flex items-center gap-1.5 text-xs"
-                                    :class="stage.reached ? 'text-csc-ink' : 'text-csc-ink-subtle'"
-                                >
-                                    <AppIcon
-                                        :name="stage.reached ? 'check' : 'clock'"
-                                        class="size-3.5"
-                                        aria-hidden="true"
-                                    />
-                                    {{ stage.label }}
-                                </li>
-                            </ol>
+                                :stages="payment.physical_or.stages"
+                                aria-label="Physical receipt progress"
+                                class="mt-4"
+                            />
 
                             <Link
                                 v-if="payment.physical_or.can_upload_proof"

@@ -1,8 +1,9 @@
 <script setup>
-import { computed, useId } from 'vue';
+import { computed } from 'vue';
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import AppBrandBackdrop from '@/Components/AppBrandBackdrop.vue';
+import AppRibbon from '@/Components/AppRibbon.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import AppInput from '@/Components/AppInput.vue';
@@ -25,10 +26,6 @@ const form = useForm({
 });
 
 const submit = () => form.post('/verify');
-
-// Per-instance, matching AuthLayout: a hard-coded defs id is one shared
-// component away from colliding with another pattern on the same page.
-const patternId = useId();
 </script>
 
 <template>
@@ -60,23 +57,8 @@ const patternId = useId();
                 landed on, and a plain coloured band is the one backdrop that
                 could belong to anybody. The building is the Commission
                 identifying itself.
-
-                The seal pattern stays, laid over the photograph: it is the
-                motif that says *verification* specifically, and it survives on
-                top of the wash at the opacity it already used.
             -->
-            <AppBrandBackdrop object-position="center 38%" wash="medium">
-                <svg class="absolute inset-0 size-full opacity-[0.07]" aria-hidden="true">
-                    <defs>
-                        <pattern :id="patternId" width="72" height="72" patternUnits="userSpaceOnUse">
-                            <circle cx="36" cy="36" r="20" fill="none" stroke="white" stroke-width="1" />
-                            <circle cx="36" cy="36" r="30" fill="none" stroke="white" stroke-width="0.5" />
-                            <path d="M0 36h72M36 0v72" stroke="white" stroke-width="0.4" />
-                        </pattern>
-                    </defs>
-                    <rect width="100%" height="100%" :fill="`url(#${patternId})`" />
-                </svg>
-            </AppBrandBackdrop>
+            <AppBrandBackdrop object-position="center 38%" wash="medium" />
 
             <div class="relative mx-auto max-w-3xl px-4 py-14 text-center sm:px-6 sm:py-16 lg:px-8">
                 <span
@@ -98,23 +80,12 @@ const patternId = useId();
             </div>
 
             <!--
-                The same wave that closes the home page's hero. It is what makes
+                The same ribbon that closes the home page's hero. It is what makes
                 the band read as the top of this site rather than as a coloured
                 rectangle someone dropped in, and it hands off to the tint below
                 instead of cutting to it on a hard line.
             -->
-            <div class="pointer-events-none relative h-10 overflow-hidden">
-                <svg
-                    viewBox="0 0 1440 40"
-                    preserveAspectRatio="none"
-                    class="absolute inset-0 size-full fill-csc-blue-tint"
-                    aria-hidden="true"
-                >
-                    <path
-                        d="M0 40L60 36C120 32 240 20 360 18C480 16 600 24 720 28C840 32 960 30 1080 24C1200 20 1320 24 1380 28L1440 32V40H0Z"
-                    />
-                </svg>
-            </div>
+            <AppRibbon surface="fill-csc-blue-tint" class="relative -mt-6 -mb-px h-16 sm:h-24" />
         </section>
 
         <!--
@@ -145,7 +116,7 @@ const patternId = useId();
                         autocomplete="off"
                         autocapitalize="off"
                         spellcheck="false"
-                        class="font-mono tracking-[0.15em]"
+                        class="[&_input]:font-mono [&_input]:tracking-[0.15em]"
                         :error="form.errors.code"
                         required
                         autofocus

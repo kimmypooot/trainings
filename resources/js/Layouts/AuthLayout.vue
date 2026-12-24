@@ -1,8 +1,8 @@
 <script setup>
-import { useId } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import AppBrandBackdrop from '@/Components/AppBrandBackdrop.vue';
 import AppLogo from '@/Components/AppLogo.vue';
+import AppRibbon from '@/Components/AppRibbon.vue';
 
 /**
  * The two-column auth shell shared by the sign-in, register, forgot-password,
@@ -10,8 +10,7 @@ import AppLogo from '@/Components/AppLogo.vue';
  *
  * The branding panel is identical across those pages — only the headline,
  * tagline, and benefit bullets differ — so the copy comes in as props and the
- * form rides the default slot. The pattern's SVG id is per-instance (useId) so
- * two auth screens can never collide on the defs reference.
+ * form rides the default slot.
  *
  * Heights are `dvh`, not `vh`. On a phone `100vh` is the viewport with the
  * browser's own chrome subtracted *as if it were hidden*, so a full-height
@@ -25,8 +24,6 @@ defineProps({
     // Small benefit bullets beneath the tagline; an empty array hides the list.
     benefits: { type: Array, default: () => [] },
 });
-
-const patternId = useId();
 </script>
 
 <template>
@@ -64,15 +61,7 @@ const patternId = useId();
                 something.
             -->
             <AppBrandBackdrop>
-                <svg class="pointer-events-none absolute inset-0 size-full opacity-[0.08]" aria-hidden="true">
-                    <defs>
-                        <pattern :id="patternId" width="64" height="64" patternUnits="userSpaceOnUse">
-                            <circle cx="32" cy="32" r="18" fill="none" stroke="white" stroke-width="1" />
-                            <path d="M0 32h64M32 0v64" stroke="white" stroke-width="0.5" />
-                        </pattern>
-                    </defs>
-                    <rect width="100%" height="100%" :fill="`url(#${patternId})`" />
-                </svg>
+                <AppRibbon class="absolute inset-x-0 bottom-0 h-36" />
             </AppBrandBackdrop>
 
             <div class="relative px-12 py-16 xl:px-20">

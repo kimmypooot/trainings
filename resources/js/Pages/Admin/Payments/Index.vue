@@ -9,6 +9,7 @@ import AppIcon from '@/Components/AppIcon.vue';
 import AppInput from '@/Components/AppInput.vue';
 import AppTextarea from '@/Components/AppTextarea.vue';
 import AppSelect from '@/Components/AppSelect.vue';
+import AppStageTrack from '@/Components/AppStageTrack.vue';
 import AppStatTile from '@/Components/AppStatTile.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
 import AppFilterChips from '@/Components/AppFilterChips.vue';
@@ -16,6 +17,7 @@ import AppModal from '@/Components/AppModal.vue';
 import AppPromptModal from '@/Components/AppPromptModal.vue';
 import AppConfirmModal from '@/Components/AppConfirmModal.vue';
 import AppPagination from '@/Components/AppPagination.vue';
+import AppTabs from '@/Components/AppTabs.vue';
 import { useFilters, filteringClass } from '@/useFilters';
 import { useDownload } from '@/useDownload';
 
@@ -50,10 +52,17 @@ const peso = (value) => `₱${money(value)}`;
 
 const openRefunds = computed(() => props.summary.open_refunds ?? { count: 0, amount: 0 });
 
+const queues = computed(() => [
+    { key: 'payments', label: 'Payments', icon: 'card', count: props.summary.pending?.count ?? 0 },
+    { key: 'refunds', label: 'Refunds', icon: 'arrow-left', count: openRefunds.value.count },
+]);
+
 // Server-side narrowing, mirroring the trainings index: the chips always count
 // the whole queue (paymentCounts), while the rows below are what is filtered.
 const search = ref(props.filters.search ?? '');
-const statusFilter = ref(props.filters.status ?? 'pending');
+// `||`, not `??`: with nothing asked for the server sends an empty string and
+// lists what is pending, and the chips have to say so.
+const statusFilter = ref(props.filters.status || 'pending');
 const methodFilter = ref(props.filters.method ?? '');
 const refundStatusFilter = ref(props.filters.refund_status ?? '');
 
@@ -149,6 +158,13 @@ const sortIndicator = (key) => {
     return sortDir.value === 'asc' ? ' ↑' : ' ↓';
 };
 
+// The cards have no column headings to press, so they sort from a list.
+const cardSorts = [
+    { value: 'participant', label: 'Participant' },
+    { value: 'amount', label: 'Amount' },
+    { value: 'payment_date_ts', label: 'Date paid' },
+];
+
 const sortedPayments = computed(() => {
     const rows = props.payments.data;
 
@@ -166,22 +182,11 @@ const sortedPayments = computed(() => {
     });
 });
 
-// A refund's position along the pipeline, or -1 for a rejected claim.
-const pipelinePosition = (status) => props.refundPipeline.findIndex((stage) => stage.value === status);
+// The pipeline as far as this refund has come, in the server's own order.
+const refundStages = (refund) => {
+    const current = props.refundPipeline.findIndex((stage) => stage.value === refund.status);
 
-// The refund pipeline as a step list: done, current, and not yet reached.
-const stageState = (refund, index) => {
-    if (refund.status === 'rejected') {
-        return index === -1 ? 'rejected' : 'muted';
-    }
-
-    const current = pipelinePosition(refund.status);
-
-    if (index < current) {
-        return 'done';
-    }
-
-    return index === current ? 'current' : 'upcoming';
+    return props.refundPipeline.map((stage, index) => ({ label: stage.label, reached: index <= current }));
 };
 
 /**
@@ -382,49 +387,14 @@ const rejectRefund = (refund) => {
 
     <AuthenticatedLayout title="Payments" current="admin-payments">
         <div class="mx-auto max-w-7xl space-y-5">
-            <div class="flex flex-wrap gap-2" role="tablist">
-                <button
-                    type="button"
-                    role="tab"
-                    :aria-selected="active === 'payments'"
-                    class="rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                    :class="
-                        active === 'payments'
-                            ? 'bg-csc-blue text-white'
-                            : 'bg-white text-csc-ink-muted ring-1 ring-csc-line hover:text-csc-blue'
-                    "
-                    @click="active = 'payments'"
-                >
-                    Payments
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    :aria-selected="active === 'refunds'"
-                    class="rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                    :class="
-                        active === 'refunds'
-                            ? 'bg-csc-blue text-white'
-                            : 'bg-white text-csc-ink-muted ring-1 ring-csc-line hover:text-csc-blue'
-                    "
-                    @click="active = 'refunds'"
-                >
-                    Refunds
-                    <span
-                        v-if="openRefunds.count"
-                        class="ml-1.5 rounded-full px-1.5 py-0.5 text-xs font-semibold"
-                        :class="active === 'refunds' ? 'bg-white/20' : 'bg-csc-blue-tint text-csc-blue'"
-                    >
-                        {{ openRefunds.count }}
-                    </span>
-                </button>
-
+            <div class="relative">
+                <AppTabs v-model="active" :tabs="queues" variant="underline" aria-label="Payments and refunds" />
                 <AppButton
                     v-if="canEditPaymentSettings"
                     variant="ghost"
                     size="sm"
                     icon="card"
-                    class="ml-auto"
+                    class="mt-4 lg:absolute lg:right-0 lg:bottom-2 lg:mt-0"
                     @click="openSettings"
                 >
                     Bank deposit details
@@ -441,7 +411,7 @@ const rejectRefund = (refund) => {
                     the amount beside it for something else.
                 -->
                 <AppStatTile
-                    label="Pending"
+                    label="For Verification"
                     :value="peso(summary.pending?.amount ?? 0)"
                     :caption="`${summary.pending?.count ?? 0} payment${(summary.pending?.count ?? 0) === 1 ? '' : 's'} to verify`"
                     icon="clock"
@@ -455,9 +425,9 @@ const rejectRefund = (refund) => {
                     tone="success"
                 />
                 <AppStatTile
-                    label="Rejected"
+                    label="Returned"
                     :value="peso(summary.rejected?.amount ?? 0)"
-                    :caption="`${summary.rejected?.count ?? 0} turned down`"
+                    :caption="`${summary.rejected?.count ?? 0} sent back`"
                     icon="close"
                 />
                 <AppStatTile
@@ -472,25 +442,26 @@ const rejectRefund = (refund) => {
             <template v-if="active === 'payments'">
                 <!-- Find and narrow. Rows re-query the server; the chips count
                      the whole queue so their numbers never move under a filter. -->
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
                     <AppInput
                         v-model="search"
                         label=""
                         type="search"
-                        placeholder="Find by name, OR number or reference…"
+                        placeholder="Name, training, OR number or reference"
                         aria-label="Find payments"
-                        class="sm:max-w-xs"
+                        class="lg:max-w-sm lg:flex-1"
                     />
 
                     <AppSelect
                         v-model="methodFilter"
                         label=""
-                        :options="[{ value: '', label: 'All methods' }, ...methods]"
-                        class="w-full sm:w-52"
+                        :options="methods"
+                        placeholder="All methods"
+                        class="w-full lg:w-52"
                         aria-label="Filter by payment method"
                     />
 
-                    <div class="flex flex-wrap gap-2 sm:ml-auto">
+                    <div class="flex flex-wrap gap-2 lg:ml-auto">
                         <AppButton
                             v-for="format in ['csv', 'xlsx']"
                             :key="format"
@@ -570,11 +541,18 @@ const rejectRefund = (refund) => {
                             </div>
 
                             <!-- Desktop table -->
-                            <div class="-mx-5 hidden overflow-x-auto sm:-mx-6 md:block">
-                                <table class="data-table w-full min-w-200 text-left text-sm">
+                            <!--
+                                Waits for xl, and pairs related facts in one
+                                cell: as eight columns this ran wider than its
+                                card and Reject was off the right-hand edge.
+                            -->
+                            <div class="-mx-5 hidden overflow-x-auto sm:-mx-6 xl:block">
+                                <table
+                                    class="data-table w-full text-left text-sm [&_:where(th,td)]:px-4 [&_td]:py-4 [&_td]:align-top [&_td]:wrap-anywhere"
+                                >
                                     <thead class="border-y border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
                                         <tr>
-                                            <th scope="col" class="w-10 px-5 py-3">
+                                            <th scope="col" class="w-10 py-3">
                                                 <input
                                                     v-if="clearable.length"
                                                     type="checkbox"
@@ -584,50 +562,52 @@ const rejectRefund = (refund) => {
                                                     @change="toggleAllClearable"
                                                 />
                                             </th>
-                                            <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
+                                            <th scope="col" class="py-3 font-semibold text-csc-ink-muted">
                                                 <button
                                                     type="button"
-                                                    class="inline-flex items-center gap-0.5 uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                                    class="uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                                                     @click="toggleSort('participant')"
                                                 >
                                                     Participant{{ sortIndicator('participant') }}
                                                 </button>
                                             </th>
-                                            <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Training</th>
-                                            <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
+                                            <th scope="col" class="py-3 font-semibold text-csc-ink-muted">
                                                 <button
                                                     type="button"
-                                                    class="inline-flex items-center gap-0.5 uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                                    class="uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                                                     @click="toggleSort('amount')"
                                                 >
                                                     Amount{{ sortIndicator('amount') }}
                                                 </button>
                                             </th>
-                                            <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
+                                            <th scope="col" class="py-3 font-semibold text-csc-ink-muted">
                                                 <button
                                                     type="button"
-                                                    class="inline-flex items-center gap-0.5 uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                                    class="uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                                                     @click="toggleSort('payment_date_ts')"
                                                 >
                                                     Paid on{{ sortIndicator('payment_date_ts') }}
                                                 </button>
+                                                <span aria-hidden="true"> / </span>Proof
                                             </th>
-                                            <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">OR number</th>
-                                            <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
+                                            <th scope="col" class="py-3 font-semibold text-csc-ink-muted">
                                                 <button
                                                     type="button"
-                                                    class="inline-flex items-center gap-0.5 uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                                    class="uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                                                     @click="toggleSort('status')"
                                                 >
                                                     Status{{ sortIndicator('status') }}
                                                 </button>
+                                                <span aria-hidden="true"> / </span>Receipt
                                             </th>
-                                            <th scope="col" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">Actions</th>
+                                            <th scope="col" class="py-3 font-semibold text-csc-ink-muted text-right">
+                                                Decision
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-csc-line">
                                         <tr v-for="payment in sortedPayments" :key="payment.id">
-                                            <td class="px-5 py-3.5">
+                                            <td>
                                                 <input
                                                     v-if="payment.status === 'pending' && payment.is_promissory"
                                                     v-model="selected"
@@ -637,20 +617,15 @@ const rejectRefund = (refund) => {
                                                     :aria-label="`Select the promissory note for ${payment.participant}`"
                                                 />
                                             </td>
-                                            <td class="px-5 py-3.5">
+                                            <td>
                                                 <p class="font-medium text-csc-ink">{{ payment.participant }}</p>
-                                                <p v-if="payment.reference_number" class="mt-0.5 text-xs text-csc-ink-subtle">
-                                                    Ref {{ payment.reference_number }}
-                                                </p>
-                                            </td>
-                                            <td class="px-5 py-3.5 text-csc-ink-muted">
-                                                {{ payment.training }}
+                                                <p class="mt-0.5 text-csc-ink-muted">{{ payment.training }}</p>
                                                 <p v-if="payment.charge_to" class="mt-0.5 text-xs text-csc-ink-subtle">
-                                                    {{ payment.charge_to }}
+                                                    Charged to: {{ payment.charge_to }}
                                                 </p>
                                             </td>
-                                            <td class="px-5 py-3.5 whitespace-nowrap text-csc-ink">
-                                                ₱{{ money(payment.amount) }}
+                                            <td class="w-36">
+                                                <p class="text-base font-semibold text-csc-ink">₱{{ money(payment.amount) }}</p>
                                                 <p class="text-xs text-csc-ink-subtle">{{ payment.method }}</p>
                                                 <!--
                                                     Both figures, because the gross
@@ -665,50 +640,21 @@ const rejectRefund = (refund) => {
                                                     PRIME-HRM −₱{{ money(payment.discount_amount) }}
                                                 </p>
                                             </td>
-                                            <td class="px-5 py-3.5 whitespace-nowrap text-csc-ink-muted">{{ payment.payment_date }}</td>
-                                            <td class="px-5 py-3.5">
-                                                <template v-if="payment.or_number">
-                                                    <p class="font-mono text-xs text-csc-ink">{{ payment.or_number }}</p>
-                                                    <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                                                        {{ payment.or_date }}
-                                                        <template v-if="payment.collecting_officer">
-                                                            · {{ payment.collecting_officer }}
-                                                        </template>
-                                                    </p>
-                                                </template>
-                                                <span v-else class="text-xs text-csc-ink-subtle">—</span>
-                                            </td>
-                                            <td class="px-5 py-3.5">
-                                                <AppBadge :status="payment.status" :label="payment.status_label" />
-                                                <p v-if="payment.rejection_reason" class="mt-1 max-w-48 text-xs text-danger">
-                                                    {{ payment.rejection_reason }}
+                                            <!-- What the officer checks before deciding, in one place. -->
+                                            <td class="w-42">
+                                                <p class="text-csc-ink">{{ payment.payment_date }}</p>
+                                                <p v-if="payment.reference_number" class="mt-0.5 text-xs text-csc-ink-subtle">
+                                                    Ref {{ payment.reference_number }}
                                                 </p>
-                                                <p v-if="payment.remarks" class="mt-1 max-w-48 text-xs text-csc-ink-subtle">
-                                                    {{ payment.remarks }}
-                                                </p>
-                                            </td>
-                                            <!--
-                                                The one action cell that is not
-                                                AppRowActions, and deliberately.
-                                                Verify and Reject are the decision
-                                                this screen exists for and they move
-                                                money, so they stay full labelled
-                                                buttons; "No proof" beside them is a
-                                                status, not an action. An icon-only
-                                                row here would hide the two controls
-                                                that most need to be unmistakable.
-                                            -->
-                                            <td class="px-5 py-3.5 whitespace-nowrap">
-                                              <div class="flex items-center justify-end gap-2">
                                                 <a
                                                     v-if="payment.proof_url"
                                                     :href="payment.proof_url"
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    class="inline-flex items-center gap-1.5 rounded text-xs font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                                    class="mt-1.5 inline-flex items-center gap-1.5 rounded text-xs font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                                                 >
                                                     <AppIcon name="eye" size="sm" />
-                                                    Proof
+                                                    View proof
                                                 </a>
                                                 <!--
                                                     An online transfer recorded with
@@ -718,40 +664,99 @@ const rejectRefund = (refund) => {
                                                 -->
                                                 <span
                                                     v-else-if="payment.proof_missing"
-                                                    class="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning"
+                                                    class="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning"
                                                 >
                                                     <AppIcon name="warning" size="sm" />
                                                     No proof
                                                 </span>
-                                                <template v-if="payment.status === 'pending'">
+                                            </td>
+                                            <td class="w-44">
+                                                <AppBadge :status="payment.status" :label="payment.status_label" />
+                                                <p v-if="payment.or_number" class="mt-1.5 text-xs text-csc-ink-subtle">
+                                                    <span class="font-mono text-csc-ink">OR {{ payment.or_number }}</span>
+                                                    · {{ payment.or_date }}
+                                                    <span v-if="payment.collecting_officer" class="block">
+                                                        {{ payment.collecting_officer }}
+                                                    </span>
+                                                </p>
+                                                <p v-if="payment.rejection_reason" class="mt-1.5 text-xs text-danger">
+                                                    {{ payment.rejection_reason }}
+                                                </p>
+                                                <p v-if="payment.remarks" class="mt-1.5 text-xs text-csc-ink-subtle">
+                                                    {{ payment.remarks }}
+                                                </p>
+                                            </td>
+                                            <!--
+                                                The one action cell that is not
+                                                AppRowActions, and deliberately.
+                                                Verify and Reject are the decision
+                                                this screen exists for and they move
+                                                money, so they stay full labelled
+                                                buttons. An icon-only
+                                                row here would hide the two controls
+                                                that most need to be unmistakable.
+                                            -->
+                                            <td class="w-60">
+                                                <div
+                                                    v-if="payment.status === 'pending'"
+                                                    class="flex justify-end gap-2 whitespace-nowrap"
+                                                >
                                                     <AppButton size="sm" icon="check" @click="startVerifying(payment)">
                                                         Verify
                                                     </AppButton>
                                                     <AppButton size="sm" variant="ghost" icon="close" @click="rejectPayment(payment)">
                                                         Reject
                                                     </AppButton>
-                                                </template>
-                                              </div>
+                                                </div>
+                                                <p v-else class="text-right text-xs text-csc-ink-subtle">
+                                                    {{ payment.verified_by ? `Reviewed by ${payment.verified_by}` : '—' }}
+                                                </p>
                                             </td>
                                         </tr>
                                     </tbody>
                                 </table>
                             </div>
 
-                            <!-- Mobile cards -->
-                            <ul class="space-y-3 md:hidden">
+                            <!-- The same rows as cards, until the table fits. -->
+                            <AppSelect
+                                :model-value="sortKey ?? ''"
+                                label=""
+                                :options="cardSorts"
+                                placeholder="Newest first"
+                                aria-label="Sort payments"
+                                class="mb-3 ml-auto w-44 xl:hidden"
+                                @update:model-value="((sortKey = $event || null), (sortDir = 'asc'))"
+                            />
+                            <ul class="grid gap-3 lg:grid-cols-2 xl:hidden">
                                 <li
                                     v-for="payment in sortedPayments"
                                     :key="payment.id"
-                                    class="rounded-lg border border-csc-line p-4"
+                                    class="flex flex-col rounded-xl border border-csc-line p-4"
                                 >
-                                    <div class="flex flex-wrap items-start justify-between gap-3">
-                                        <div class="min-w-0">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div class="min-w-0 wrap-anywhere">
+                                            <!--
+                                                A batch of notes could only be
+                                                selected from the table before.
+                                            -->
+                                            <label
+                                                v-if="payment.status === 'pending' && payment.is_promissory"
+                                                class="mb-2 flex items-center gap-2 text-xs font-medium text-csc-ink-muted"
+                                            >
+                                                <input
+                                                    v-model="selected"
+                                                    type="checkbox"
+                                                    :value="payment.id"
+                                                    class="size-4 rounded border-csc-line text-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
+                                                    :aria-label="`Select the promissory note for ${payment.participant}`"
+                                                />
+                                                Select this note
+                                            </label>
                                             <p class="font-semibold text-csc-ink">{{ payment.participant }}</p>
                                             <p class="mt-0.5 text-sm text-csc-ink-subtle">{{ payment.training }}</p>
-                                            <p class="mt-1 text-sm text-csc-ink">
-                                                ₱{{ money(payment.amount) }} · {{ payment.method }} ·
-                                                {{ payment.payment_date }}
+                                            <p class="mt-3 text-xl font-bold text-csc-blue">₱{{ money(payment.amount) }}</p>
+                                            <p class="mt-0.5 text-sm text-csc-ink-muted">
+                                                {{ payment.method }}, {{ payment.payment_date }}
                                             </p>
                                             <p
                                                 v-if="payment.prime_hrm_discount"
@@ -767,7 +772,7 @@ const rejectRefund = (refund) => {
                                                 Charged to: {{ payment.charge_to }}
                                             </p>
                                         </div>
-                                        <AppBadge :status="payment.status" :label="payment.status_label" />
+                                        <AppBadge :status="payment.status" :label="payment.status_label" class="shrink-0" />
                                     </div>
 
                                     <p v-if="payment.rejection_reason" class="mt-3 text-sm text-danger">
@@ -791,7 +796,7 @@ const rejectRefund = (refund) => {
                                         Reviewed by {{ payment.verified_by }}
                                     </p>
 
-                                    <div class="mt-4 flex flex-wrap items-center gap-3">
+                                    <div class="mt-auto flex flex-wrap items-center gap-2 pt-4">
                                         <a
                                             v-if="payment.proof_url"
                                             :href="payment.proof_url"
@@ -847,131 +852,119 @@ const rejectRefund = (refund) => {
                      they have been redrawn.
                 -->
                 <div :class="filteringClass(filtering)" :aria-busy="filtering" class="space-y-5">
-                    <AppCard title="Refund Requests" :padded="refunds.data.length > 0">
+                    <AppCard v-if="!refunds.data.length" title="Refund Requests" :padded="false">
                         <AppEmptyState
-                            v-if="!refunds.data.length"
                             title="No refund requests"
                             description="Claims against verified payments appear here."
                             icon="arrow-left"
                         />
+                    </AppCard>
 
-                        <ul v-else class="space-y-3">
-                            <li v-for="refund in refunds.data" :key="refund.id" class="rounded-lg border border-csc-line p-4">
-                                <div class="flex flex-wrap items-start justify-between gap-3">
-                                    <div class="min-w-0">
-                                        <p class="font-semibold text-csc-ink">
-                                            {{ refund.participant }}
-                                            <span class="ml-1 font-mono text-xs font-normal text-csc-ink-subtle">
-                                                {{ refund.request_code }}
-                                            </span>
-                                        </p>
-                                        <p class="mt-0.5 text-sm text-csc-ink-subtle">{{ refund.training }}</p>
-                                        <p class="mt-1 text-sm text-csc-ink">₱{{ money(refund.amount) }}</p>
+                    <template v-else>
+                        <h2 class="sr-only">Refund requests</h2>
+                        <ul class="space-y-4">
+                            <li
+                                v-for="refund in refunds.data"
+                                :key="refund.id"
+                                class="overflow-hidden rounded-xl border border-csc-line bg-white shadow-sm lg:grid lg:grid-cols-[minmax(0,1fr)_19rem]"
+                            >
+                                <!-- The claim: who, why, and how far it has come. -->
+                                <div class="p-5 sm:p-6">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div class="min-w-0">
+                                            <h3 class="font-semibold text-csc-ink">{{ refund.participant }}</h3>
+                                            <p class="mt-0.5 text-sm text-csc-ink-muted">{{ refund.training }}</p>
+                                            <p class="mt-0.5 text-xs text-csc-ink-subtle">
+                                                <span class="font-mono">{{ refund.request_code }}</span>, sent
+                                                {{ refund.submitted_at }}
+                                            </p>
+                                        </div>
+                                        <AppBadge :status="refund.status" class="shrink-0" />
                                     </div>
-                                    <AppBadge :status="refund.status" />
+
+                                    <p class="mt-4 text-sm leading-relaxed text-csc-ink">{{ refund.reason }}</p>
+
+                                    <!-- Drawn from the same ordered stages the server uses. -->
+                                    <AppStageTrack
+                                        v-if="refund.status !== 'rejected'"
+                                        :stages="refundStages(refund)"
+                                        aria-label="Refund pipeline"
+                                        class="mt-5"
+                                    />
+                                    <p
+                                        v-else-if="refund.rejection_reason"
+                                        class="mt-4 rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger"
+                                    >
+                                        Declined: {{ refund.rejection_reason }}
+                                    </p>
+
+                                    <!--
+                                        The trail, not just the latest remark. On a claim
+                                        that has crossed two units, "who moved this and
+                                        when" is the question that actually gets asked.
+                                    -->
+                                    <details v-if="refund.trail.length > 1" class="mt-4">
+                                        <summary
+                                            class="w-fit cursor-pointer rounded py-1 text-xs font-medium text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                        >
+                                            History ({{ refund.trail.length }})
+                                        </summary>
+                                        <ol class="mt-2 space-y-1.5 border-l-2 border-csc-line pl-3">
+                                            <li v-for="(entry, index) in refund.trail" :key="index" class="text-xs">
+                                                <span class="font-medium text-csc-ink">{{ entry.to }}</span>
+                                                <span class="text-csc-ink-subtle"> · {{ entry.actor }} · {{ entry.at }}</span>
+                                                <p v-if="entry.notes" class="text-csc-ink-muted">{{ entry.notes }}</p>
+                                            </li>
+                                        </ol>
+                                    </details>
                                 </div>
 
-                                <p class="mt-3 text-sm text-csc-ink-muted">{{ refund.reason }}</p>
+                                <!-- What MSD needs to release the money, and the decision. -->
+                                <div
+                                    class="flex flex-col border-t border-csc-line bg-csc-blue-tint/40 p-5 sm:p-6 lg:border-t-0 lg:border-l"
+                                >
+                                    <p class="text-2xl font-bold text-csc-blue">₱{{ money(refund.amount) }}</p>
+                                    <dl class="mt-3 space-y-2 text-sm wrap-anywhere">
+                                        <div>
+                                            <dt class="text-xs text-csc-ink-subtle">Pay to</dt>
+                                            <dd class="font-medium text-csc-ink">{{ refund.account_name || '—' }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs text-csc-ink-subtle">Bank</dt>
+                                            <dd class="text-csc-ink">{{ refund.bank_name || '—' }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs text-csc-ink-subtle">Account no.</dt>
+                                            <dd class="font-mono text-csc-ink">{{ refund.account_number || '—' }}</dd>
+                                        </div>
+                                        <div v-if="refund.proof_url">
+                                            <dt class="sr-only">Proof</dt>
+                                            <dd>
+                                                <a
+                                                    :href="refund.proof_url"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    class="inline-flex items-center gap-1.5 rounded text-sm font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                                >
+                                                    <AppIcon name="eye" size="sm" />
+                                                    View proof
+                                                </a>
+                                            </dd>
+                                        </div>
+                                    </dl>
 
-                                <!-- Where it is along the pipeline, drawn from the
-                                     same ordered stages the server uses. -->
-                                <ol v-if="refund.status !== 'rejected'" class="mt-4 flex items-center gap-1.5" aria-label="Refund pipeline">
-                                    <li
-                                        v-for="(stage, index) in refundPipeline"
-                                        :key="stage.value"
-                                        class="flex items-center gap-1.5"
-                                    >
-                                        <span
-                                            class="size-2.5 rounded-full"
-                                            :class="{
-                                                'bg-success': stageState(refund, index) === 'done',
-                                                'bg-csc-blue': stageState(refund, index) === 'current',
-                                                'bg-csc-line': stageState(refund, index) === 'upcoming',
-                                            }"
-                                        ></span>
-                                        <span
-                                            class="text-xs"
-                                            :class="stageState(refund, index) === 'upcoming' ? 'text-csc-ink-subtle' : 'font-medium text-csc-ink'"
-                                        >
-                                            {{ stage.label }}
-                                        </span>
-                                        <span v-if="index < refundPipeline.length - 1" class="h-px w-4 bg-csc-line"></span>
-                                    </li>
-                                </ol>
-                                <p v-else class="mt-3 text-xs font-semibold uppercase tracking-wide text-danger">
-                                    Declined
-                                </p>
-
-                                <!-- What MSD needs to actually release the money. -->
-                                <dl class="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-                                    <div class="flex gap-2">
-                                        <dt class="text-csc-ink-subtle">Account name</dt>
-                                        <dd class="text-csc-ink">{{ refund.account_name || '—' }}</dd>
+                                    <div v-if="refund.can_act" class="mt-auto flex flex-col gap-2 pt-5">
+                                        <AppButton v-if="refund.next_stage" size="sm" icon="check" @click="advanceRefund(refund)">
+                                            Move to {{ refund.next_stage.label }}
+                                        </AppButton>
+                                        <AppButton size="sm" variant="ghost" icon="close" @click="rejectRefund(refund)">
+                                            Decline
+                                        </AppButton>
                                     </div>
-                                    <div class="flex gap-2">
-                                        <dt class="text-csc-ink-subtle">Bank</dt>
-                                        <dd class="text-csc-ink">{{ refund.bank_name || '—' }}</dd>
-                                    </div>
-                                    <div class="flex gap-2">
-                                        <dt class="text-csc-ink-subtle">Account no.</dt>
-                                        <dd class="font-mono text-csc-ink">{{ refund.account_number || '—' }}</dd>
-                                    </div>
-                                    <div v-if="refund.proof_url" class="flex gap-2">
-                                        <dt class="text-csc-ink-subtle">Proof</dt>
-                                        <dd>
-                                            <a
-                                                :href="refund.proof_url"
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                class="inline-flex items-center gap-1.5 rounded text-sm font-medium text-csc-blue underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                            >
-                                                View attachment
-                                                <AppIcon name="eye" size="sm" />
-                                            </a>
-                                        </dd>
-                                    </div>
-                                </dl>
-
-                                <p v-if="refund.rejection_reason" class="mt-2 text-sm text-danger">
-                                    Declined: {{ refund.rejection_reason }}
-                                </p>
-
-                                <!--
-                                    The trail, not just the latest remark. On a claim
-                                    that has crossed two units, "who moved this and
-                                    when" is the question that actually gets asked.
-                                -->
-                                <details v-if="refund.trail.length > 1" class="mt-3">
-                                    <summary
-                                        class="cursor-pointer rounded text-xs font-medium text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                    >
-                                        History ({{ refund.trail.length }})
-                                    </summary>
-                                    <ol class="mt-2 space-y-1.5 border-l-2 border-csc-line pl-3">
-                                        <li v-for="(entry, index) in refund.trail" :key="index" class="text-xs">
-                                            <span class="font-medium text-csc-ink">{{ entry.to }}</span>
-                                            <span class="text-csc-ink-subtle"> · {{ entry.actor }} · {{ entry.at }}</span>
-                                            <p v-if="entry.notes" class="text-csc-ink-muted">{{ entry.notes }}</p>
-                                        </li>
-                                    </ol>
-                                </details>
-
-                                <div v-if="refund.can_act" class="mt-4 flex flex-wrap gap-2">
-                                    <AppButton
-                                        v-if="refund.next_stage"
-                                        size="sm"
-                                        icon="check"
-                                        @click="advanceRefund(refund)"
-                                    >
-                                        Move to {{ refund.next_stage.label }}
-                                    </AppButton>
-                                    <AppButton size="sm" variant="ghost" icon="close" @click="rejectRefund(refund)">
-                                        Decline
-                                    </AppButton>
                                 </div>
                             </li>
                         </ul>
-                    </AppCard>
+                    </template>
 
                     <AppPagination :pagination="refunds" label="refunds" class="pt-1" />
                 </div>

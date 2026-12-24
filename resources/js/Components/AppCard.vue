@@ -98,7 +98,7 @@ const bodyId = useId();
 
 <template>
     <section
-        class="rounded-xl border"
+        class="rounded-xl border shadow-sm"
         :class="[
             allowOverflow ? 'relative z-(--z-raised)' : 'overflow-hidden',
             tone === 'brand' ? 'border-csc-blue/20 bg-csc-blue text-white' : 'border-csc-line bg-white',

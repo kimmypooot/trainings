@@ -62,20 +62,20 @@ const props = defineProps({
 });
 
 const variants = {
-    neutral: { classes: 'bg-csc-blue-tint text-csc-ink', icon: 'M12 8v4m0 4h.01', label: 'Unknown' },
+    neutral: { classes: 'bg-csc-blue-tint text-csc-ink', icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 8v4m0 4h.01', label: 'Unknown' },
     pending: {
         classes: 'bg-warning-soft text-warning',
-        icon: 'M12 7v5l3 2',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3 2',
         label: 'Pending Approval',
     },
     approved: {
         classes: 'bg-info-soft text-info',
-        icon: 'M9 12.5l2 2 4-4',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM8.5 12.5l2.5 2.5 4.5-5',
         label: 'Approved',
     },
     rejected: {
         classes: 'bg-danger-soft text-danger',
-        icon: 'M8 8l8 8M16 8l-8 8',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM9 9l6 6M15 9l-6 6',
         label: 'Rejected',
     },
     completed: {
@@ -85,17 +85,17 @@ const variants = {
     },
     cancelled: {
         classes: 'bg-danger-soft text-danger',
-        icon: 'M8 8l8 8M16 8l-8 8',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM9 9l6 6M15 9l-6 6',
         label: 'Cancelled',
     },
     waitlisted: {
         classes: 'bg-warning-soft text-warning',
-        icon: 'M12 7v5l3 2',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3 2',
         label: 'Waitlisted',
     },
     processing: {
         classes: 'bg-warning-soft text-warning',
-        icon: 'M12 7v5l3 2',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3 2',
         label: 'Processing',
     },
     verified: {
@@ -109,7 +109,7 @@ const variants = {
     // detail, which is the rule everywhere else in this map too.
     for_review: {
         classes: 'bg-warning-soft text-warning',
-        icon: 'M12 7v5l3 2',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3 2',
         label: 'For Review',
     },
     forwarded_to_msd: {
@@ -119,7 +119,7 @@ const variants = {
     },
     for_release: {
         classes: 'bg-info-soft text-info',
-        icon: 'M9 12.5l2 2 4-4',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM8.5 12.5l2.5 2.5 4.5-5',
         label: 'For Release',
     },
     refunded: {
@@ -132,7 +132,7 @@ const variants = {
     // waiting", and the label carries which kind of waiting it is.
     under_review: {
         classes: 'bg-warning-soft text-warning',
-        icon: 'M12 7v5l3 2',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3 2',
         label: 'Under HRD Review',
     },
     requirements_sent: {
@@ -142,7 +142,7 @@ const variants = {
     },
     confirmed: {
         classes: 'bg-info-soft text-info',
-        icon: 'M9 12.5l2 2 4-4',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM8.5 12.5l2.5 2.5 4.5-5',
         label: 'Confirmed',
     },
     // Physical-OR delivery stages. The long middle is all "still in flight",
@@ -152,22 +152,22 @@ const variants = {
     // this map too.
     request_submitted: {
         classes: 'bg-warning-soft text-warning',
-        icon: 'M12 7v5l3 2',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3 2',
         label: 'Request Submitted',
     },
     payment_verification_pending: {
         classes: 'bg-warning-soft text-warning',
-        icon: 'M12 7v5l3 2',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3 2',
         label: 'Payment Verification Pending',
     },
     payment_verified: {
         classes: 'bg-info-soft text-info',
-        icon: 'M9 12.5l2 2 4-4',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM8.5 12.5l2.5 2.5 4.5-5',
         label: 'Payment Verified',
     },
     preparing: {
         classes: 'bg-warning-soft text-warning',
-        icon: 'M12 7v5l3 2',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3 2',
         label: 'Preparing Physical OR',
     },
     ready_for_shipment: {
@@ -217,7 +217,7 @@ const variants = {
     },
     document_submitted: {
         classes: 'bg-warning-soft text-warning',
-        icon: 'M12 7v5l3 2',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3 2',
         label: 'Submitted – For Verification',
     },
     document_verified: {
@@ -227,19 +227,19 @@ const variants = {
     },
     document_rejected: {
         classes: 'bg-danger-soft text-danger',
-        icon: 'M8 8l8 8M16 8l-8 8',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM9 9l6 6M15 9l-6 6',
         label: 'Rejected',
     },
     // Unpaid is the chase list, so it wears the attention tone; it is not an
     // error, which is why it is amber rather than red.
     payment_unpaid: {
         classes: 'bg-warning-soft text-warning',
-        icon: 'M12 8v4m0 4h.01',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 8v4m0 4h.01',
         label: 'Unpaid',
     },
     payment_for_verification: {
         classes: 'bg-info-soft text-info',
-        icon: 'M12 7v5l3 2',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3 2',
         label: 'For Verification',
     },
     payment_paid: {

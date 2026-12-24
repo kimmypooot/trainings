@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppCard from '@/Components/AppCard.vue';
+import AppDateTile from '@/Components/AppDateTile.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppAlert from '@/Components/AppAlert.vue';
 import AppBadge from '@/Components/AppBadge.vue';
@@ -108,6 +109,13 @@ const comparison = (kpi) => {
         text: delta.percent === 0 ? 'No change' : `${sign}${delta.percent}%`,
         caption: `vs ${previous} in ${props.metrics.period.comparison}`,
     };
+};
+
+// "14 Jan 2027", as DashboardController formats it, for the date tile.
+const dayAndMonth = (date) => {
+    const [day, month] = date.split(' ');
+
+    return { day, month };
 };
 
 /** True when every queue this role owns is empty. */
@@ -245,11 +253,11 @@ const capped = (rows, total) => rows?.length >= props.modalLimit && total > prop
                         : 'Open items waiting on someone at your role.'
                 "
             >
-                <ul class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                <ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     <li v-for="item in metrics.attention" :key="item.key">
                         <Link
                             :href="item.href"
-                            class="flex items-center gap-3 rounded-lg border p-3 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                            class="group flex h-full items-center gap-3.5 rounded-xl border p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                             :class="
                                 item.count > 0
                                     ? 'border-warning/30 bg-warning-soft/50 hover:border-warning'
@@ -261,21 +269,26 @@ const capped = (rows, total) => rows?.length >= props.modalLimit && total > prop
                                 a cleared queue reads as cleared in greyscale.
                             -->
                             <span
-                                class="grid size-8 shrink-0 place-items-center rounded-lg"
-                                :class="item.count > 0 ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success'"
+                                class="grid size-10 shrink-0 place-items-center rounded-lg"
+                                :class="item.count > 0 ? 'bg-white text-warning' : 'bg-success-soft text-success'"
                                 aria-hidden="true"
                             >
                                 <AppIcon :name="item.count > 0 ? 'clock' : 'check'" size="sm" />
                             </span>
                             <span class="min-w-0">
                                 <span
-                                    class="block text-lg font-bold"
+                                    class="block text-2xl leading-tight font-bold"
                                     :class="item.count > 0 ? 'text-warning' : 'text-csc-ink-subtle'"
                                 >
                                     {{ item.count }}
                                 </span>
                                 <span class="block text-xs text-csc-ink-muted">{{ item.label }}</span>
                             </span>
+                            <AppIcon
+                                name="chevron-right"
+                                size="sm"
+                                class="ml-auto shrink-0 text-csc-ink-subtle transition-transform duration-200 group-hover:translate-x-0.5"
+                            />
                         </Link>
                     </li>
                 </ul>
@@ -339,10 +352,10 @@ const capped = (rows, total) => rows?.length >= props.modalLimit && total > prop
                             -->
                             <div
                                 aria-hidden="true"
-                                class="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-csc-line"
+                                class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-csc-blue-tint"
                             >
                                 <div
-                                    class="h-full rounded-full"
+                                    class="wipe-in h-full rounded-full"
                                     :class="run.count < 50 ? 'bg-warning' : 'bg-csc-blue'"
                                     :style="{ width: `${Math.max(run.count, 1.5)}%` }"
                                 />
@@ -363,43 +376,7 @@ const capped = (rows, total) => rows?.length >= props.modalLimit && total > prop
                 </AppCard>
             </div>
 
-            <AppCard
-                title="Awaiting Completion"
-                subtitle="Finished trainings with participants not yet marked complete"
-                :padded="awaitingCompletion.length > 0"
-            >
-                <!--
-                    Only when the dialog would actually show more than the card
-                    already does — at exactly five, "View All" opened a dialog
-                    onto the same five rows.
-                -->
-                <template v-if="awaitingCompletionTotal > awaitingCompletion.length" #action>
-                    <AppButton size="sm" variant="ghost" @click="show('awaiting', 'awaitingCompletionList')">
-                        View all {{ awaitingCompletionTotal }}
-                    </AppButton>
-                </template>
-
-                <ul v-if="awaitingCompletion.length" class="divide-y divide-csc-line">
-                    <li
-                        v-for="item in awaitingCompletion"
-                        :key="item.id"
-                        class="flex flex-wrap items-center justify-between gap-3 py-3.5"
-                    >
-                        <div>
-                            <p class="text-sm font-medium text-csc-ink">{{ item.title }}</p>
-                            <p class="mt-0.5 text-xs text-csc-ink-subtle">Ended {{ item.ended }}</p>
-                        </div>
-                        <AppButton :href="item.roster_url" size="sm" variant="ghost">Open Roster</AppButton>
-                    </li>
-                </ul>
-                <AppEmptyState
-                    v-else
-                    title="Nothing pending"
-                    description="Every finished training has had its participants marked complete."
-                    icon="check"
-                />
-            </AppCard>
-
+            <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <AppCard title="Upcoming Trainings" :padded="upcoming.length > 0">
                 <template #action>
                     <AppButton href="/admin/trainings" size="sm" variant="ghost">Manage All</AppButton>
@@ -417,15 +394,18 @@ const capped = (rows, total) => rows?.length >= props.modalLimit && total > prop
                         :key="training.id"
                         class="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                     >
-                        <div class="min-w-0">
-                            <p class="text-sm font-medium text-csc-ink">{{ training.title }}</p>
+                        <div class="flex min-w-0 items-center gap-4">
+                            <AppDateTile v-bind="dayAndMonth(training.starts_at)" />
+                            <div class="min-w-0">
+                            <p class="text-sm font-semibold text-csc-ink">{{ training.title }}</p>
                             <p class="mt-0.5 text-xs text-csc-ink-subtle">
                                 {{ formatDateRange(training.starts_at, training.ends_at) }} · {{ training.venue }} ·
                                 {{ training.when }}
                             </p>
+                            </div>
                         </div>
                         <div class="flex items-center gap-3 sm:shrink-0">
-                            <div class="min-w-0 sm:w-32">
+                            <div class="min-w-0 flex-1 sm:w-32 sm:flex-none">
                                 <!-- Colour alone would not carry this, so a full
                                      or nearly-full session says so in words. -->
                                 <span
@@ -452,10 +432,10 @@ const capped = (rows, total) => rows?.length >= props.modalLimit && total > prop
                                 <div
                                     v-if="training.fill !== null"
                                     aria-hidden="true"
-                                    class="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-csc-line"
+                                    class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-csc-blue-tint"
                                 >
                                     <div
-                                        class="h-full rounded-full"
+                                        class="wipe-in h-full rounded-full"
                                         :class="
                                             training.full
                                                 ? 'bg-danger'
@@ -488,6 +468,45 @@ const capped = (rows, total) => rows?.length >= props.modalLimit && total > prop
                     </template>
                 </AppEmptyState>
             </AppCard>
+
+            <AppCard
+                title="Awaiting Completion"
+                subtitle="Finished trainings with participants not yet marked complete"
+                :padded="awaitingCompletion.length > 0"
+            >
+                <!--
+                    Only when the dialog would actually show more than the card
+                    already does — at exactly five, "View All" opened a dialog
+                    onto the same five rows.
+                -->
+                <template v-if="awaitingCompletionTotal > awaitingCompletion.length" #action>
+                    <AppButton size="sm" variant="ghost" @click="show('awaiting', 'awaitingCompletionList')">
+                        View all {{ awaitingCompletionTotal }}
+                    </AppButton>
+                </template>
+
+                <ul v-if="awaitingCompletion.length" class="divide-y divide-csc-line">
+                    <li
+                        v-for="item in awaitingCompletion"
+                        :key="item.id"
+                        class="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                    >
+                        <div>
+                            <p class="text-sm font-medium text-csc-ink">{{ item.title }}</p>
+                            <p class="mt-0.5 text-xs text-csc-ink-subtle">Ended {{ item.ended }}</p>
+                        </div>
+                        <AppButton :href="item.roster_url" size="sm" variant="ghost">Open Roster</AppButton>
+                    </li>
+                </ul>
+                <AppEmptyState
+                    v-else
+                    compact
+                    title="Nothing pending"
+                    description="Every finished training has had its participants marked complete."
+                    icon="check"
+                />
+            </AppCard>
+            </div>
         </div>
 
         <AppModal

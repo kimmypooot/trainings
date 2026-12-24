@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppBadge from '@/Components/AppBadge.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppCard from '@/Components/AppCard.vue';
+import AppDateTile from '@/Components/AppDateTile.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import AppInput from '@/Components/AppInput.vue';
@@ -332,7 +333,7 @@ const cardTone = (training) => registrationCardToneFor(training.is_registered, t
                     <article
                         v-for="training in trainings.data"
                         :key="training.id"
-                        class="relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-t-4 transition-shadow duration-150 hover:shadow-md"
+                        class="relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-t-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
                         :class="cardTone(training)"
                         @mouseenter="preloadDetails(training)"
                         @mouseleave="cancelPreload"
@@ -340,17 +341,14 @@ const cardTone = (training) => registrationCardToneFor(training.is_registered, t
                     >
                         <div class="flex items-start gap-4 p-5">
                             <!-- Date block reads faster than a formatted string in a grid -->
-                            <div class="flex size-14 shrink-0 flex-col items-center justify-center rounded-lg bg-csc-blue text-white">
-                                <span class="text-lg leading-none font-bold">{{ training.day }}</span>
-                                <span class="mt-0.5 text-2xs font-medium uppercase">{{ training.month }}</span>
-                            </div>
+                            <AppDateTile :day="training.day" :month="training.month" />
 
                             <div class="min-w-0 flex-1">
                                 <!-- The stretched-link overlay makes the whole card a
                                      target; both it and View Details open the modal. -->
                                 <button
                                     type="button"
-                                    class="after:absolute after:inset-0 text-left text-sm leading-snug font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                    class="after:absolute after:inset-0 text-left text-base leading-snug font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                                     @click="openDetails(training)"
                                 >
                                     {{ training.title }}
@@ -407,7 +405,7 @@ const cardTone = (training) => registrationCardToneFor(training.is_registered, t
                                         aria-valuemax="100"
                                     >
                                         <div
-                                            class="h-full rounded-full transition-all duration-300"
+                                            class="wipe-in h-full rounded-full"
                                             :class="capacityTone(training)"
                                             :style="{ width: `${capacityFilled(training)}%` }"
                                         />

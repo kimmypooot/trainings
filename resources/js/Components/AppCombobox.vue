@@ -190,11 +190,11 @@ const describedBy = computed(() => {
                 :aria-activedescendant="open && matches[active] ? `${listId}-${active}` : undefined"
                 :aria-invalid="error ? 'true' : undefined"
                 :aria-describedby="describedBy"
-                class="w-full rounded-lg border bg-white py-2.5 pr-16 pl-4 text-base text-csc-ink transition-colors duration-150 focus:outline-2 focus:outline-offset-1 disabled:cursor-not-allowed disabled:bg-csc-blue-tint/50 disabled:text-csc-ink-subtle sm:text-sm"
+                class="w-full rounded-lg border bg-white py-2.5 pr-16 pl-4 text-base text-csc-ink transition duration-150 focus:ring-4 focus:outline-2 focus:-outline-offset-1 disabled:cursor-not-allowed disabled:bg-csc-blue-tint/50 disabled:text-csc-ink-subtle sm:text-sm"
                 :class="
                     error
-                        ? 'border-danger focus:outline-danger'
-                        : 'border-csc-line hover:border-csc-blue/40 focus:border-csc-blue focus:outline-csc-blue'
+                        ? 'border-danger focus:ring-danger/12 focus:outline-danger'
+                        : 'border-csc-line hover:border-csc-blue/40 focus:border-csc-blue focus:ring-csc-blue/12 focus:outline-csc-blue'
                 "
                 @focus="openList"
                 @keydown.down.prevent="move(1)"
@@ -221,7 +221,7 @@ const describedBy = computed(() => {
                 v-show="open"
                 :id="listId"
                 role="listbox"
-                class="absolute z-(--z-popover) mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-csc-line bg-white py-1 shadow-lg"
+                class="absolute z-(--z-popover) mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-csc-line bg-white py-1 shadow-lg pop-in origin-top"
             >
                 <li
                     v-for="(match, index) in matches"

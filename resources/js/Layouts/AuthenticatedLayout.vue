@@ -626,7 +626,7 @@ const confirmSignOut = () => {
 </script>
 
 <template>
-    <div class="min-h-screen bg-csc-blue-tint">
+    <div class="app-ground min-h-screen">
         <a
             href="#main"
             class="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-(--z-skip-link) focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-csc-blue"
@@ -706,7 +706,7 @@ const confirmSignOut = () => {
                     :class="collapsed ? 'md:border-t md:border-white/10 md:pt-3 md:first:border-t-0 md:first:pt-0' : ''"
                 >
                     <p
-                        class="mb-1.5 px-3 text-[10px] font-semibold tracking-wider text-white/70 uppercase"
+                        class="mb-1 px-3 text-xs font-medium text-white/65"
                         :class="collapsed ? 'md:hidden' : ''"
                     >
                         {{ group.label }}
@@ -720,7 +720,7 @@ const confirmSignOut = () => {
                             class="relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                             :class="[
                                 props.current === item.key
-                                    ? 'bg-white/15 font-semibold text-white'
+                                    ? 'bg-white font-semibold text-csc-blue shadow-md'
                                     : 'font-medium text-white/85 hover:bg-white/8 hover:text-white',
                                 collapsed ? 'md:justify-center md:px-0' : '',
                             ]"
@@ -728,31 +728,29 @@ const confirmSignOut = () => {
                             :title="collapsed ? item.label : undefined"
                         >
                             <!--
-                                Active used to be bg-white/15 against a /10
-                                hover — five percent apart, which on a twenty
-                                item nav is not a difference you can see. The
-                                marker makes current-page differ in kind, so
-                                hover can stay a background and still lose.
+                                The current page is a solid white plate, not a
+                                stronger tint: against a translucent hover it
+                                has to differ in kind to be found at a glance
+                                in a twenty-item list.
                             -->
-                            <span
-                                v-if="props.current === item.key"
-                                class="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-white"
-                                aria-hidden="true"
-                            />
                             <span class="relative shrink-0">
                                 <AppIcon :name="item.icon" />
                                 <!-- Rail has no room for the count, so it shows a dot -->
                                 <span
                                     v-if="countFor(item) && collapsed"
-                                    class="absolute -top-0.5 -right-0.5 hidden size-2 rounded-full bg-white ring-2 ring-csc-blue md:block"
+                                    class="absolute -top-0.5 -right-0.5 hidden size-2 rounded-full ring-2 md:block"
+                                    :class="props.current === item.key ? 'bg-csc-blue ring-white' : 'bg-white ring-csc-blue'"
                                     aria-hidden="true"
                                 />
                             </span>
                             <span :class="collapsed ? 'md:hidden' : ''">{{ item.label }}</span>
                             <span
                                 v-if="countFor(item)"
-                                class="ml-auto rounded-full bg-white/20 px-1.5 py-0.5 text-2xs font-semibold text-white"
-                                :class="collapsed ? 'md:hidden' : ''"
+                                class="ml-auto min-w-5 rounded-full px-1.5 py-0.5 text-center text-2xs font-semibold"
+                                :class="[
+                                    props.current === item.key ? 'bg-csc-blue text-white' : 'bg-white/20 text-white',
+                                    collapsed ? 'md:hidden' : '',
+                                ]"
                             >
                                 {{ countFor(item) > 99 ? '99+' : countFor(item) }}
                             </span>
@@ -780,7 +778,7 @@ const confirmSignOut = () => {
             class="flex min-h-screen flex-col transition-[padding] duration-200"
             :class="collapsed ? 'md:pl-16' : 'md:pl-64'"
         >
-            <header class="sticky top-0 z-(--z-header) border-b border-csc-line bg-white/95 backdrop-blur">
+            <header class="header-lift sticky top-0 z-(--z-header) border-b border-csc-line bg-white/95 backdrop-blur">
                 <!-- Left padding stays tight so the toggle and title sit close to
                      the sidebar edge; the right side keeps normal breathing room. -->
                 <div class="flex h-16 items-center justify-between gap-3 pr-4 pl-1.5 sm:pr-6 lg:pr-8">
@@ -874,7 +872,7 @@ const confirmSignOut = () => {
                             <div
                                 v-if="accountOpen"
                                 id="account-popover"
-                                class="absolute right-0 z-(--z-popover) mt-2 w-64 overflow-hidden rounded-xl border border-csc-line bg-white shadow-lg"
+                                class="absolute right-0 z-(--z-popover) pop-in mt-2 w-64 origin-top-right overflow-hidden rounded-xl border border-csc-line bg-white shadow-lg"
                             >
                                 <div class="border-b border-csc-line px-4 py-3">
                                     <p class="truncate text-sm font-semibold text-csc-ink">
@@ -989,13 +987,21 @@ const confirmSignOut = () => {
             class="fixed inset-x-0 bottom-0 z-(--z-tabbar) border-t border-csc-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
             aria-label="Primary"
         >
-            <div class="grid" :style="{ gridTemplateColumns: tabColumns }">
+            <!--
+                A fixed height, whatever the labels wrap to: the sticky action
+                bars sit on top of this one by that number.
+            -->
+            <div class="grid h-(--tabbar-height)" :style="{ gridTemplateColumns: tabColumns }">
                 <Link
                     v-for="item in tabItems"
                     :key="item.key"
                     :href="item.href"
-                    class="flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 text-2xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-csc-blue"
-                    :class="props.current === item.key ? 'text-csc-blue' : 'text-csc-ink-subtle'"
+                    class="relative flex flex-col items-center justify-center gap-1 px-1 py-1 text-center text-2xs leading-tight font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-csc-blue"
+                    :class="
+                        props.current === item.key
+                            ? 'text-csc-blue before:absolute before:inset-x-5 before:top-0 before:h-0.5 before:rounded-b-full before:bg-csc-blue'
+                            : 'text-csc-ink-subtle'
+                    "
                     :aria-current="props.current === item.key ? 'page' : undefined"
                 >
                     <span
@@ -1011,7 +1017,7 @@ const confirmSignOut = () => {
 
                 <button
                     type="button"
-                    class="flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 text-2xs font-medium text-csc-ink-subtle transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-csc-blue"
+                    class="flex flex-col items-center justify-center gap-1 px-1 py-1 text-center text-2xs leading-tight font-medium text-csc-ink-subtle transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-csc-blue"
                     :aria-expanded="drawerOpen"
                     aria-controls="app-sidebar"
                     @click="drawerOpen = true"

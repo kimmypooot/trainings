@@ -236,7 +236,7 @@ onBeforeUnmount(() => {
         <div
             v-if="open && termIsSearchable"
             id="global-search-results"
-            class="absolute inset-x-0 top-full z-(--z-popover) mt-2 overflow-hidden rounded-xl border border-csc-line bg-white shadow-lg"
+            class="absolute inset-x-0 top-full z-(--z-popover) mt-2 overflow-hidden rounded-xl border border-csc-line bg-white shadow-lg pop-in origin-top"
             role="listbox"
         >
             <p v-if="loading && !hasResults" class="px-4 py-6 text-center text-sm text-csc-ink-subtle">

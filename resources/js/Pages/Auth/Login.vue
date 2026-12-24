@@ -317,7 +317,7 @@ const submit = () => {
                         </Link>
                     </div>
 
-                    <AppButton type="submit" size="lg" block :loading="form.processing" icon="arrow-right">
+                    <AppButton type="submit" size="lg" block :loading="form.processing" icon="arrow-forward">
                         {{ form.processing ? 'Signing in…' : 'Sign in' }}
                     </AppButton>
                 </form>

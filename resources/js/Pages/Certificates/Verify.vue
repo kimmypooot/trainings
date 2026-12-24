@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import AppBrandBackdrop from '@/Components/AppBrandBackdrop.vue';
+import AppRibbon from '@/Components/AppRibbon.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import { spansMultipleDays } from '@/dateRange';
@@ -67,22 +68,12 @@ const printResult = () => window.print();
                 <AppBrandBackdrop object-position="center 45%" wash="soft" />
 
                 <!--
-                    The same wave the home page and the lookup form close their
+                    The same ribbon the home page and the lookup form close their
                     hero with. Without it the band ended on a hard horizontal
                     rule straight across the middle of the record card, which
                     read as a rendering fault rather than as a design.
                 -->
-                <div class="absolute inset-x-0 bottom-0 h-10 overflow-hidden">
-                    <svg
-                        viewBox="0 0 1440 40"
-                        preserveAspectRatio="none"
-                        class="absolute inset-0 size-full fill-csc-blue-tint"
-                    >
-                        <path
-                            d="M0 40L60 36C120 32 240 20 360 18C480 16 600 24 720 28C840 32 960 30 1080 24C1200 20 1320 24 1380 28L1440 32V40H0Z"
-                        />
-                    </svg>
-                </div>
+                <AppRibbon surface="fill-csc-blue-tint" class="absolute inset-x-0 -bottom-px h-20 sm:h-24" />
             </div>
 
             <div class="relative mx-auto max-w-3xl px-4 py-10 sm:py-14">

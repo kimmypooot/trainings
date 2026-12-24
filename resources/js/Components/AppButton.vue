@@ -39,7 +39,7 @@ const props = defineProps({
 });
 
 const base =
-    'relative inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+    'group/btn relative inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition duration-150 active:translate-y-px active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
 
 const sizes = {
     sm: 'px-4 py-2 text-sm',
@@ -49,12 +49,12 @@ const sizes = {
 
 const variants = computed(() => ({
     primary: props.onDark
-        ? 'bg-white text-csc-blue hover:bg-csc-blue-tint focus-visible:outline-white'
-        : 'bg-csc-blue text-white hover:bg-csc-red-ink focus-visible:outline-csc-red',
-    accent: 'bg-csc-red-ink text-white hover:bg-csc-blue focus-visible:outline-csc-blue',
+        ? 'bg-white text-csc-blue shadow-sm hover:shadow-md hover:bg-csc-blue-tint focus-visible:outline-white'
+        : 'bg-csc-blue text-white shadow-sm hover:shadow-md hover:bg-csc-red-ink focus-visible:outline-csc-red',
+    accent: 'bg-csc-red-ink text-white shadow-sm hover:shadow-md hover:bg-csc-blue focus-visible:outline-csc-blue',
     ghost: props.onDark
         ? 'border border-white/60 text-white hover:border-white hover:bg-white/10 focus-visible:outline-white'
-        : 'border border-csc-blue/30 text-csc-blue hover:border-csc-blue hover:bg-csc-blue-tint focus-visible:outline-csc-blue',
+        : 'border border-csc-blue/30 bg-white text-csc-blue hover:border-csc-blue hover:bg-csc-blue-tint focus-visible:outline-csc-blue',
 }));
 
 const classes = computed(() => [
@@ -63,6 +63,14 @@ const classes = computed(() => [
     variants.value[props.variant],
     props.block ? 'w-full' : '',
 ]);
+
+// "Continue" points onward, so it trails the label and leans the way it points.
+// Every other icon names the action and leads.
+const iconClass = computed(() =>
+    props.icon === 'arrow-forward'
+        ? 'order-last shrink-0 transition-transform duration-200 group-hover/btn:translate-x-1'
+        : 'shrink-0'
+);
 
 const isDisabled = computed(() => props.disabled || props.loading);
 </script>
@@ -75,12 +83,12 @@ const isDisabled = computed(() => props.disabled || props.loading);
         :rel="newTab ? 'noopener noreferrer' : undefined"
         :class="classes"
     >
-        <AppIcon v-if="icon" :name="icon" :size="size === 'lg' ? 'md' : 'sm'" class="shrink-0" />
+        <AppIcon v-if="icon" :name="icon" :size="size === 'lg' ? 'md' : 'sm'" :class="iconClass" />
         <slot />
     </a>
 
     <Link v-else-if="href && !isDisabled" :href="href" :class="classes">
-        <AppIcon v-if="icon" :name="icon" :size="size === 'lg' ? 'md' : 'sm'" class="shrink-0" />
+        <AppIcon v-if="icon" :name="icon" :size="size === 'lg' ? 'md' : 'sm'" :class="iconClass" />
         <slot />
     </Link>
 
@@ -95,7 +103,7 @@ const isDisabled = computed(() => props.disabled || props.loading);
             <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-opacity="0.3" stroke-width="3" />
             <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
         </svg>
-        <AppIcon v-else-if="icon" :name="icon" :size="size === 'lg' ? 'md' : 'sm'" class="shrink-0" />
+        <AppIcon v-else-if="icon" :name="icon" :size="size === 'lg' ? 'md' : 'sm'" :class="iconClass" />
         <slot />
     </button>
 </template>

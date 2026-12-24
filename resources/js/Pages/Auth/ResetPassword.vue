@@ -150,7 +150,7 @@ const submit = () => {
                 </p>
             </div>
 
-            <AppButton type="submit" size="lg" block :loading="form.processing" icon="arrow-right">
+            <AppButton type="submit" size="lg" block :loading="form.processing" icon="arrow-forward">
                 {{ form.processing ? 'Resetting…' : 'Reset password' }}
             </AppButton>
         </form>

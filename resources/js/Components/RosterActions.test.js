@@ -159,12 +159,4 @@ describe('RosterActions — the actions themselves', () => {
 
         expect(wrapper.text()).toContain('CSC-1');
     });
-
-    it('separates actions with hairlines in a table row and not on a card', () => {
-        const row = mountWith({ layout: 'row' });
-        const card = mountWith({ layout: 'card' });
-
-        expect(row.text()).toContain('|');
-        expect(card.text()).not.toContain('|');
-    });
 });

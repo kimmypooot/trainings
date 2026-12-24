@@ -102,11 +102,11 @@ const describedBy = computed(() => {
                 :required="required"
                 :aria-invalid="error ? 'true' : undefined"
                 :aria-describedby="describedBy"
-                class="w-full rounded-lg border bg-white px-4 py-2.5 text-base text-csc-ink transition-colors duration-150 placeholder:text-csc-ink-placeholder focus:outline-2 focus:outline-offset-1 disabled:cursor-not-allowed disabled:bg-csc-blue-tint/50 disabled:text-csc-ink-subtle sm:text-sm"
+                class="w-full rounded-lg border bg-white px-4 py-2.5 text-base text-csc-ink transition duration-150 placeholder:text-csc-ink-placeholder focus:ring-4 focus:outline-2 focus:-outline-offset-1 disabled:cursor-not-allowed disabled:bg-csc-blue-tint/50 disabled:text-csc-ink-subtle sm:text-sm"
                 :class="[
                     error
-                        ? 'border-danger focus:outline-danger'
-                        : 'border-csc-line hover:border-csc-blue/40 focus:border-csc-blue focus:outline-csc-blue',
+                        ? 'border-danger focus:ring-danger/12 focus:outline-danger'
+                        : 'border-csc-line hover:border-csc-blue/40 focus:border-csc-blue focus:ring-csc-blue/12 focus:outline-csc-blue',
                     $slots.affix ? 'pr-12' : '',
                     uppercase ? 'uppercase placeholder:normal-case' : '',
                 ]"

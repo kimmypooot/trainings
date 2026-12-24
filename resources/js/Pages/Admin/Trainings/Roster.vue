@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppCard from '@/Components/AppCard.vue';
+import AppDateTile from '@/Components/AppDateTile.vue';
+import AppFilterChips from '@/Components/AppFilterChips.vue';
 import AppAlert from '@/Components/AppAlert.vue';
 import AppBadge from '@/Components/AppBadge.vue';
 import AppButton from '@/Components/AppButton.vue';
@@ -14,10 +16,11 @@ import AppSelect from '@/Components/AppSelect.vue';
 import AppTabs from '@/Components/AppTabs.vue';
 import AppTextarea from '@/Components/AppTextarea.vue';
 // The roster renders every participant twice — a table on a wide screen,
-// stacked cards on a narrow one. These three hold everything the two layouts
+// stacked cards on a narrow one. These hold everything the two layouts
 // must agree on, because for a while they did not: Record Payment, Cancel, the
 // OR number and the evaluation count all existed only in the table.
 import RosterActions from '@/Components/RosterActions.vue';
+import RosterAttendance from '@/Components/RosterAttendance.vue';
 import RosterPayment from '@/Components/RosterPayment.vue';
 import RosterDocument from '@/Components/RosterDocument.vue';
 import RosterEvaluation from '@/Components/RosterEvaluation.vue';
@@ -171,26 +174,18 @@ const isMarkable = (registration) => ['approved', 'completed'].includes(registra
  * and a roster of twelve people is twenty-four of them for a single day. These
  * are one click each.
  *
- * The initial is never the only signal: every button carries the full word as
- * its accessible name and tooltip, so the meaning survives greyscale, print and
+ * Each segment is the whole word, so the meaning survives greyscale, print and
  * colour blindness.
  */
 const attendanceChoices = computed(() =>
     props.attendanceStatuses.map((option) => ({
         ...option,
-        short: option.label.charAt(0).toUpperCase(),
         active: {
             present: 'bg-success text-white',
             late: 'bg-warning text-white',
             absent: 'bg-danger text-white',
             excused: 'bg-info text-white',
         }[option.value] ?? 'bg-csc-blue text-white',
-        idle: {
-            present: 'text-success hover:bg-success-soft',
-            late: 'text-warning hover:bg-warning-soft',
-            absent: 'text-danger hover:bg-danger-soft',
-            excused: 'text-info hover:bg-info-soft',
-        }[option.value] ?? 'text-csc-ink-subtle hover:bg-csc-blue-tint',
     }))
 );
 
@@ -272,7 +267,43 @@ const cancelRegistration = (registration) => {
 const isCancellable = (registration) =>
     props.can.manage_roster && ['pending', 'approved', 'waitlisted'].includes(registration.status);
 
-const pendingCount = computed(() => props.counts.pending);
+/*
+ * The figures under the training's name.
+ *
+ * Only what the filter chips further down do not already count: completed and
+ * cancelled are chips, so repeating them here printed the same number twice.
+ * Amber means somebody has work to do, so a zero is never amber.
+ */
+const figures = computed(() =>
+    [
+        { label: 'Pending approval', value: props.counts.pending, work: true },
+        { label: 'Checked in today', value: props.summary.checked_in_today },
+        { label: 'Food restrictions', value: props.summary.with_food_restrictions },
+        // Only meaningful on a supervisory course.
+        props.training.is_supervisory && {
+            label: 'Documents to verify',
+            value: props.summary.documents_to_review,
+            work: true,
+        },
+        // Scoped to this office's own people, like every other figure here —
+        // a chase list, not a measure of the training.
+        props.training.collects_evaluations && {
+            label: 'Evaluations owed',
+            value: props.summary.evaluations_outstanding,
+            work: true,
+        },
+    ].filter(Boolean)
+);
+
+// A scoped reader counts only their own office, so a share of the whole run's
+// seats would read as an empty training. They get the count without the bar.
+const seatShare = computed(() =>
+    props.training.capacity && !props.scopedTo
+        ? Math.min(100, Math.round((props.summary.active / props.training.capacity) * 100))
+        : null
+);
+
+const startsOn = computed(() => props.training.starts_at.split(' '));
 
 /* -------------------------------------------------------------------------- */
 /* Filtering, search, "not checked in today", sorting                          */
@@ -469,6 +500,10 @@ const paymentChips = [
 
 const paymentCounts = computed(() => props.counts.payment ?? {});
 
+/** A chip list with "All" in front and each chip carrying its count. */
+const counted = (chips, counts) =>
+    [{ value: 'all', label: 'All' }, ...chips].map((chip) => ({ ...chip, count: counts[chip.value] ?? 0 }));
+
 function toggleSort(key) {
     if (sortKey.value === key) {
         sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
@@ -490,6 +525,26 @@ const sortIndicator = (key) => {
     return sortDir.value === 'asc' ? ' ↑' : ' ↓';
 };
 
+
+/*
+ * Sorting for the cards, which have no column headings to press. Same request
+ * as toggleSort, always ascending: a phone needs "by name", not two directions.
+ */
+const cardSort = computed({
+    get: () => sortKey.value ?? '',
+    set: (key) => {
+        sortKey.value = key || null;
+        sortDir.value = 'asc';
+        applyNow();
+    },
+});
+
+const cardSorts = [
+    { value: 'name', label: 'Name' },
+    { value: 'organization', label: 'Agency' },
+    { value: 'field_office', label: 'Field office' },
+    { value: 'status', label: 'Status' },
+];
 
 const hasActiveFilters = computed(
     () =>
@@ -518,6 +573,13 @@ const clearFilters = () => {
 // Document status chips for a supervisory training, counted over the whole
 // roster for the same reason as every other chip row here.
 const docStatusCounts = computed(() => props.counts.document ?? {});
+
+const dayChips = computed(() =>
+    props.training.days.map((day) => ({
+        value: String(day.day),
+        label: `Day ${day.day} · ${day.label}${day.is_today ? ' (today)' : ''}`,
+    }))
+);
 
 /* -------------------------------------------------------------------------- */
 /* Tabs                                                                        */
@@ -652,6 +714,17 @@ const shows = computed(() => ({
     evaluation: props.training.collects_evaluations && tab.value === 'evaluations',
     actions: tab.value === 'participants',
 }));
+
+/*
+ * Where the table gives way to cards. Participants carries the decisions, and
+ * a table wider than its card pushes them out of sight, so it waits for more
+ * room than the other tabs need.
+ */
+const layout = computed(() =>
+    tab.value === 'participants'
+        ? { table: 'hidden xl:block', cards: 'xl:hidden' }
+        : { table: 'hidden lg:block', cards: 'lg:hidden' }
+);
 
 const rosterCardTitle = computed(() => ({
     participants: 'Participants',
@@ -1090,7 +1163,7 @@ const printedAt = new Date().toLocaleString();
         <div class="mx-auto max-w-7xl space-y-5">
             <Link
                 href="/admin/trainings"
-                class="inline-flex items-center gap-1.5 text-sm font-medium text-csc-blue hover:text-csc-blue-deep"
+                class="inline-flex items-center gap-1.5 text-sm font-medium text-csc-blue hover:text-csc-blue-deep print:hidden"
             >
                 <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path d="M15 6l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round" />
@@ -1098,119 +1171,118 @@ const printedAt = new Date().toLocaleString();
                 Manage Trainings
             </Link>
 
-            <div class="flex flex-wrap gap-3 print:hidden">
-                <AppButton
-                    :href="rosterExportUrl('csv')"
-                    variant="ghost"
-                    size="sm"
-                    icon="download"
-                    external
-                    :loading="downloading === rosterExportUrl('csv')"
-                    @click.prevent="start(rosterExportUrl('csv'))"
-                >
-                    Export Roster (CSV)
-                </AppButton>
-                <AppButton
-                    :href="rosterExportUrl('xlsx')"
-                    variant="ghost"
-                    size="sm"
-                    icon="download"
-                    external
-                    :loading="downloading === rosterExportUrl('xlsx')"
-                    @click.prevent="start(rosterExportUrl('xlsx'))"
-                >
-                    Export Roster (Excel)
-                </AppButton>
-                <AppButton variant="ghost" size="sm" icon="print" :loading="printing" @click="printAttendanceSheet">
-                    Print Attendance Sheet
-                </AppButton>
-                <!--
-                    Two doors to the same workflow, and which one is offered
-                    depends on whether the replacement run exists yet. Once it
-                    does, the useful screen is the list of people stranded by
-                    it — offering "Reschedule" again would invite a second
-                    replacement nobody meant to create.
-                -->
-                <AppButton
-                    v-if="can.reschedule && rescheduledTo"
-                    variant="ghost"
-                    size="sm"
-                    icon="users"
-                    :href="`/admin/trainings/${training.id}/affected`"
-                >
-                    Affected Participants
-                </AppButton>
-                <AppButton
-                    v-else-if="can.reschedule"
-                    variant="ghost"
-                    size="sm"
-                    icon="calendar"
-                    :href="`/admin/trainings/${training.id}/reschedule`"
-                >
-                    Reschedule This Run
-                </AppButton>
-            </div>
-
             <AppAlert v-for="message in errors" :key="message" tone="danger">{{ message }}</AppAlert>
 
             <AppAlert v-if="scopedTo" tone="info">
                 Showing participants from <strong>{{ scopedTo }}</strong> only.
             </AppAlert>
 
-            <AppCard :title="training.title" :subtitle="`${trainingDateRange} · ${training.venue}`" class="print:hidden">
-                <!--
-                    Six tiles always, plus one each for a supervisory course and
-                    a run that collects evaluations — so the track has to hold
-                    eight without the last one wrapping alone onto its own row.
-                -->
-                <div class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-8">
-                    <div>
-                        <p class="text-2xl font-bold text-warning">{{ pendingCount }}</p>
-                        <p class="text-xs text-csc-ink-subtle">Pending</p>
+            <section class="rounded-xl border border-csc-line bg-white shadow-sm print:hidden">
+                <div class="flex flex-col gap-5 p-5 sm:p-6 xl:flex-row xl:items-start xl:justify-between">
+                    <div class="flex min-w-0 items-start gap-4">
+                        <AppDateTile :day="startsOn[0]" :month="startsOn[1]" />
+                        <div class="min-w-0">
+                            <h2 class="text-xl leading-tight font-semibold tracking-tight text-csc-blue sm:text-2xl">
+                                {{ training.title }}
+                            </h2>
+                            <p class="mt-1.5 text-sm text-csc-ink-muted">{{ trainingDateRange }}</p>
+                            <p class="text-sm text-csc-ink-subtle">{{ training.venue }}</p>
+                        </div>
                     </div>
-                    <div>
-                        <p class="text-2xl font-bold text-csc-blue">{{ summary.checked_in_today }}</p>
-                        <p class="text-xs text-csc-ink-subtle">Checked in today</p>
-                    </div>
-                    <div>
-                        <p class="text-2xl font-bold text-csc-blue">{{ summary.active }}</p>
-                        <p class="text-xs text-csc-ink-subtle">Holding a slot</p>
-                    </div>
-                    <div>
-                        <p class="text-2xl font-bold text-success">{{ summary.completed }}</p>
-                        <p class="text-xs text-csc-ink-subtle">Completed</p>
-                    </div>
-                    <div>
-                        <p class="text-2xl font-bold text-danger">{{ summary.cancelled }}</p>
-                        <p class="text-xs text-csc-ink-subtle">Cancelled</p>
-                    </div>
-                    <div>
-                        <p class="text-2xl font-bold text-warning">{{ summary.with_food_restrictions }}</p>
-                        <p class="text-xs text-csc-ink-subtle">Food restrictions</p>
-                    </div>
-                    <!-- Only meaningful on a supervisory course. -->
-                    <div v-if="training.is_supervisory">
-                        <p class="text-2xl font-bold text-warning">{{ summary.documents_to_review }}</p>
-                        <p class="text-xs text-csc-ink-subtle">Docs to verify</p>
-                    </div>
-                    <!--
-                        Participants still owing an evaluation. Scoped to this
-                        office's own people, like every other figure here — it is
-                        a chase list, not a measure of the training.
-                    -->
-                    <div v-if="training.collects_evaluations">
-                        <p class="text-2xl font-bold text-warning">{{ summary.evaluations_outstanding }}</p>
-                        <p class="text-xs text-csc-ink-subtle">Evaluations owed</p>
+
+                    <div class="flex flex-wrap gap-2 xl:max-w-md xl:shrink-0 xl:justify-end">
+                        <AppButton
+                            :href="rosterExportUrl('csv')"
+                            variant="ghost"
+                            size="sm"
+                            icon="download"
+                            external
+                            :loading="downloading === rosterExportUrl('csv')"
+                            @click.prevent="start(rosterExportUrl('csv'))"
+                        >
+                            Export Roster (CSV)
+                        </AppButton>
+                        <AppButton
+                            :href="rosterExportUrl('xlsx')"
+                            variant="ghost"
+                            size="sm"
+                            icon="download"
+                            external
+                            :loading="downloading === rosterExportUrl('xlsx')"
+                            @click.prevent="start(rosterExportUrl('xlsx'))"
+                        >
+                            Export Roster (Excel)
+                        </AppButton>
+                        <AppButton variant="ghost" size="sm" icon="print" :loading="printing" @click="printAttendanceSheet">
+                            Print Attendance Sheet
+                        </AppButton>
+                        <!--
+                            Two doors to the same workflow, and which one is offered
+                            depends on whether the replacement run exists yet. Once it
+                            does, the useful screen is the list of people stranded by
+                            it — offering "Reschedule" again would invite a second
+                            replacement nobody meant to create.
+                        -->
+                        <AppButton
+                            v-if="can.reschedule && rescheduledTo"
+                            variant="ghost"
+                            size="sm"
+                            icon="users"
+                            :href="`/admin/trainings/${training.id}/affected`"
+                        >
+                            Affected Participants
+                        </AppButton>
+                        <AppButton
+                            v-else-if="can.reschedule"
+                            variant="ghost"
+                            size="sm"
+                            icon="calendar"
+                            :href="`/admin/trainings/${training.id}/reschedule`"
+                        >
+                            Reschedule This Run
+                        </AppButton>
                     </div>
                 </div>
-            </AppCard>
+
+                <dl
+                    class="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-csc-line px-5 py-5 sm:grid-cols-3 sm:px-6 lg:flex lg:justify-between"
+                >
+                    <div class="col-span-2 flex flex-col-reverse justify-end sm:col-span-3 lg:w-64">
+                        <dt class="text-xs text-csc-ink-subtle">Holding a slot</dt>
+                        <dd>
+                            <p class="text-2xl font-bold text-csc-blue">
+                                {{ summary.active }}
+                                <span v-if="seatShare !== null" class="text-sm font-medium text-csc-ink-subtle">
+                                    of {{ training.capacity }} seats
+                                </span>
+                            </p>
+                            <div
+                                v-if="seatShare !== null"
+                                class="my-1.5 h-1.5 overflow-hidden rounded-full bg-csc-blue-tint"
+                                aria-hidden="true"
+                            >
+                                <div class="h-full rounded-full bg-csc-blue" :style="{ width: `${seatShare}%` }" />
+                            </div>
+                        </dd>
+                    </div>
+                    <div v-for="figure in figures" :key="figure.label" class="flex flex-col-reverse justify-end">
+                        <dt class="text-xs text-csc-ink-subtle">{{ figure.label }}</dt>
+                        <dd
+                            class="text-2xl font-bold"
+                            :class="figure.work && figure.value ? 'text-warning' : 'text-csc-blue'"
+                        >
+                            {{ figure.value }}
+                        </dd>
+                    </div>
+                </dl>
+            </section>
 
             <AppTabs
                 v-model="tab"
                 :tabs="tabs"
                 variant="underline"
                 aria-label="Roster sections"
-                class="print:hidden"
+                class="mb-5! print:hidden"
             />
 
             <AppAlert
@@ -1232,7 +1304,7 @@ const printedAt = new Date().toLocaleString();
                 title="Food restrictions for catering"
                 class="print:hidden"
             >
-                <ul class="mt-1 space-y-1">
+                <ul class="mt-1 grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
                     <li v-for="item in restrictions" :key="item.id">
                         <span class="font-medium">{{ item.name }}</span> — {{ item.food_restrictions }}
                     </li>
@@ -1281,201 +1353,105 @@ const printedAt = new Date().toLocaleString();
                     them. The controls stay live while a query is out; only the
                     results dim — see filteringClass on the region below.
                 -->
-                <div class="flex flex-col gap-3 border-b border-csc-line pb-4">
-                    <input
+                <div class="space-y-4 pb-5">
+                    <AppInput
                         v-model="query"
+                        label=""
                         type="search"
                         :placeholder="`Find ${registrations.total} participant(s) by name, email or agency…`"
                         aria-label="Find participants"
-                        class="w-full rounded-lg border border-csc-ink/20 bg-white px-4 py-2.5 text-sm text-csc-ink focus:border-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
+                        class="lg:max-w-xl"
                     />
 
                     <!--
-                        Every chip row says what it filters. Without the word in
-                        front of it this one was just five bare statuses, and on
-                        the Evaluations tab that read as the state of the *form*
-                        rather than of the registration.
+                        Every strip says what it filters, in one column of its
+                        own so the chips line up. Without the word in front,
+                        five bare statuses on the Evaluations tab read as the
+                        state of the *form* rather than of the registration.
                     -->
-                    <div v-if="tab !== 'evaluations'" class="flex flex-wrap items-center gap-1.5">
-                        <span class="mr-1 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">
-                            Registration
-                        </span>
-                        <button
-                            v-for="chip in [{ value: 'all', label: 'All' }, ...statusChips]"
-                            :key="chip.value"
-                            type="button"
-                            class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                            :class="
-                                statusFilter === chip.value
-                                    ? 'bg-csc-blue text-white shadow-sm'
-                                    : 'bg-csc-blue-tint/60 text-csc-ink-muted hover:text-csc-ink'
-                            "
-                            @click="statusFilter = chip.value"
-                        >
-                            {{ chip.label }}
-                            <span
-                                class="ml-1 text-xs"
-                                :class="statusFilter === chip.value ? 'text-white/80' : 'text-csc-ink-subtle'"
-                            >
-                                {{ statusCounts[chip.value] ?? 0 }}
-                            </span>
-                        </button>
+                    <div class="grid gap-x-4 gap-y-2 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-y-3 sm:[&>span]:pt-1.5">
+                        <template v-if="tab !== 'evaluations'">
+                            <span class="text-sm font-medium text-csc-ink-subtle">Registration</span>
+                            <div class="flex flex-wrap gap-2">
+                                <AppFilterChips
+                                    v-model="statusFilter"
+                                    :options="counted(statusChips, statusCounts)"
+                                    size="sm"
+                                    aria-label="Filter by registration status"
+                                />
+                                <button
+                                    v-if="tab === 'attendance' && todayDay !== null"
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                    :class="
+                                        onlyNotCheckedInToday
+                                            ? 'bg-warning text-white shadow-sm'
+                                            : 'bg-warning-soft text-warning ring-1 ring-warning/25 hover:ring-warning/60'
+                                    "
+                                    :aria-pressed="onlyNotCheckedInToday"
+                                    @click="onlyNotCheckedInToday = !onlyNotCheckedInToday"
+                                >
+                                    Not checked in today
+                                    <span class="text-xs font-semibold">{{ notCheckedInCount }}</span>
+                                </button>
+                            </div>
+                        </template>
 
-                        <button
-                            v-if="tab === 'attendance' && todayDay !== null"
-                            type="button"
-                            class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                            :class="
-                                onlyNotCheckedInToday
-                                    ? 'bg-warning text-white shadow-sm'
-                                    : 'bg-warning-soft text-warning-ink hover:text-csc-ink'
-                            "
-                            @click="onlyNotCheckedInToday = !onlyNotCheckedInToday"
-                        >
-                            Not checked in today
-                            <span
-                                class="ml-1 text-xs"
-                                :class="onlyNotCheckedInToday ? 'text-white/80' : 'text-warning/70'"
-                            >
-                                {{ notCheckedInCount }}
-                            </span>
-                        </button>
-                    </div>
+                        <!--
+                            The Evaluations tab's own vocabulary. A form has been
+                            submitted or it has not; nothing here is awaiting
+                            anyone's approval, and nothing here is about money.
+                        -->
+                        <template v-else>
+                            <span class="text-sm font-medium text-csc-ink-subtle">Evaluation</span>
+                            <AppFilterChips
+                                v-model="evalFilter"
+                                :options="counted(evaluationChips, evaluationCounts)"
+                                size="sm"
+                                aria-label="Filter by evaluation"
+                            />
+                        </template>
 
-                    <!--
-                        The Evaluations tab's own vocabulary. A form has been
-                        submitted or it has not; nothing here is awaiting
-                        anyone's approval, and nothing here is about money.
-                    -->
-                    <div v-else class="flex flex-wrap items-center gap-1.5">
-                        <span class="mr-1 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">
-                            Evaluation
-                        </span>
-                        <button
-                            v-for="chip in [{ value: 'all', label: 'All' }, ...evaluationChips]"
-                            :key="chip.value"
-                            type="button"
-                            class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                            :class="
-                                evalFilter === chip.value
-                                    ? 'bg-csc-blue text-white shadow-sm'
-                                    : 'bg-csc-blue-tint/60 text-csc-ink-muted hover:text-csc-ink'
-                            "
-                            @click="evalFilter = chip.value"
-                        >
-                            {{ chip.label }}
-                            <span
-                                class="ml-1 text-xs"
-                                :class="evalFilter === chip.value ? 'text-white/80' : 'text-csc-ink-subtle'"
-                            >
-                                {{ evaluationCounts[chip.value] ?? 0 }}
-                            </span>
-                        </button>
-                    </div>
+                        <!--
+                            Which day the attendance column is editing. A
+                            one-day course has no choice to make.
+                        -->
+                        <template v-if="tab === 'attendance' && training.days.length > 1">
+                            <span class="text-sm font-medium text-csc-ink-subtle">Marking</span>
+                            <AppFilterChips
+                                :model-value="String(activeDay)"
+                                :options="dayChips"
+                                size="sm"
+                                aria-label="Day being marked"
+                                @update:model-value="activeDay = Number($event)"
+                            />
+                        </template>
 
-                    <!--
-                        Which day the attendance column is editing. Only worth
-                        showing on a multi-day run — a one-day course has no
-                        choice to make.
-                    -->
-                    <div
-                        v-if="tab === 'attendance' && training.days.length > 1"
-                        class="flex flex-wrap items-center gap-1.5 border-t border-csc-line pt-3 print:hidden"
-                    >
-                        <span class="mr-1 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">
-                            Marking
-                        </span>
-                        <button
-                            v-for="day in training.days"
-                            :key="day.day"
-                            type="button"
-                            class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                            :class="
-                                activeDay === day.day
-                                    ? 'bg-csc-blue text-white shadow-sm'
-                                    : 'bg-csc-blue-tint text-csc-blue hover:bg-csc-blue-tint/70'
-                            "
-                            :aria-pressed="activeDay === day.day"
-                            @click="activeDay = day.day"
-                        >
-                            Day {{ day.day }}
-                            <span
-                                class="ml-1 text-xs"
-                                :class="activeDay === day.day ? 'text-white/75' : 'text-csc-blue/60'"
-                            >
-                                {{ day.label }}
-                            </span>
-                            <span v-if="day.is_today" class="ml-1 text-2xs font-semibold uppercase">· today</span>
-                        </button>
-                    </div>
+                        <template v-if="shows.document">
+                            <span class="text-sm font-medium text-csc-ink-subtle">Document</span>
+                            <AppFilterChips
+                                v-model="docFilter"
+                                :options="counted(supervisoryDocumentStatuses, docStatusCounts)"
+                                size="sm"
+                                aria-label="Filter by supporting document"
+                            />
+                        </template>
 
-                    <!--
-                        The supervisory-document lifecycle, on supervisory
-                        trainings only. Filters the same local roster; the count
-                        is per-status for the whole page.
-                    -->
-                    <div
-                        v-if="shows.document"
-                        class="flex flex-wrap items-center gap-1.5 border-t border-csc-line pt-3"
-                    >
-                        <span class="mr-1 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">
-                            Document
-                        </span>
-                        <button
-                            v-for="chip in [{ value: 'all', label: 'All' }, ...supervisoryDocumentStatuses]"
-                            :key="chip.value"
-                            type="button"
-                            class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                            :class="
-                                docFilter === chip.value
-                                    ? 'bg-csc-blue text-white shadow-sm'
-                                    : 'bg-csc-blue-tint/60 text-csc-ink-muted hover:text-csc-ink'
-                            "
-                            @click="docFilter = chip.value"
-                        >
-                            {{ chip.label }}
-                            <span
-                                class="ml-1 text-xs"
-                                :class="docFilter === chip.value ? 'text-white/80' : 'text-csc-ink-subtle'"
-                            >
-                                {{ docStatusCounts[chip.value] ?? 0 }}
-                            </span>
-                        </button>
-                    </div>
+                        <!--
+                            The fee, on a paid training. Unpaid is the Field
+                            Office's follow-up list and For Verification is the
+                            work waiting on it, which is why those two lead.
+                        -->
+                        <template v-if="shows.payment">
+                            <span class="text-sm font-medium text-csc-ink-subtle">Payment</span>
+                            <AppFilterChips
+                                v-model="payFilter"
+                                :options="counted(paymentChips, paymentCounts)"
+                                size="sm"
+                                aria-label="Filter by payment"
+                            />
+                        </template>
 
-                    <!--
-                        The fee, on a paid training. Unpaid is the Field
-                        Office's follow-up list and For Verification is the
-                        work waiting on it, which is why those two lead.
-                    -->
-                    <div
-                        v-if="shows.payment"
-                        class="flex flex-wrap items-center gap-1.5 border-t border-csc-line pt-3"
-                    >
-                        <span class="mr-1 text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">
-                            Payment
-                        </span>
-                        <button
-                            v-for="chip in [{ value: 'all', label: 'All' }, ...paymentChips]"
-                            :key="chip.value"
-                            type="button"
-                            class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                            :class="
-                                payFilter === chip.value
-                                    ? 'bg-csc-blue text-white shadow-sm'
-                                    : 'bg-csc-blue-tint/60 text-csc-ink-muted hover:text-csc-ink'
-                            "
-                            :aria-pressed="payFilter === chip.value"
-                            @click="payFilter = chip.value"
-                        >
-                            {{ chip.label }}
-                            <span
-                                class="ml-1 text-xs"
-                                :class="payFilter === chip.value ? 'text-white/80' : 'text-csc-ink-subtle'"
-                            >
-                                {{ paymentCounts[chip.value] ?? 0 }}
-                            </span>
-                        </button>
                     </div>
                 </div>
 
@@ -1507,7 +1483,7 @@ const printedAt = new Date().toLocaleString();
                 -->
                 <div
                     v-if="shows.select && selected.size"
-                    class="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-(--z-tabbar) -mx-5 flex flex-wrap items-center gap-3 border-t border-csc-line bg-white/95 px-5 py-3 backdrop-blur sm:-mx-6 sm:px-6 md:bottom-0 print:hidden"
+                    class="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-(--z-tabbar) -mx-5 flex flex-wrap items-center gap-3 border-t border-csc-line bg-white/95 px-5 py-3 backdrop-blur sm:-mx-6 sm:px-6 md:bottom-0 print:hidden"
                 >
                     <p class="text-sm font-medium text-csc-ink" role="status">
                         {{ selected.size }} selected
@@ -1583,14 +1559,21 @@ const printedAt = new Date().toLocaleString();
                 </div>
 
                 <div
-                    class="-mx-5 hidden overflow-x-auto sm:-mx-6 md:block print:hidden"
-                    :class="filteringClass(filtering)"
+                    class="-mx-5 overflow-x-auto sm:-mx-6 print:hidden"
+                    :class="[layout.table, filteringClass(filtering)]"
                     :aria-busy="filtering"
                 >
-                    <table class="data-table w-full min-w-160 text-left text-sm">
+                    <!--
+                        Cells break long words and align to the top, so the
+                        table always fits its card: a wide agency used to push
+                        the decisions off the right-hand edge.
+                    -->
+                    <table
+                        class="data-table w-full text-left text-sm [&_:where(th,td)]:px-4 [&_td]:py-4 [&_td]:align-top [&_td]:wrap-anywhere"
+                    >
                         <thead class="border-y border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
                             <tr>
-                                <th v-if="shows.select" scope="col" class="w-10 py-3 pl-5">
+                                <th v-if="shows.select" scope="col" class="w-10 py-3">
                                     <input
                                         type="checkbox"
                                         class="size-4 rounded border-csc-line text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
@@ -1601,7 +1584,7 @@ const printedAt = new Date().toLocaleString();
                                         @change="toggleAll"
                                     />
                                 </th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
+                                <th scope="col" class="py-3 font-semibold text-csc-ink-muted">
                                     <button
                                         type="button"
                                         class="inline-flex items-center gap-0.5 uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
@@ -1610,7 +1593,7 @@ const printedAt = new Date().toLocaleString();
                                         Participant{{ sortIndicator('name') }}
                                     </button>
                                 </th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
+                                <th scope="col" class="py-3 font-semibold text-csc-ink-muted">
                                     <button
                                         type="button"
                                         class="inline-flex items-center gap-0.5 uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
@@ -1618,8 +1601,7 @@ const printedAt = new Date().toLocaleString();
                                     >
                                         Agency{{ sortIndicator('organization') }}
                                     </button>
-                                </th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
+                                    <span aria-hidden="true"> / </span>
                                     <button
                                         type="button"
                                         class="inline-flex items-center gap-0.5 uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
@@ -1628,7 +1610,7 @@ const printedAt = new Date().toLocaleString();
                                         Field Office{{ sortIndicator('field_office') }}
                                     </button>
                                 </th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
+                                <th scope="col" class="py-3 font-semibold text-csc-ink-muted">
                                     <button
                                         type="button"
                                         class="inline-flex items-center gap-0.5 uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
@@ -1636,20 +1618,21 @@ const printedAt = new Date().toLocaleString();
                                     >
                                         Status{{ sortIndicator('status') }}
                                     </button>
+                                    <template v-if="shows.document">
+                                        <span aria-hidden="true"> / </span>
+                                        <button
+                                            type="button"
+                                            class="inline-flex items-center gap-0.5 uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                            @click="toggleSort('supervisory_document.status_label')"
+                                        >
+                                            Document{{ sortIndicator('supervisory_document.status_label') }}
+                                        </button>
+                                    </template>
                                 </th>
-                                <th v-if="shows.document" scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
-                                    <button
-                                        type="button"
-                                        class="inline-flex items-center gap-0.5 uppercase hover:text-csc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                        @click="toggleSort('supervisory_document.status_label')"
-                                    >
-                                        Document{{ sortIndicator('supervisory_document.status_label') }}
-                                    </button>
-                                </th>
-                                <th v-if="shows.payment" scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
+                                <th v-if="shows.payment" scope="col" class="py-3 font-semibold text-csc-ink-muted">
                                     Payment
                                 </th>
-                                <th v-if="shows.attendance" scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
+                                <th v-if="shows.attendance" scope="col" class="py-3 font-semibold text-csc-ink-muted">
                                     Attendance
                                     <span
                                         v-if="training.days.length > 1"
@@ -1667,7 +1650,7 @@ const printedAt = new Date().toLocaleString();
                                 <th
                                     v-if="shows.evaluation"
                                     scope="col"
-                                    class="px-5 py-3 font-semibold text-csc-ink-muted"
+                                    class="py-3 font-semibold text-csc-ink-muted"
                                 >
                                     <button
                                         type="button"
@@ -1680,7 +1663,7 @@ const printedAt = new Date().toLocaleString();
                                 <th
                                     v-if="shows.actions"
                                     scope="col"
-                                    class="px-5 py-3 text-right font-semibold text-csc-ink-muted"
+                                    class="py-3 text-right font-semibold text-csc-ink-muted"
                                 >
                                     Action
                                 </th>
@@ -1703,7 +1686,7 @@ const printedAt = new Date().toLocaleString();
                                 :key="registration.id"
                                 :class="isSelected(registration.id) ? 'bg-csc-blue-tint/50' : ''"
                             >
-                                <td v-if="shows.select" class="py-3.5 pl-5">
+                                <td v-if="shows.select" class="w-10">
                                     <input
                                         v-if="isSelectableRow(registration)"
                                         type="checkbox"
@@ -1713,20 +1696,23 @@ const printedAt = new Date().toLocaleString();
                                         @change="toggle(registration.id)"
                                     />
                                 </td>
-                                <td class="px-5 py-3.5">
+                                <td>
                                     <p class="font-medium text-csc-ink">{{ registration.name }}</p>
-                                    <p class="mt-0.5 text-xs text-csc-ink-subtle">{{ registration.email }}</p>
+                                    <!-- An address too long for the column breaks at its @, not mid-word. -->
+                                    <p class="mt-0.5 text-xs text-csc-ink-subtle">
+                                        {{ registration.email.split('@')[0] }}<wbr />@{{ registration.email.split('@')[1] }}
+                                    </p>
                                 </td>
-                                <td class="px-5 py-3.5 text-csc-ink-muted">
+                                <td class="text-csc-ink-muted">
                                     {{ registration.organization ?? '—' }}
                                     <p v-if="registration.position" class="mt-0.5 text-xs text-csc-ink-subtle">
                                         {{ registration.position }}
                                     </p>
+                                    <p v-if="registration.field_office" class="mt-1 text-xs text-csc-ink-subtle">
+                                        {{ registration.field_office }}
+                                    </p>
                                 </td>
-                                <td class="px-5 py-3.5 text-xs text-csc-ink-muted">
-                                    {{ registration.field_office ?? '—' }}
-                                </td>
-                                <td class="px-5 py-3.5">
+                                <td>
                                     <AppBadge :status="registration.status" />
                                     <p
                                         v-if="registration.review_remarks"
@@ -1734,16 +1720,16 @@ const printedAt = new Date().toLocaleString();
                                     >
                                         {{ registration.review_remarks }}
                                     </p>
+                                    <div v-if="shows.document && registration.supervisory_document" class="mt-3">
+                                        <RosterDocument
+                                            :document="registration.supervisory_document"
+                                            :name="registration.name"
+                                            layout="row"
+                                            @decide="(decision) => decideDocument(registration, decision)"
+                                        />
+                                    </div>
                                 </td>
-                                <td v-if="shows.document" class="px-5 py-3.5">
-                                    <RosterDocument
-                                        :document="registration.supervisory_document"
-                                        :name="registration.name"
-                                        layout="row"
-                                        @decide="(decision) => decideDocument(registration, decision)"
-                                    />
-                                </td>
-                                <td v-if="shows.payment" class="px-5 py-3.5 align-top">
+                                <td v-if="shows.payment" class="w-58">
                                     <RosterPayment
                                         :registration="registration"
                                         layout="row"
@@ -1755,55 +1741,22 @@ const printedAt = new Date().toLocaleString();
                                         @history="openHistory"
                                     />
                                 </td>
-                                <td v-if="shows.attendance" class="px-5 py-3.5">
-                                    <template v-if="isMarkable(registration)">
-                                        <div
-                                            class="inline-flex overflow-hidden rounded-lg border border-csc-line"
-                                            role="group"
-                                            :aria-label="`Attendance for ${registration.name} on ${activeDayLabel}`"
-                                        >
-                                            <button
-                                                v-for="option in attendanceChoices"
-                                                :key="option.value"
-                                                type="button"
-                                                class="border-r border-csc-line px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-csc-blue"
-                                                :class="
-                                                    registration.attendance[activeDay]?.status === option.value
-                                                        ? option.active
-                                                        : `bg-white ${option.idle}`
-                                                "
-                                                :aria-pressed="registration.attendance[activeDay]?.status === option.value"
-                                                :title="option.label"
-                                                @click="setAttendance(registration, activeDay, option.value)"
-                                            >
-                                                <span aria-hidden="true">{{ option.short }}</span>
-                                                <span class="sr-only">{{ option.label }}</span>
-                                            </button>
-                                        </div>
-
-                                        <!--
-                                            The running total doubles as the way
-                                            into the other days — correcting one
-                                            is occasional, so it opens on demand
-                                            rather than occupying the column.
-                                        -->
-                                        <button
-                                            v-if="training.duration_days > 1"
-                                            type="button"
-                                            class="mt-1 block rounded text-2xs text-csc-ink-subtle hover:text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                            @click="correcting = registration.id"
-                                        >
-                                            {{ registration.credited_days }} of {{ training.duration_days }} days ·
-                                            all days
-                                        </button>
-                                    </template>
-
-                                    <span v-else class="text-xs text-csc-ink-subtle">—</span>
+                                <td v-if="shows.attendance" class="w-80">
+                                    <RosterAttendance
+                                        :registration="registration"
+                                        :day="activeDay"
+                                        :day-label="activeDayLabel"
+                                        :choices="attendanceChoices"
+                                        :duration-days="training.duration_days"
+                                        :markable="isMarkable(registration)"
+                                        @set="setAttendance"
+                                        @correct="correcting = $event"
+                                    />
                                 </td>
-                                <td v-if="shows.evaluation" class="px-5 py-3.5">
+                                <td v-if="shows.evaluation">
                                     <RosterEvaluation :evaluation="registration.evaluation" layout="row" />
                                 </td>
-                                <td v-if="shows.actions" class="px-5 py-3.5 text-right">
+                                <td v-if="shows.actions" class="w-48">
                                     <RosterActions
                                         :registration="registration"
                                         layout="row"
@@ -1826,11 +1779,34 @@ const printedAt = new Date().toLocaleString();
                     Roster* components, so an action added to one is an action
                     in both. They had already drifted apart once.
                 -->
+                <div class="mb-3 flex items-end justify-between gap-4 print:hidden" :class="layout.cards">
+                    <label
+                        v-if="shows.select && visibleSelectable.length"
+                        class="flex items-center gap-2 py-2.5 text-sm text-csc-ink"
+                    >
+                        <input
+                            type="checkbox"
+                            class="size-4 rounded border-csc-line text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                            :checked="allSelected"
+                            :indeterminate="selected.size > 0 && !allSelected"
+                            @change="toggleAll"
+                        />
+                        Select all
+                    </label>
+                    <AppSelect
+                        v-model="cardSort"
+                        label=""
+                        :options="cardSorts"
+                        placeholder="Sort by…"
+                        aria-label="Sort participants"
+                        class="ml-auto w-44"
+                    />
+                </div>
                 <TransitionGroup
                     tag="ul"
                     name="roster-row"
-                    class="space-y-3 md:hidden print:hidden"
-                    :class="filteringClass(filtering)"
+                    class="grid gap-3 lg:grid-cols-2 print:hidden"
+                    :class="[layout.cards, filteringClass(filtering)]"
                     :aria-busy="filtering"
                 >
                     <li
@@ -1882,7 +1858,7 @@ const printedAt = new Date().toLocaleString();
                         </div>
 
                         <div v-if="shows.payment" class="mt-3 border-t border-csc-line pt-3">
-                            <p class="mb-1.5 text-2xs font-semibold tracking-wide text-csc-ink-subtle uppercase">
+                            <p class="mb-1.5 text-xs font-medium text-csc-ink-subtle">
                                 Payment
                             </p>
                             <RosterPayment
@@ -1898,40 +1874,19 @@ const printedAt = new Date().toLocaleString();
                         </div>
 
                         <div v-if="shows.attendance && isMarkable(registration)" class="mt-3 border-t border-csc-line pt-3">
-                            <p class="mb-1.5 text-2xs font-semibold tracking-wide text-csc-ink-subtle uppercase">
+                            <p class="mb-1.5 text-xs font-medium text-csc-ink-subtle">
                                 Attendance · {{ activeDayLabel }}
                             </p>
-                            <div
-                                class="inline-flex overflow-hidden rounded-lg border border-csc-line"
-                                role="group"
-                                :aria-label="`Attendance for ${registration.name} on ${activeDayLabel}`"
-                            >
-                                <button
-                                    v-for="option in attendanceChoices"
-                                    :key="option.value"
-                                    type="button"
-                                    class="border-r border-csc-line px-3 py-2 text-xs font-semibold transition-colors duration-150 last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-csc-blue"
-                                    :class="
-                                        registration.attendance[activeDay]?.status === option.value
-                                            ? option.active
-                                            : `bg-white ${option.idle}`
-                                    "
-                                    :aria-pressed="registration.attendance[activeDay]?.status === option.value"
-                                    :title="option.label"
-                                    @click="setAttendance(registration, activeDay, option.value)"
-                                >
-                                    <span aria-hidden="true">{{ option.short }}</span>
-                                    <span class="sr-only">{{ option.label }}</span>
-                                </button>
-                            </div>
-                            <button
-                                v-if="training.duration_days > 1"
-                                type="button"
-                                class="mt-2 block rounded text-2xs text-csc-ink-subtle hover:text-csc-blue hover:underline"
-                                @click="correcting = registration.id"
-                            >
-                                {{ registration.credited_days }} of {{ training.duration_days }} days · all days
-                            </button>
+                            <RosterAttendance
+                                :registration="registration"
+                                :day="activeDay"
+                                :day-label="activeDayLabel"
+                                :choices="attendanceChoices"
+                                :duration-days="training.duration_days"
+                                markable
+                                @set="setAttendance"
+                                @correct="correcting = $event"
+                            />
                         </div>
 
                         <div v-if="shows.actions" class="mt-3 border-t border-csc-line pt-3">
@@ -2178,7 +2133,8 @@ const printedAt = new Date().toLocaleString();
                 table on a page nobody is printing — which is what it should be.
             -->
             <section class="hidden print:block">
-                <header class="mb-6 text-center">
+                <!-- A div: app.css hides every <header> in print, and took this title with it. -->
+                <div class="mb-6 text-center">
                     <p class="text-sm font-semibold">
                         Republic of the Philippines · Civil Service Commission · Regional Office
                     </p>
@@ -2186,7 +2142,7 @@ const printedAt = new Date().toLocaleString();
                     <p class="mt-1 text-sm">
                         {{ trainingDateRange }} · {{ training.venue }} · {{ training.status_label }}
                     </p>
-                </header>
+                </div>
 
                 <table class="w-full border-collapse text-xs">
                     <thead>
@@ -2310,25 +2266,16 @@ const printedAt = new Date().toLocaleString();
                         <p v-if="day.is_today" class="text-2xs font-semibold text-csc-blue uppercase">Today</p>
                     </div>
 
-                    <div class="inline-flex overflow-hidden rounded-lg border border-csc-line" role="group">
-                        <button
-                            v-for="option in attendanceChoices"
-                            :key="option.value"
-                            type="button"
-                            class="border-r border-csc-line px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 last:border-r-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-csc-blue"
-                            :class="
-                                correctingRow.attendance[day.day]?.status === option.value
-                                    ? option.active
-                                    : `bg-white ${option.idle}`
-                            "
-                            :aria-pressed="correctingRow.attendance[day.day]?.status === option.value"
-                            :title="option.label"
-                            @click="setAttendance(correctingRow, day.day, option.value)"
-                        >
-                            <span aria-hidden="true">{{ option.short }}</span>
-                            <span class="sr-only">{{ option.label }}</span>
-                        </button>
-                    </div>
+                    <RosterAttendance
+                        :registration="correctingRow"
+                        :day="day.day"
+                        :day-label="day.label"
+                        :choices="attendanceChoices"
+                        :duration-days="1"
+                        markable
+                        class="w-full sm:w-72"
+                        @set="setAttendance"
+                    />
                 </li>
             </ul>
 

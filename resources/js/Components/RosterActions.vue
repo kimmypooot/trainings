@@ -25,9 +25,10 @@ import AppButton from '@/Components/AppButton.vue';
 defineProps({
     registration: { type: Object, required: true },
     /*
-     * `row` is a table cell: actions on one line, separated by hairlines,
-     * never wrapping. `card` is the mobile block: a wrapping flex row with no
-     * separators, and tap targets that do not sit shoulder to shoulder.
+     * `row` is a table cell: the main decision as a button with the lesser
+     * ones under it, so the column stays narrow enough to be on screen — in
+     * one line they ran past the table's edge. `card` is the mobile block, a
+     * wrapping row.
      */
     layout: {
         type: String,
@@ -52,30 +53,25 @@ defineProps({
 
 defineEmits(['decide', 'complete', 'issue', 'cancel']);
 
-const link = 'rounded text-xs font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue';
+const link =
+    'rounded py-1 text-xs font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue';
 </script>
 
 <template>
     <div
         :class="
             layout === 'row'
-                ? 'whitespace-nowrap'
-                : 'flex flex-wrap items-center justify-end gap-x-3 gap-y-2'
+                ? 'flex flex-col items-end gap-1'
+                : 'flex flex-wrap items-center justify-end gap-x-4 gap-y-2'
         "
     >
-        <template v-if="canManage && registration.status === 'pending'">
-            <button type="button" :class="[link, 'text-success']" @click="$emit('decide', registration, 'approved')">
-                Approve
-            </button>
-            <span v-if="layout === 'row'" class="px-2 text-csc-line">|</span>
-            <button type="button" :class="[link, 'text-warning']" @click="$emit('decide', registration, 'waitlisted')">
-                Waitlist
-            </button>
-            <span v-if="layout === 'row'" class="px-2 text-csc-line">|</span>
-            <button type="button" :class="[link, 'text-danger']" @click="$emit('decide', registration, 'rejected')">
-                Reject
-            </button>
-        </template>
+        <AppButton
+            v-if="canManage && registration.status === 'pending'"
+            size="sm"
+            @click="$emit('decide', registration, 'approved')"
+        >
+            Approve
+        </AppButton>
 
         <AppButton
             v-else-if="canManage && registration.status === 'approved'"
@@ -113,7 +109,7 @@ const link = 'rounded text-xs font-semibold hover:underline focus-visible:outlin
             <span v-else class="text-xs text-csc-ink-subtle">—</span>
         </template>
 
-        <span v-else class="text-xs text-csc-ink-subtle">—</span>
+        <span v-else-if="!cancellable" class="text-xs text-csc-ink-subtle">—</span>
 
         <!--
             Payment used to live here too — Record Payment, the OR number and
@@ -122,11 +118,21 @@ const link = 'rounded text-xs font-semibold hover:underline focus-visible:outlin
             the roster; leaving a second copy here would put the same fact in
             two cells of one row.
         -->
-        <template v-if="cancellable">
-            <span v-if="layout === 'row'" class="px-2 text-csc-line">|</span>
-            <button type="button" :class="[link, 'text-danger']" @click="$emit('cancel', registration)">
+        <div
+            v-if="cancellable || (canManage && registration.status === 'pending')"
+            class="flex flex-wrap items-center justify-end gap-x-3"
+        >
+            <template v-if="canManage && registration.status === 'pending'">
+                <button type="button" :class="[link, 'text-warning']" @click="$emit('decide', registration, 'waitlisted')">
+                    Waitlist
+                </button>
+                <button type="button" :class="[link, 'text-danger']" @click="$emit('decide', registration, 'rejected')">
+                    Reject
+                </button>
+            </template>
+            <button v-if="cancellable" type="button" :class="[link, 'text-danger']" @click="$emit('cancel', registration)">
                 Cancel
             </button>
-        </template>
+        </div>
     </div>
 </template>

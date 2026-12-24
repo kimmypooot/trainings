@@ -130,15 +130,15 @@ onBeforeUnmount(release);
 
 <template>
     <Teleport to="body">
-        <Transition
-            enter-active-class="transition-opacity duration-150"
-            enter-from-class="opacity-0"
-            leave-active-class="transition-opacity duration-150"
-            leave-to-class="opacity-0"
-        >
+        <!--
+            A sheet from the bottom edge on a phone, where the thumb already is
+            and the panel can use the full width; a centred dialog from `sm` up.
+            The motion is `.modal-*` in app.css.
+        -->
+        <Transition name="modal">
             <div
                 v-if="open"
-                class="fixed inset-0 z-(--z-modal) flex items-center justify-center overflow-y-auto bg-black/60 p-4"
+                class="fixed inset-0 z-(--z-modal) flex items-end justify-center overflow-y-auto bg-csc-blue-deep/60 pt-8 backdrop-blur-xs sm:items-center sm:p-4"
                 @click.self="close"
             >
                 <div
@@ -147,7 +147,7 @@ onBeforeUnmount(release);
                     aria-modal="true"
                     :aria-labelledby="title ? titleId : undefined"
                     tabindex="-1"
-                    class="my-auto flex w-full flex-col rounded-2xl bg-white shadow-2xl focus:outline-none"
+                    class="modal-panel mt-auto flex w-full flex-col rounded-t-2xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl focus:outline-none sm:my-auto sm:rounded-2xl sm:pb-0"
                     :class="[width, allowOverflow ? '' : 'max-h-[calc(100dvh-2rem)] overflow-hidden']"
                 >
                     <header

@@ -72,11 +72,11 @@ const describedBy = computed(() => {
                 :disabled="disabled"
                 :aria-invalid="error ? 'true' : undefined"
                 :aria-describedby="describedBy"
-                class="w-full appearance-none rounded-lg border bg-white py-2.5 pr-10 pl-4 text-base text-csc-ink transition-colors duration-150 focus:outline-2 focus:outline-offset-1 disabled:cursor-not-allowed disabled:bg-csc-blue-tint/50 disabled:text-csc-ink-subtle sm:text-sm"
+                class="w-full appearance-none rounded-lg border bg-white py-2.5 pr-10 pl-4 text-base text-csc-ink transition duration-150 focus:ring-4 focus:outline-2 focus:-outline-offset-1 disabled:cursor-not-allowed disabled:bg-csc-blue-tint/50 disabled:text-csc-ink-subtle sm:text-sm"
                 :class="
                     error
-                        ? 'border-danger focus:outline-danger'
-                        : 'border-csc-line hover:border-csc-blue/40 focus:border-csc-blue focus:outline-csc-blue'
+                        ? 'border-danger focus:ring-danger/12 focus:outline-danger'
+                        : 'border-csc-line hover:border-csc-blue/40 focus:border-csc-blue focus:ring-csc-blue/12 focus:outline-csc-blue'
                 "
                 @change="$emit('update:modelValue', $event.target.value)"
             >

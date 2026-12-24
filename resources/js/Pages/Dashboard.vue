@@ -124,6 +124,14 @@ const schedule = computed(() => {
     return 'Starting now';
 });
 
+// The pass's tear-off date, from the server's own "04 Mar 2027, 8:30 AM" rather
+// than a re-parse of the instant, which would follow the reader's time zone.
+const passDate = computed(() => {
+    const [day, month, year] = props.nextTraining.date.replace(',', '').split(' ');
+
+    return { day, month, year };
+});
+
 const firstName = computed(() => props.profile.first_name ?? '');
 
 // Greet by name when we have one; "Good morning," trailing a comma into nothing
@@ -303,6 +311,12 @@ const stats = computed(() => [
             </AppAlert>
 
             <!--
+                What is owed and what is next, side by side once there is room.
+                The queue is first in the markup and first on screen at every
+                width, so tabbing through the page follows the eye.
+            -->
+            <div class="grid gap-5" :class="attention.length ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''">
+            <!--
                 2b. What the participant owes.
 
                 The feed below says what happened; this says what has not. It
@@ -310,12 +324,12 @@ const stats = computed(() => [
                 common case is that this block is absent entirely — which is
                 what keeps it worth reading when it is not.
             -->
-            <AppCard v-if="attention.length" title="Needs your attention">
+            <AppCard v-if="attention.length" title="Needs your attention" class="lg:self-start">
                 <ul class="space-y-2">
                     <li v-for="item in attention" :key="item.key">
                         <Link
                             :href="item.href"
-                            class="group flex items-start gap-3 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 transition-colors duration-150 hover:border-warning/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                            class="group flex items-start gap-3 rounded-lg border border-warning/25 bg-warning-soft/60 px-3.5 py-3 transition-colors duration-150 hover:border-warning/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                         >
                             <span
                                 class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-warning"
@@ -356,95 +370,97 @@ const stats = computed(() => [
                 </ul>
             </AppCard>
 
-            <!-- 3. Next training — the hero -->
-            <AppCard v-if="nextTraining" tone="brand" :title="nextTraining.title" :subtitle="schedule">
-                <template #action>
-                    <AppBadge :status="nextTraining.status" />
-                </template>
-
-                <!--
-                    Venue, date, mode and fee on one line once there is room for
-                    one. The card sits in a max-w-7xl column, so four abreast is
-                    comfortable from lg up; below that they would be four narrow
-                    slots with a wrapping venue in the first, which is harder to
-                    read than the pairs it falls back to.
-
-                    The columns are weighted rather than equal: the other three
-                    are a date, a two-word mode and a peso figure, all of known
-                    and similar length, while a venue is free text that runs to
-                    "CSC Regional Office VIII, Palo, Leyte" and longer. Giving
-                    it double the share spends the slack where it is needed
-                    instead of leaving it at the end of three short columns.
-                -->
-                <dl class="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
-                    <div>
-                        <dt class="text-white/60">Venue</dt>
-                        <dd class="mt-0.5 font-medium text-white">{{ nextTraining.venue }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-white/60">Date</dt>
-                        <!--
-                            The countdown in the subtitle is prose and cannot
-                            carry a machine-readable value, so the instant it
-                            was computed from is published here instead.
-                        -->
-                        <dd class="mt-0.5 font-medium text-white">
-                            <time :datetime="nextTraining.starts_at">{{ nextTraining.date }}</time>
-                        </dd>
-                        <dd v-if="nextTraining.ends_at" class="mt-0.5 text-xs text-white/60">
-                            Ends {{ nextTraining.ends_at }}
-                        </dd>
-                    </div>
-                    <div v-if="nextTraining.mode_label">
-                        <dt class="text-white/60">Mode</dt>
-                        <dd class="mt-0.5 font-medium text-white">{{ nextTraining.mode_label }}</dd>
-                    </div>
-                    <div v-if="nextTraining.payment_amount !== null">
-                        <dt class="text-white/60">Training fee</dt>
-                        <dd class="mt-0.5 font-medium text-white">{{ money(nextTraining.payment_amount) }}</dd>
-                        <!--
-                            A figure on its own reads as either a receipt or a
-                            bill depending on who is looking, so it says which.
-                            Not colour-alone: both states are words first.
-                        -->
-                        <dd class="mt-0.5 text-xs" :class="nextTraining.fee_settled ? 'text-white/60' : 'text-white'">
-                            {{ nextTraining.fee_settled ? 'Settled' : 'Not yet settled' }}
-                        </dd>
-                    </div>
-                </dl>
-
-                <template #footer>
-                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-                        <AppButton :href="nextTraining.url" size="sm" on-dark icon="arrow-right">View Details</AppButton>
-                        <!--
-                            Withheld on a pending registration: a QR the scanner
-                            will refuse is worse than no button, because the
-                            participant only finds out at the door.
-                        -->
-                        <AppButton v-if="nextTraining.can_check_in" href="/my/qr" size="sm" variant="ghost" on-dark>
-                            Show QR Code
-                        </AppButton>
-                        <!--
-                            A plain anchor, not a Link: this is a file download,
-                            and Inertia would try to render the .ics as a page.
-                        -->
-                        <AppButton :href="nextTraining.calendar_url" external size="sm" variant="ghost" on-dark icon="calendar">
-                            Add to Calendar
-                        </AppButton>
+            <div class="min-w-0 space-y-5">
+            <!--
+                3. Next training, as the pass that gets you into it: the date on
+                the stub, the particulars on the ticket.
+            -->
+            <section v-if="nextTraining" class="training-pass-wrap" aria-labelledby="next-training">
+                <div class="training-pass overflow-hidden rounded-2xl bg-csc-blue text-white sm:grid sm:grid-cols-[10rem_minmax(0,1fr)]">
+                    <!-- The stub restates the date printed in full beside it. -->
+                    <div
+                        class="flex h-24 items-center justify-center gap-3 border-b-2 border-dashed border-white/30 bg-csc-blue-deep sm:h-auto sm:flex-col sm:gap-1 sm:border-r-2 sm:border-b-0"
+                        aria-hidden="true"
+                    >
+                        <span class="text-6xl leading-none font-bold tracking-tighter sm:text-7xl">{{ passDate.day }}</span>
+                        <span class="leading-tight sm:text-center">
+                            <span class="block text-xl font-semibold">{{ passDate.month }}</span>
+                            <span class="block text-sm text-white/70">{{ passDate.year }}</span>
+                        </span>
                     </div>
 
-                    <!--
-                        Said rather than merely omitted. Quick Actions below links
-                        to the same code unconditionally — it is the participant's
-                        standing code, not this training's — so silence here only
-                        routes them around the guard and leaves them to find out
-                        at the door. The sentence is the part that was missing.
-                    -->
-                    <p v-if="!nextTraining.can_check_in" class="mt-3 text-xs text-white/70">
-                        Your check-in code opens this training once the registration is approved.
-                    </p>
-                </template>
-            </AppCard>
+                    <div class="min-w-0 p-5 sm:p-6">
+                        <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                            <div class="min-w-0">
+                                <p class="text-sm font-medium text-white/75">{{ schedule }}</p>
+                                <h2 id="next-training" class="mt-0.5 text-xl leading-snug font-semibold text-balance">
+                                    {{ nextTraining.title }}
+                                </h2>
+                            </div>
+                            <AppBadge :status="nextTraining.status" />
+                        </div>
+
+                        <dl class="mt-5 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+                            <div>
+                                <dt class="text-white/65">Venue</dt>
+                                <dd class="mt-0.5 font-medium">{{ nextTraining.venue }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-white/65">Schedule</dt>
+                                <dd class="mt-0.5 font-medium">
+                                    <!-- The countdown above is prose, so the instant it
+                                         was computed from is published here instead. -->
+                                    <time :datetime="nextTraining.starts_at">{{ nextTraining.date }}</time>
+                                </dd>
+                                <dd v-if="nextTraining.ends_at" class="mt-0.5 text-xs text-white/65">
+                                    Ends {{ nextTraining.ends_at }}
+                                </dd>
+                            </div>
+                            <div v-if="nextTraining.mode_label">
+                                <dt class="text-white/65">Mode</dt>
+                                <dd class="mt-0.5 font-medium">{{ nextTraining.mode_label }}</dd>
+                            </div>
+                            <div v-if="nextTraining.payment_amount !== null">
+                                <dt class="text-white/65">Training fee</dt>
+                                <!-- A figure alone reads as a receipt or a bill
+                                     depending on who is looking, so it says which. -->
+                                <dd class="mt-0.5 font-medium">
+                                    {{ money(nextTraining.payment_amount) }}
+                                    <span class="block text-xs font-normal" :class="nextTraining.fee_settled ? 'text-white/65' : ''">
+                                        {{ nextTraining.fee_settled ? 'Settled' : 'Not yet settled' }}
+                                    </span>
+                                </dd>
+                            </div>
+                        </dl>
+
+                        <div class="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center print:hidden">
+                            <AppButton :href="nextTraining.url" size="sm" on-dark icon="arrow-forward">View Details</AppButton>
+                            <!--
+                                Withheld on a pending registration: a QR the scanner
+                                will refuse is worse than no button, because the
+                                participant only finds out at the door.
+                            -->
+                            <AppButton v-if="nextTraining.can_check_in" href="/my/qr" size="sm" variant="ghost" on-dark icon="qr">
+                                Show QR Code
+                            </AppButton>
+                            <!-- A plain anchor, not a Link: Inertia would try to
+                                 render the .ics as a page. -->
+                            <AppButton :href="nextTraining.calendar_url" external size="sm" variant="ghost" on-dark icon="calendar">
+                                Add to Calendar
+                            </AppButton>
+                        </div>
+
+                        <!--
+                            Said rather than merely omitted. Quick Actions links to
+                            the same code unconditionally, so silence here would
+                            leave a pending participant to find out at the door.
+                        -->
+                        <p v-if="!nextTraining.can_check_in" class="mt-3 text-xs text-white/75">
+                            Your check-in code opens this training once the registration is approved.
+                        </p>
+                    </div>
+                </div>
+            </section>
 
             <AppCard v-else :padded="false">
                 <AppEmptyState
@@ -470,20 +486,20 @@ const stats = computed(() => [
             <section aria-labelledby="quick-actions-heading">
                 <h2
                     id="quick-actions-heading"
-                    class="mb-3 text-sm font-semibold tracking-wide text-csc-ink-subtle uppercase"
+                    class="mb-3 text-base font-semibold tracking-tight text-csc-blue"
                 >
-                    Quick Actions
+                    Quick actions
                 </h2>
-                <ul class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <ul class="grid grid-cols-2 gap-3" :class="attention.length ? '' : 'lg:grid-cols-4'">
                     <li v-for="action in quickActions" :key="action.href">
                         <Link
                             :href="action.href"
-                            class="flex h-full min-h-24 flex-col justify-between rounded-xl border border-csc-line bg-white p-4 transition-colors duration-150 hover:border-csc-blue/40 hover:bg-csc-blue-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                            class="group flex h-full items-center gap-3 rounded-xl border border-csc-line bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-csc-blue/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                         >
-                            <span class="inline-flex size-9 items-center justify-center rounded-lg bg-csc-blue-tint text-csc-blue">
+                            <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-csc-blue-tint text-csc-blue transition-colors duration-200 group-hover:bg-csc-blue group-hover:text-white">
                                 <AppIcon :name="action.icon" />
                             </span>
-                            <span class="mt-3 block">
+                            <span class="block min-w-0">
                                 <span class="block text-sm font-semibold text-csc-ink">{{ action.label }}</span>
                                 <span class="mt-0.5 block text-xs text-csc-ink-subtle">{{ action.description }}</span>
                             </span>
@@ -491,6 +507,8 @@ const stats = computed(() => [
                     </li>
                 </ul>
             </section>
+            </div>
+            </div>
 
             <!-- 5. Recent activity -->
             <AppCard title="Recent Activity" :padded="recentActivity.length > 0">
@@ -499,23 +517,21 @@ const stats = computed(() => [
                 </template>
 
                 <!--
-                    Each event is its own tile, so a glance over the dashboard
-                    reads as a set of things that happened, not a sequence. The
-                    tiles sit in a two-up grid and borrow the quick-action card
-                    treatment — soft border, tinted hover, and a title + time
-                    on the right of the semantic icon tile.
+                    Two abreast, unboxed: the coloured icon already separates
+                    one event from the next, and a border round each made a
+                    history read as eight more things to act on.
                 -->
                 <div v-if="recentActivity.length" class="space-y-8">
                     <section v-for="group in activityGroups" :key="group.label">
-                        <h3 class="mb-4 text-2xs font-semibold tracking-wider text-csc-ink-subtle uppercase">
+                        <h3 class="mb-3 text-sm font-medium text-csc-ink-subtle">
                             {{ group.label }}
                         </h3>
 
-                        <ul class="grid gap-4 sm:grid-cols-2">
+                        <ul class="-mx-3 grid gap-x-4 gap-y-1 sm:grid-cols-2">
                             <li v-for="entry in group.entries" :key="entry.id">
                                 <Link
                                     :href="entry.url"
-                                    class="group flex h-full items-start gap-4 rounded-xl border border-csc-line bg-white p-4 transition-colors duration-150 hover:border-csc-blue/40 hover:bg-csc-blue-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                    class="group flex h-full items-start gap-4 rounded-xl p-3 transition-colors duration-150 hover:bg-csc-blue-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                                 >
                                     <span
                                         class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg"
@@ -566,13 +582,11 @@ const stats = computed(() => [
 
             <!-- 6. Summary counts — navigational, deliberately last -->
             <!--
-                Two abreast on a phone, four once there is a row for them —
-                the same rhythm as Quick Actions directly above, which is four
-                tiles of the same size making the same promise. Below ~26rem
-                even two are ~90px columns carrying a text-3xl figure and a
-                label, and the label is what breaks first, so they stack.
+                Two abreast on a phone, four once there is a row for them. The
+                tile stacks its icon above the figure when it is this narrow, so
+                both columns hold at 320px.
             -->
-            <div class="grid grid-cols-1 gap-3 min-[26rem]:grid-cols-2 lg:grid-cols-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <AppStatTile
                     v-for="stat in stats"
                     :key="stat.label"

@@ -43,7 +43,7 @@ const link =
 </script>
 
 <template>
-    <div :class="layout === 'row' ? 'min-w-52 space-y-1.5' : 'space-y-2'">
+    <div :class="layout === 'row' ? 'min-w-44 space-y-1.5' : 'space-y-2'">
         <AppBadge :status="badge" :label="payment.state_label" />
 
         <!-- Paid: the receipt, which is what anyone asking is asking about. -->

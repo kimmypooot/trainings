@@ -80,25 +80,21 @@ const tones = {
     brand: {
         chip: 'bg-csc-blue-tint text-csc-blue',
         value: 'text-csc-blue',
-        rule: 'from-csc-blue',
         stroke: 'var(--color-chart-1)',
     },
     success: {
         chip: 'bg-success-soft text-success',
         value: 'text-success',
-        rule: 'from-success',
         stroke: 'var(--color-success)',
     },
     warning: {
         chip: 'bg-warning-soft text-warning',
         value: 'text-warning',
-        rule: 'from-warning',
         stroke: 'var(--color-warning)',
     },
     danger: {
         chip: 'bg-danger-soft text-danger',
         value: 'text-danger',
-        rule: 'from-danger',
         stroke: 'var(--color-danger)',
     },
 };
@@ -114,20 +110,18 @@ const tag = computed(() => {
 });
 
 /*
- * The hover lift is on every tile, interactive or not — it is the card's own
- * material, not an affordance. What an interactive tile adds is the border
- * picking up the brand on hover and a focus ring, which is the pair the
- * quick-action tiles and AppStat already used, so a participant meets one
- * response to "this can be pressed" across the dashboard.
+ * Only an interactive tile responds to the pointer: it lifts, its border picks
+ * up the brand, and it takes a focus ring. A plain tile stays put, so movement
+ * under the cursor always means "this can be pressed".
  *
  * `text-left` is not cosmetic: a <button> centres its content in every
  * browser, so without it a pressable tile would set its figure and label to
  * the middle while the plain tiles beside it stayed ranged left.
  */
 const shell = computed(() => [
-    'relative overflow-hidden rounded-xl border border-csc-line bg-white p-4 transition-shadow duration-150 hover:shadow-sm sm:p-5',
+    'relative overflow-hidden rounded-xl border border-csc-line bg-white p-4 shadow-sm transition duration-200 sm:p-5',
     interactive.value
-        ? 'block w-full text-left transition-colors hover:border-csc-blue/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue'
+        ? 'block w-full text-left hover:-translate-y-0.5 hover:shadow-md hover:border-csc-blue/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue'
         : '',
 ]);
 
@@ -165,13 +159,6 @@ const sparkPath = computed(() => {
         :type="action && !href ? 'button' : undefined"
         :class="shell"
     >
-        <!-- A hairline of tone across the top edge — the accent, kept small. -->
-        <span
-            class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r to-transparent"
-            :class="skin.rule"
-            aria-hidden="true"
-        />
-
         <!--
             The icon sits beside the figure from `sm` up and above it below.
 
@@ -184,14 +171,18 @@ const sparkPath = computed(() => {
             wrong one, on a revenue tile. Captions in the same column broke to
             one word per line. Stacking gives the figure the tile's full width
             where width is scarce and changes nothing where it is not.
+
+            From `sm` it wraps the same way, but only when the figure and the
+            chip do not both fit: a peso amount in a four-up row beside the
+            sidebar still ran underneath its icon.
         -->
-        <div class="flex flex-col-reverse items-start gap-2 sm:flex-row sm:justify-between sm:gap-3">
+        <div class="flex flex-col-reverse items-start gap-2 sm:flex-row sm:flex-wrap-reverse sm:items-end sm:gap-3">
             <!--
                 `w-full` as well as `min-w-0`: stacked, a flex child sizes to
                 its content, so without it the column would be as wide as the
                 longest caption and overflow the card again rather than wrap.
             -->
-            <div class="w-full min-w-0">
+            <div class="w-full min-w-0 sm:w-auto sm:min-w-min sm:flex-1">
                 <!--
                     Proportional figures, deliberately: tabular-nums gives every
                     digit the width of a zero, which makes a short number look
@@ -225,7 +216,7 @@ const sparkPath = computed(() => {
 
             <span
                 v-if="icon"
-                class="grid size-9 shrink-0 place-items-center rounded-lg"
+                class="grid size-10 shrink-0 place-items-center rounded-lg"
                 :class="skin.chip"
                 aria-hidden="true"
             >
@@ -235,16 +226,17 @@ const sparkPath = computed(() => {
 
         <svg
             v-if="sparkPath"
-            class="mt-3 block h-6 w-full"
+            class="wipe-in mt-3 block h-8 w-full"
             viewBox="0 0 100 24"
             preserveAspectRatio="none"
             aria-hidden="true"
         >
+            <path :d="`${sparkPath}L100 24L0 24Z`" :fill="skin.stroke" fill-opacity="0.1" />
             <path
                 :d="sparkPath"
                 fill="none"
                 :stroke="skin.stroke"
-                stroke-width="1.5"
+                stroke-width="2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 vector-effect="non-scaling-stroke"

@@ -104,7 +104,7 @@ const signInInstead = () => {
                     class="mt-4"
                     block
                     :disabled="deciding"
-                    icon="arrow-right"
+                    icon="arrow-forward"
                     @click="signInInstead"
                 >
                     Take me to sign in

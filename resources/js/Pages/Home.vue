@@ -8,6 +8,7 @@ import AppBrandBackdrop from '@/Components/AppBrandBackdrop.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import AppInput from '@/Components/AppInput.vue';
+import AppRibbon from '@/Components/AppRibbon.vue';
 import AppSelect from '@/Components/AppSelect.vue';
 import HeroPhotoStack from '@/Components/HeroPhotoStack.vue';
 import ProgramCard from '@/Components/ProgramCard.vue';
@@ -47,40 +48,42 @@ const seals = [
 ];
 
 /*
- * Each feature is a whole-card link.
+ * What an account does, in the order it happens.
  *
- * Three of the four need an account and so land on sign-in, and the card now
- * says which those are. It used to be silent about it: a visitor tapping "Your
- * Certificates" from a page whose whole pitch is "everything in one account"
- * got a login form, with no way to have known that was coming and nothing to
- * distinguish it from a dead end.
+ * These are a real sequence: each step only becomes possible after the one
+ * before it, which is why they are an ordered list on a line rather than four
+ * unrelated tiles.
+ *
+ * Three of the four need an account and so land on sign-in, and each says so.
+ * A visitor tapping "Collect your certificate" would otherwise get a login form
+ * with no way to have known that was coming.
  */
-const features = [
+const steps = [
     {
-        title: 'Register for Trainings',
-        description: 'Browse the programs offered by the CSC and sign up online while slots last.',
-        path: 'M4 6h16M4 12h16M4 18h10',
+        title: 'Create your profile',
+        description: 'Your name, agency and position, entered once and used on every record after.',
+        icon: 'user',
         href: '/register',
         requiresAccount: false,
     },
     {
-        title: 'Your Certificates',
-        description: 'View and download the certificate for every training you complete.',
-        path: 'M5 12.5l4.5 4.5L19 7.5',
+        title: 'Register for a training',
+        description: 'Pick a program from the calendar and reserve your slot while it is open.',
+        icon: 'calendar',
         href: '/login',
         requiresAccount: true,
     },
     {
-        title: 'Event QR Code',
-        description: 'Get a personal QR code for fast check-in at large CSC events.',
-        path: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2z',
+        title: 'Check in with your QR code',
+        description: 'Show your personal code at the door. No sign-in sheet to queue for.',
+        icon: 'qr',
         href: '/login',
         requiresAccount: true,
     },
     {
-        title: 'Your Profile',
-        description: 'Keep your details and training history current in one account.',
-        path: 'M4.5 20a7.5 7.5 0 0 1 15 0M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7',
+        title: 'Collect your certificate',
+        description: 'Download it when it is released, with a code anyone can verify.',
+        icon: 'certificate',
         href: '/login',
         requiresAccount: true,
     },
@@ -349,7 +352,7 @@ const pages = computed(() => {
             <AppBrandBackdrop priority />
 
             <!--
-                flex-1 pushes the wave to the very bottom so the hero reads as
+                flex-1 pushes the ribbon to the very bottom so the hero reads as
                 one full viewport page. The copy is top-aligned (justify-start)
                 with only a small pad so it clears the sticky header comfortably;
                 the generous top padding that used to sit here pushed the block
@@ -365,7 +368,7 @@ const pages = computed(() => {
                 needs a short measure, not a full-width one.
             -->
             <div
-                class="relative mx-auto flex w-full flex-1 flex-col justify-start px-4 pt-14 pb-16 sm:px-6 sm:pt-22 sm:pb-16 lg:px-8"
+                class="relative mx-auto flex w-full flex-1 flex-col justify-start px-4 pt-14 pb-24 sm:px-6 sm:pt-20 sm:pb-28 lg:px-8"
                 :class="showPhotos ? 'max-w-7xl' : 'max-w-4xl'"
             >
                 <!--
@@ -390,13 +393,13 @@ const pages = computed(() => {
                                 :src="seal.src"
                                 :alt="seal.alt"
                                 decoding="async"
-                                class="h-14 w-auto drop-shadow-md sm:h-20"
+                                class="h-12 w-auto drop-shadow-md sm:h-16"
                             />
                         </div>
 
                         <h1 class="text-3xl leading-tight font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">
                             {{ office.short_name }} Training Information
-                            <span class="block font-semibold text-white/85">System</span>
+                            System
                         </h1>
 
                         <p
@@ -461,7 +464,7 @@ const pages = computed(() => {
                         And below `lg` they are not drawn at all. The stack is
                         `aspect-4/5 w-full max-w-sm`, so on any phone wider than
                         384px it is a 480px block — half a viewport of
-                        decoration between the call to action and the wave, on
+                        decoration between the call to action and the ribbon, on
                         the screen with the least room for it. It exists to be
                         the right-hand column of a two-column composition, and
                         below `lg` there is no such composition: the grid
@@ -485,19 +488,8 @@ const pages = computed(() => {
                 </div>
             </div>
 
-            <!-- Wave divider into the next section -->
-            <div class="pointer-events-none relative h-10 overflow-hidden">
-                <svg
-                    viewBox="0 0 1440 40"
-                    preserveAspectRatio="none"
-                    class="absolute inset-0 size-full fill-csc-blue-tint"
-                    aria-hidden="true"
-                >
-                    <path
-                        d="M0 40L60 36C120 32 240 20 360 18C480 16 600 24 720 28C840 32 960 30 1080 24C1200 20 1320 24 1380 28L1440 32V40H0Z"
-                    />
-                </svg>
-            </div>
+            <!-- The seal's ribbon, handing over to the calendar below -->
+            <AppRibbon surface="fill-white" class="relative -mt-20 -mb-px h-28 sm:h-44" />
         </section>
 
         <!--
@@ -510,25 +502,18 @@ const pages = computed(() => {
         -->
         <section id="upcoming" class="bg-white py-14 sm:py-20 lg:py-24">
             <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                <div class="mx-auto max-w-2xl text-center">
-                    <!-- Small red eyebrow keeps this the single red accent of the block -->
-                    <p class="inline-flex items-center gap-3 text-xs font-semibold tracking-widest text-csc-red-ink uppercase">
-                        <span class="h-px w-8 bg-csc-red-ink" aria-hidden="true"></span>
-                        Training calendar
-                        <span class="h-px w-8 bg-csc-red-ink" aria-hidden="true"></span>
-                    </p>
-                    <h2 class="mt-4 text-3xl font-semibold tracking-tight text-balance text-csc-blue sm:text-4xl">
+                <div class="max-w-2xl">
+                    <h2 class="text-3xl font-semibold tracking-tight text-balance text-csc-blue sm:text-4xl">
                         Programs we are offering
                     </h2>
                     <p class="mt-4 text-base leading-relaxed text-pretty text-csc-ink-muted">
-                        Every program currently on the Regional Office calendar — including those whose
-                        registration has not opened yet, and those already full. Each card shows where it
-                        stands.
+                        Every program on the Regional Office calendar, including those whose registration has
+                        not opened yet and those already full. Each card shows where it stands.
                     </p>
                 </div>
 
                 <!-- Filters -->
-                <div class="mt-10 rounded-2xl border border-csc-line bg-csc-blue-tint p-5 sm:mt-12 sm:p-6">
+                <div class="mt-8 rounded-2xl bg-csc-blue-tint p-5 sm:mt-10 sm:p-6">
                     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <AppInput
                             v-model="search"
@@ -818,79 +803,61 @@ const pages = computed(() => {
         -->
         <section id="features" class="bg-csc-blue-tint py-14 sm:py-20 lg:py-24">
             <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                <div class="mx-auto max-w-2xl text-center">
+                <div class="max-w-3xl">
                     <h2 class="text-3xl font-semibold tracking-tight text-balance text-csc-blue sm:text-4xl">
-                        Everything you need in one account
+                        From sign-up to certificate, in one account
                     </h2>
                     <p class="mt-4 text-base leading-relaxed text-pretty text-csc-ink-muted">
-                        From signing up for a program to downloading the certificate that proves you finished it.
+                        One account carries you through every CSC training you attend.
                     </p>
                 </div>
 
-                <div class="mt-10 grid gap-6 sm:mt-14 sm:grid-cols-2 lg:grid-cols-4">
-                    <Link
-                        v-for="feature in features"
-                        :key="feature.title"
-                        :href="feature.href"
-                        class="group relative flex flex-col overflow-hidden rounded-xl border border-csc-line bg-white p-7 transition-shadow duration-200 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                    >
-                        <span
-                            class="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-csc-red transition-transform duration-200 group-hover:scale-x-100"
-                            aria-hidden="true"
-                        />
+                <div class="relative mt-12 sm:mt-16">
+                    <!--
+                        The line the steps sit on. Only where they are in one
+                        row: in two columns it would join step two to step three
+                        across a line break, which is not a path anyone can read.
+                    -->
+                    <span
+                        class="journey-line absolute top-7 right-[calc(25%-1.5rem)] left-0 hidden h-0.5 bg-csc-blue/25 lg:block"
+                        aria-hidden="true"
+                    />
 
-                        <span class="inline-flex size-12 items-center justify-center rounded-full bg-csc-blue">
-                            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path :d="feature.path" />
-                            </svg>
-                        </span>
+                    <ol class="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+                        <li v-for="step in steps" :key="step.title" class="relative">
+                            <Link
+                                :href="step.href"
+                                class="group flex gap-5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-csc-blue sm:block"
+                            >
+                                <span
+                                    class="grid size-14 shrink-0 place-items-center rounded-full bg-csc-blue text-white shadow-md ring-8 ring-csc-blue-tint transition-colors duration-200 group-hover:bg-csc-red-ink"
+                                >
+                                    <AppIcon :name="step.icon" size="lg" />
+                                </span>
 
-                        <h3 class="mt-5 text-lg font-semibold text-csc-blue">{{ feature.title }}</h3>
-                        <p class="mt-2 text-sm leading-relaxed text-csc-ink-muted">{{ feature.description }}</p>
-
-                        <!--
-                            Visible at rest, not on hover: it is a precondition,
-                            and a precondition a visitor only discovers after
-                            clicking has not been disclosed. It also joins the
-                            card's accessible name, so the link announces as
-                            "Your Certificates … Sign in required" rather than
-                            promising a page it will not open.
-                        -->
-                        <span
-                            v-if="feature.requiresAccount"
-                            class="mt-4 inline-flex w-fit items-center gap-1.5 rounded-full bg-csc-blue-tint px-2.5 py-1 text-2xs font-semibold tracking-wide text-csc-blue uppercase"
-                        >
-                            <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                                <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
-                                <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" stroke-linecap="round" />
-                            </svg>
-                            Sign in required
-                        </span>
-
-                        <!--
-                            Visible at rest, not revealed on hover.
-
-                            It was `opacity-0 group-hover:opacity-100`, which on
-                            a touch screen never fires — so a phone paid the
-                            `pt-5` of layout for a row it could never be shown,
-                            four cards in a column. Hover now moves the arrow
-                            instead of conjuring the label, which is an
-                            enhancement rather than the disclosure itself;
-                            `ProgramCard` reads the same way, so the two kinds of
-                            card on this page agree about what a card promises.
-                        -->
-                        <span
-                            class="mt-auto inline-flex items-center gap-1 pt-5 text-sm font-semibold text-csc-blue"
-                            aria-hidden="true"
-                        >
-                            Learn more
-                            <AppIcon
-                                name="arrow-forward"
-                                size="sm"
-                                class="transition-transform duration-200 group-hover:translate-x-1"
-                            />
-                        </span>
-                    </Link>
+                                <div class="sm:mt-6">
+                                    <h3 class="text-lg font-semibold text-csc-blue underline-offset-4 group-hover:underline">
+                                        {{ step.title }}
+                                    </h3>
+                                    <p class="mt-2 text-sm leading-relaxed text-pretty text-csc-ink-muted">
+                                        {{ step.description }}
+                                    </p>
+                                    <!--
+                                        Visible at rest, not on hover: a
+                                        precondition a visitor only discovers
+                                        after clicking has not been disclosed.
+                                    -->
+                                    <span
+                                        v-if="step.requiresAccount"
+                                        class="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-csc-ink-subtle"
+                                    >
+                                        <AppIcon name="lock" size="sm" />
+                                        Sign in required
+                                    </span>
+                                </div>
+                            </Link>
+                        </li>
+                    </ol>
                 </div>
             </div>
         </section>
@@ -912,12 +879,9 @@ const pages = computed(() => {
         -->
         <section id="about" class="bg-white py-14 sm:py-20 lg:py-24">
             <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                <div class="mx-auto max-w-3xl">
-                    <p class="inline-flex items-center gap-3 text-xs font-semibold tracking-widest text-csc-red-ink uppercase">
-                        <span class="h-px w-8 bg-csc-red-ink" aria-hidden="true"></span>
-                        About TRAINS
-                    </p>
-                    <h2 class="mt-4 text-3xl font-semibold tracking-tight text-balance text-csc-blue sm:text-4xl">
+                <div class="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-20">
+                <div class="max-w-3xl">
+                    <h2 class="text-3xl font-semibold tracking-tight text-balance text-csc-blue sm:text-4xl">
                         The Commission’s training records, in one place
                     </h2>
                     <div class="mt-6 space-y-4 text-base leading-relaxed text-pretty text-csc-ink-muted">
@@ -947,6 +911,43 @@ const pages = computed(() => {
                         <AppButton href="/#upcoming" variant="ghost">See the training calendar</AppButton>
                         <AppButton href="/#contact" variant="ghost">Contact the office</AppButton>
                     </div>
+                </div>
+
+                <!--
+                    A drawing of a certificate, plainly a drawing: bars for the
+                    body copy and no name, number or signature on it, so nobody
+                    can take it for a record. What it is for is the button.
+                -->
+                <div class="relative mx-auto w-full max-w-md">
+                    <div class="overflow-hidden rounded-2xl border border-csc-line bg-white shadow-xl">
+                        <div class="relative h-24 bg-csc-blue">
+                            <AppRibbon surface="fill-white" class="absolute inset-x-0 -bottom-px h-16" />
+                        </div>
+                        <div class="px-8 pb-8 text-center">
+                            <img
+                                src="/images/csc-logo-256.png"
+                                alt=""
+                                loading="lazy"
+                                class="mx-auto h-16 w-auto"
+                            />
+                            <div class="mt-6 space-y-3" aria-hidden="true">
+                                <span class="mx-auto block h-3 w-3/5 rounded-full bg-csc-blue/25" />
+                                <span class="mx-auto block h-2 w-4/5 rounded-full bg-csc-line" />
+                                <span class="mx-auto block h-2 w-2/3 rounded-full bg-csc-line" />
+                            </div>
+                            <div class="mt-7 flex items-center gap-4 rounded-xl bg-csc-blue-tint p-4 text-left">
+                                <AppIcon name="qr" size="lg" class="shrink-0 text-csc-blue" />
+                                <p class="text-sm leading-snug text-csc-ink-muted">
+                                    <span class="block font-semibold text-csc-ink">Holding a certificate?</span>
+                                    Check that it is genuine with the code under its QR.
+                                </p>
+                            </div>
+                            <AppButton href="/verify" block icon="arrow-forward" class="mt-4">
+                                Verify a certificate
+                            </AppButton>
+                        </div>
+                    </div>
+                </div>
                 </div>
             </div>
         </section>
