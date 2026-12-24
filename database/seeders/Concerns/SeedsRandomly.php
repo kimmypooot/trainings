@@ -19,6 +19,10 @@ trait SeedsRandomly
     {
         $seed = (int) (env($env) ?: random_int(1, 999999));
 
+        // A discarded Faker generator reseeds the shared stream at random when
+        // PHP destroys it. Do that now, or it can happen after the seed below.
+        gc_collect_cycles();
+
         fake()->seed($seed);
 
         // Seeding the generator rewinds the number stream but not Faker's

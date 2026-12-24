@@ -6,8 +6,10 @@ use App\Enums\Role;
 use App\Models\Profile;
 use App\Models\User;
 use Database\Seeders\SampleUsersSeeder;
+use Faker\Factory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use ReflectionMethod;
 use Tests\TestCase;
 
 class SampleUsersSeederTest extends TestCase
@@ -56,6 +58,31 @@ class SampleUsersSeederTest extends TestCase
         ])->assertRedirect();
 
         $this->assertAuthenticatedAs($user);
+    }
+
+    /**
+     * Faker reseeds the shared stream when a generator is destroyed, and the
+     * ones earlier tests leave behind are destroyed whenever PHP gets to it.
+     */
+    public function test_a_discarded_faker_generator_does_not_undo_the_seed(): void
+    {
+        $applySeed = new ReflectionMethod(SampleUsersSeeder::class, 'applySeed');
+        $seeder = new SampleUsersSeeder;
+
+        putenv('SAMPLE_USERS_SEED=4242');
+
+        try {
+            $applySeed->invoke($seeder, 'SAMPLE_USERS_SEED');
+            $expected = fake()->numberBetween(1, 1_000_000);
+
+            Factory::create();
+            $applySeed->invoke($seeder, 'SAMPLE_USERS_SEED');
+            gc_collect_cycles();
+
+            $this->assertSame($expected, fake()->numberBetween(1, 1_000_000));
+        } finally {
+            putenv('SAMPLE_USERS_SEED');
+        }
     }
 
     public function test_the_faker_seed_makes_a_run_reproducible(): void
