@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\RegistrationStatus;
 use App\Enums\RequestStatus;
 use App\Enums\Role;
+use App\Models\ActivityLog;
 use App\Models\Agency;
 use App\Models\Attendance;
 use App\Models\CancellationRequest;
@@ -19,6 +20,7 @@ use App\Models\User;
 use App\Support\AttendanceService;
 use App\Support\CancellationRequestService;
 use App\Support\CertificateService;
+use App\Support\ImisProfile;
 use App\Support\OwnRecord;
 use App\Support\PaymentService;
 use App\Support\ProfileService;
@@ -112,6 +114,33 @@ class StaffAsParticipantTest extends TestCase
             $this->actingAs($user)->get(route('profile.complete'))->assertOk()
                 ->assertInertia(fn ($page) => $page->where('prefill', []));
         }
+    }
+
+    public function test_a_promotion_in_imis_reaches_a_saved_profile_and_leaves_personal_details_alone(): void
+    {
+        $user = $this->staff();
+        $user->forceFill(['imis_user_id' => 7])->save();
+        $user->profile->update([
+            'position_title' => 'CLERK', 'salary_grade' => 'SG 6', 'position_level' => '1st Level',
+            'employment_status' => 'Temporary', 'mobile_number' => '09990000000',
+        ]);
+        $this->imisAnswers([
+            'position' => 'HR Specialist II', 'salary_grade' => 16, 'position_level' => 'second', 'employment_status' => null,
+            'mobile_no' => '09171234567',
+        ]);
+
+        ImisProfile::refreshPost($user);
+        ImisProfile::refreshPost($user->fresh());
+
+        $profile = $user->profile->fresh();
+        $this->assertSame(['HR SPECIALIST II', 'SG 16'], [$profile->position_title, $profile->salary_grade]);
+        // IMIS cannot say which second level it is, and holds no status: both stay as they were.
+        $this->assertSame(['1st Level', 'Temporary', '09990000000'], [$profile->position_level, $profile->employment_status, $profile->mobile_number]);
+
+        // One entry, for the change and not for the sign-in after it, without the grade's value.
+        $log = ActivityLog::where('action', 'participant.profile_updated')->sole();
+        $this->assertEqualsCanonicalizing(['position_title', 'salary_grade'], $log->properties['changed']);
+        $this->assertStringNotContainsString('SG 16', json_encode($log->properties));
     }
 
     public function test_only_an_employee_linked_to_imis_is_looked_up(): void

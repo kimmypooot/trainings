@@ -33,9 +33,6 @@ class ImisProfile
             return [];
         }
 
-        // Job order and contract of service workers hold no graded post.
-        $noGrade = in_array($imis['employment_status'] ?? null, ['job_order', 'contract_of_service'], true) ? 'Not Applicable' : null;
-
         $form = [
             'first_name' => $imis['first_name'] ?? null,
             'middle_name' => $imis['middle_name'] ?? null,
@@ -46,12 +43,7 @@ class ImisProfile
             'is_pwd' => ($imis['is_pwd'] ?? null) === true ? 'Yes' : null,
             'civil_status' => self::oneOf(ProfileOptions::civilStatuses(), $imis['civil_status'] ?? null),
             'mobile_number' => self::mobile($imis['mobile_no'] ?? null),
-            'position_title' => $imis['position'] ?? null,
-            'salary_grade' => $noGrade ?? self::oneOf(ProfileOptions::salaryGrades(), 'SG '.($imis['salary_grade'] ?? '')),
-            // IMIS says "second level" without saying whether the post supervises; only heading an office settles it.
-            'position_level' => $noGrade ?? self::LEVELS[$imis['position_level'] ?? '']
-                ?? (($imis['heads_office'] ?? false) ? '2nd Level (Supervisory)' : null),
-            'employment_status' => self::STATUSES[$imis['employment_status'] ?? ''] ?? null,
+            ...self::post($imis),
             // A field office's own address, never the regional office's in its place.
             'organization_address' => ($imis['office_type'] ?? null) === 'regional_support_unit'
                 ? config('office.address')
@@ -61,6 +53,69 @@ class ImisProfile
         ];
 
         return array_filter($form, fn ($value) => filled($value));
+    }
+
+    /**
+     * Bring a saved profile's post up to date, at each IMIS sign-in: a
+     * promotion or new appointment is HR's to record, not the person's to
+     * retype. Personal details stay as the person gave them, and anything IMIS
+     * does not know is left alone.
+     */
+    public static function refreshPost(User $user): void
+    {
+        $profile = $user->profile;
+        $imis = $profile === null || $user->imis_user_id === null ? null : ImisDirectory::profile($user->imis_user_id);
+
+        if ($imis === null) {
+            return;
+        }
+
+        $post = array_filter(self::post($imis), fn ($value) => filled($value));
+
+        if (isset($post['position_title'])) {
+            // As ProfileService::save() stores it.
+            $post['position_title'] = mb_strtoupper($post['position_title']);
+        }
+
+        $before = $profile->only(array_keys($post));
+        $changed = array_keys(array_diff_assoc($post, $before));
+
+        if ($changed === []) {
+            return;
+        }
+
+        $profile->forceFill($post)->save();
+
+        // Values only for what the staff edit of a profile also shows; the salary grade is named, not copied.
+        $shown = array_flip(array_intersect($changed, ['position_title', 'employment_status']));
+
+        ActivityLogger::record(
+            'participant.profile_updated',
+            $user,
+            sprintf("%s's profile updated from IMIS: %s.", $user->name, implode(', ', $changed)),
+            ['changed' => $changed, 'from' => array_intersect_key($before, $shown), 'to' => array_intersect_key($post, $shown)],
+        );
+    }
+
+    /**
+     * What HR records about the person's post, in the form's own terms.
+     *
+     * @param  array<string, mixed>  $imis
+     * @return array{position_title: string|null, salary_grade: string|null, position_level: string|null, employment_status: string|null}
+     */
+    private static function post(array $imis): array
+    {
+        // Job order and contract of service workers hold no graded post.
+        $noGrade = in_array($imis['employment_status'] ?? null, ['job_order', 'contract_of_service'], true) ? 'Not Applicable' : null;
+
+        return [
+            'position_title' => $imis['position'] ?? null,
+            'salary_grade' => $noGrade ?? self::oneOf(ProfileOptions::salaryGrades(), 'SG '.($imis['salary_grade'] ?? '')),
+            // IMIS says "second level" without saying whether the post supervises; only heading an office settles it.
+            'position_level' => $noGrade ?? self::LEVELS[$imis['position_level'] ?? '']
+                ?? (($imis['heads_office'] ?? false) ? '2nd Level (Supervisory)' : null),
+            'employment_status' => self::STATUSES[$imis['employment_status'] ?? ''] ?? null,
+        ];
     }
 
     /**

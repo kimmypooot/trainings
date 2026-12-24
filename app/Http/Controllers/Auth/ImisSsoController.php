@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\ActingFieldOffice;
 use App\Support\ActivityLogger;
 use App\Support\GoogleAvatarFetcher;
+use App\Support\ImisProfile;
 use App\Support\ImisStaff;
 use App\Support\ImisStaffSync;
 use Illuminate\Http\RedirectResponse;
@@ -148,6 +149,9 @@ class ImisSsoController extends Controller
         }
 
         $this->importPhoto($user, $imis);
+
+        // Never a reason to fail the sign-in.
+        rescue(fn () => ImisProfile::refreshPost($user));
 
         Auth::login($user);
         $request->session()->regenerate();

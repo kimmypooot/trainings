@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\PaymentMethod;
 use App\Enums\PhysicalOrRequestStatus;
 use App\Enums\RefundStatus;
+use App\Models\FieldOffice;
 use App\Models\Payment;
 use App\Models\PaymentSetting;
 use App\Models\PhysicalOrRequest;
@@ -56,6 +57,7 @@ class PaymentController extends Controller
         $bankSetting = PaymentSetting::current();
 
         return Inertia::render('My/Payments', [
+            'pay_at' => FieldOffice::payingOfficeName($request->user()->profile?->fieldOffice),
             'payment_settings' => [
                 'bank_name' => $bankSetting->bank_name,
                 'account_name' => $bankSetting->account_name,

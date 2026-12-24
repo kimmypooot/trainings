@@ -142,8 +142,12 @@ const sections = [
                 body: 'The Payments page shows every fee still owed, what is waiting on CSC, and what has been confirmed. The deposit account to pay into is shown on that page — always read it there rather than reusing an account number from an old message.',
             },
             {
+                heading: 'Paying in person',
+                body: `You can also pay at the CSC field office that looks after your agency; other field offices cannot record your payment. If you are outside ${officeRegion}, pay through the Human Resource Division (HRD). The Payments page names the office for you, and once it records your payment you do not need to send proof.`,
+            },
+            {
                 heading: 'Send your proof of payment',
-                body: 'After paying, use Record Payment and attach a photo or PDF of the deposit slip or transfer. Make sure the amount, date and reference number are all readable — a blurry or cropped photo is the most common reason a payment is returned.',
+                body: 'After a deposit or transfer, use Record Payment and attach a photo or PDF of the deposit slip or transfer. Make sure the amount, date and reference number are all readable — a blurry or cropped photo is the most common reason a payment is returned.',
             },
             {
                 heading: 'Wait for verification',

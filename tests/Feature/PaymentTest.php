@@ -1518,6 +1518,22 @@ class PaymentTest extends TestCase
         $this->assertSame(1, Payment::count());
     }
 
+    public function test_participants_are_told_the_one_office_that_can_take_their_payment(): void
+    {
+        $participant = $this->participant();
+        $payAt = fn () => $this->actingAs($participant->fresh())->get('/my/payments')->assertOk()->inertiaProps('pay_at');
+
+        $office = FieldOffice::where('type', 'field_office')->firstOrFail();
+        $participant->profile->update(['field_office_id' => $office->getKey()]);
+        $this->assertStringContainsString($office->name, $payAt());
+
+        // Outside the region, or filed under no office yet: HRD.
+        foreach ([FieldOffice::where('type', 'division')->firstOrFail()->getKey(), null] as $outside) {
+            $participant->profile->update(['field_office_id' => $outside]);
+            $this->assertStringContainsString('Human Resource Division', $payAt());
+        }
+    }
+
     public function test_a_settled_registration_cannot_be_charged_twice(): void
     {
         $registration = $this->paidRegistration($this->participant());

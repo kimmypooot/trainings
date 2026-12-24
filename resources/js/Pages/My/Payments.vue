@@ -27,6 +27,8 @@ const props = defineProps({
     physical_or_settings: { type: Object, default: null },
     physical_or_pipeline: { type: Array, default: () => [] },
     payment_settings: { type: Object, default: null },
+    // The one office that can take this participant's payment in person.
+    pay_at: { type: String, required: true },
 });
 
 // The issuing office, for the refund notice that tells a participant where to
@@ -435,6 +437,10 @@ const submitPhysicalOr = () =>
                 </section>
 
                 <AppCard title="Awaiting Payment">
+                    <p class="mb-5 border-b border-csc-line pb-4 text-sm leading-relaxed text-csc-ink-muted">
+                        Paying in person? Go to <strong class="font-semibold text-csc-ink">{{ pay_at }}</strong
+                        >. Other field offices cannot record your payment.
+                    </p>
                     <ul class="divide-y divide-csc-line">
                         <li
                             v-for="item in awaitingPayment"

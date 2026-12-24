@@ -53,6 +53,18 @@ class FieldOffice extends Model
         return $query->where('is_active', true);
     }
 
+    /**
+     * Where a participant pays in person: the office that looks after them,
+     * the only field office able to record it (HRD can for anyone). Anyone outside the
+     * region, or not yet filed under an office, pays at HRD.
+     */
+    public static function payingOfficeName(?self $office): string
+    {
+        return $office === null || $office->type === 'division'
+            ? 'the Human Resource Division (HRD), '.config('office.name')
+            : 'the '.$office->name;
+    }
+
     public function typeLabel(): string
     {
         return self::TYPES[$this->type] ?? $this->type;

@@ -30,6 +30,15 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
                     We do not receive your Google password.
                 </li>
                 <li>
+                    <strong>CSC employee data from IMIS:</strong> if you work for the Commission and sign in through its
+                    Integrated Management Information System (IMIS), we receive your name, official email address,
+                    office, position, role in TRAINS, and profile photo. To save you retyping them, we also ask IMIS for
+                    your date of birth, sex, civil status, mobile number, city and province, employment status, salary
+                    grade, position level, and, where recorded, your status as a person with disability. These fill in
+                    your participant profile form, and are saved only after you have checked and submitted it. We do
+                    not receive your government ID numbers, pay, or house address.
+                </li>
+                <li>
                     <strong>Employer and location data:</strong> your agency, sector, and workplace region, province,
                     and city or municipality. These decide which CSC field office serves you and, for participants
                     based outside this office's region, whether a physical copy of an official receipt may be
@@ -76,6 +85,10 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
                 agency-level reports, administer accounts, and comply with legal obligations. We do not sell personal
                 data, and we do not use it for advertising.
             </p>
+            <p>
+                If you are a CSC employee with a saved participant profile, your position, employment status, salary
+                grade, and position level are brought up to date from IMIS each time you sign in through it.
+            </p>
         </section>
 
         <section>
@@ -90,7 +103,8 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
             <h2 id="section-5">5. Disclosure</h2>
             <p>
                 Data may be shared with CSC regional, field, and satellite offices and with your nominating agency for
-                the purposes described above. Where you have requested a physical receipt be couriered to you, the
+                the purposes described above. Your payments are handled by the field office that serves you and by the
+                Human Resource Division, which also handles payments of participants outside this office's region. Where you have requested a physical receipt be couriered to you, the
                 delivery details necessary to complete that delivery are shared with the courier we engage, solely for
                 that purpose. Where you sign in with Google, the minimum information needed to authenticate you is
                 shared with Google as part of that sign-in. Disclosure to any other party occurs only where required by

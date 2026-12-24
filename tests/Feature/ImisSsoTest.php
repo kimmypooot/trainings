@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Models\ActivityLog;
 use App\Models\FieldOffice;
+use App\Models\Profile;
 use App\Models\SiteSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -176,6 +177,23 @@ class ImisSsoTest extends TestCase
         $this->assertTrue($user->isCscEmployee());
         $this->get(route('dashboard'))->assertRedirect(route('profile.complete'));
         $this->get(route('admin.dashboard'))->assertForbidden();
+    }
+
+    public function test_signing_in_brings_a_saved_profiles_post_up_to_date_and_never_waits_on_it(): void
+    {
+        config(['services.imis.directory_url' => 'https://people.test/employees', 'services.imis.directory_token' => 'token']);
+        Http::fake(['people.test/*' => Http::sequence()
+            ->push(['data' => ['id' => 7, 'position' => 'Director II', 'salary_grade' => 26]])
+            ->push('broken', 500)]);
+        $user = User::factory()->create(['imis_user_id' => 7, 'role' => Role::Admin]);
+        Profile::factory()->for($user)->create(['position_title' => 'CLERK', 'salary_grade' => 'SG 6']);
+        $this->imis(['role_code' => 'admin']);
+
+        $this->post('/sso', ['sso_token' => 't']);
+        $this->assertSame('SG 26', $user->profile->fresh()->salary_grade);
+
+        $this->post('/sso', ['sso_token' => 't']);
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_an_employee_given_a_role_later_becomes_staff_and_back(): void
