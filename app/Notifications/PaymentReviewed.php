@@ -51,8 +51,7 @@ class PaymentReviewed extends ParticipantNotification
      * Verification is the moment a paid online run becomes reachable, so the
      * link rides along with the receipt rather than making the participant go
      * looking for it. The decision of whether they may have it is not retaken
-     * here — `mayViewMeetingLink()` is the single rule, and it still refuses
-     * while the registration itself is unapproved.
+     * here — `mayViewMeetingLink()` is the single rule.
      *
      * Re-read from the database rather than trusted from the loaded relation:
      * this notification is queued, and the registration may have been withdrawn

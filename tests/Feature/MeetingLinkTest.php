@@ -19,15 +19,16 @@ use App\Support\RegistrationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
  * Who gets the join link for an online training.
  *
  * The rule the office set is that the link goes out only once the participant
- * has paid — for an online run the link *is* the training, so releasing it
- * early gives the thing away. Approval is the second gate: an unreviewed
- * registration is not yet a participant.
+ * has paid or has an accepted promissory note — for an online run the link *is*
+ * the training, so releasing it early gives the thing away. Where there is no
+ * fee, approval is the gate instead.
  *
  * These tests assert on the Inertia payload rather than the rendered page,
  * because the point is that the link never crosses the wire at all — hiding it
@@ -143,12 +144,14 @@ class MeetingLinkTest extends TestCase
     }
 
     /**
-     * Paying does not substitute for being approved.
+     * Paid means in, whether or not the registration was approved as well.
      *
-     * The likeliest way this breaks is someone reading the rule as "paid
-     * means in" — but a pending registration has not been reviewed by HRD.
+     * Accepting the fee normally approves the registration too, but a decision
+     * can be undone afterwards, and somebody who has paid is still owed the link.
      */
-    public function test_a_verified_payment_on_a_pending_registration_still_withholds_the_link(): void
+    #[TestWith([PaymentMethod::Online])]
+    #[TestWith([PaymentMethod::Promissory])]
+    public function test_an_accepted_fee_releases_the_link_while_the_registration_is_pending(PaymentMethod $method): void
     {
         $participant = $this->participant();
         $training = $this->training();
@@ -162,11 +165,25 @@ class MeetingLinkTest extends TestCase
             'registration_id' => $registration->getKey(),
             'user_id' => $participant->getKey(),
             'training_id' => $training->getKey(),
+            'payment_method' => $method,
         ]);
 
-        [$link] = $this->linkSeenBy($participant, $training);
+        $this->assertSame(self::LINK, $this->linkSeenBy($participant, $training)[0]);
+        $this->assertSame(self::LINK, $this->linkInMyRegistrations($participant)[0]);
+    }
 
-        $this->assertNull($link);
+    /** A free training has no fee to settle, so it still waits for approval. */
+    public function test_a_pending_registration_on_a_free_training_does_not_get_the_link(): void
+    {
+        $participant = $this->participant();
+        $training = $this->training(paid: false);
+
+        Registration::factory()->create([
+            'user_id' => $participant->getKey(),
+            'training_id' => $training->getKey(),
+        ]);
+
+        $this->assertNull($this->linkSeenBy($participant, $training)[0]);
     }
 
     /**

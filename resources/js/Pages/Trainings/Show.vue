@@ -42,7 +42,7 @@ const joinLockedReason = computed(() => {
     }
 
     if (!props.registration.fee_settled) {
-        return 'The join link is released once your payment has been verified.';
+        return 'The join link is released once your payment or promissory note is accepted.';
     }
 
     if (props.registration.status === 'pending') {

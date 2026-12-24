@@ -208,23 +208,23 @@ class Registration extends Model
     /**
      * Whether the participant may see the training's join link.
      *
-     * Two conditions, and both are the point. The fee must be settled — an
-     * online run's link *is* the training, so handing it out before payment
-     * gives the whole thing away for free. And the registration must have been
-     * approved: a link that goes out with the registration itself would reach
-     * anyone who can click Register, which is how open online sessions get
-     * crashed. Completed counts too, since recordings and follow-ups often live
-     * behind the same link.
+     * The fee must be settled, by payment or by an accepted promissory note:
+     * an online run's link *is* the training, so handing it out before then
+     * gives the whole thing away for free. Once it is, the link shows even if
+     * the registration is still pending, because the office has already let
+     * this person in.
+     *
+     * A free training has no fee to settle, so there approval is the gate;
+     * otherwise the link would reach anyone who can click Register. Completed
+     * counts too, since recordings often live behind the same link.
      */
     public function mayViewMeetingLink(): bool
     {
-        $reviewed = in_array(
-            $this->status,
-            [RegistrationStatus::Approved, RegistrationStatus::Completed],
-            true
-        );
+        if ($this->status === RegistrationStatus::Pending && ! $this->training->payment_required) {
+            return false;
+        }
 
-        return $reviewed && $this->hasSettledFee();
+        return $this->status->occupiesSlot() && $this->hasSettledFee();
     }
 
     /**
