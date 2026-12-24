@@ -44,7 +44,7 @@ class QrCodeController extends Controller
 
         return response($binary, 200, [
             'Content-Type' => 'image/png',
-            'Content-Disposition' => 'inline; filename="csc-tims-qr-code.png"',
+            'Content-Disposition' => 'inline; filename="csc-trains-qr-code.png"',
             'Cache-Control' => 'private, max-age=86400',
         ]);
     }

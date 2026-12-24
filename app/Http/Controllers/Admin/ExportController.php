@@ -80,7 +80,7 @@ class ExportController extends Controller
             ->with('profile.fieldOffice');
 
         return SpreadsheetExport::download(
-            'csc-tims-participants',
+            'csc-trains-participants',
             [
                 'Name', 'Email', 'Sex', 'Date of Birth', 'Mobile', 'Position',
                 'Salary Grade', 'Employment Status', 'Organization', 'Sector',
@@ -371,7 +371,7 @@ class ExportController extends Controller
         $query = $this->scoped($request, $query);
 
         return SpreadsheetExport::download(
-            'csc-tims-registrations',
+            'csc-trains-registrations',
             [
                 'Training', 'Training Code', 'Starts', 'Participant', 'Email',
                 'Organization', 'Field Office', 'Status', 'Registered On',
@@ -415,7 +415,7 @@ class ExportController extends Controller
             $byOffice = TrainingBreakdown::byOffice($training, $request->user()->scopedFieldOfficeId());
 
             return SpreadsheetExport::download(
-                'csc-tims-breakdown-'.$training->title,
+                'csc-trains-breakdown-'.$training->title,
                 ['Training', 'Starts', 'Field Office', ...array_values(TrainingBreakdown::COLUMNS)],
                 function () use ($training, $byOffice) {
                     foreach ($byOffice['rows'] as $row) {
@@ -435,7 +435,7 @@ class ExportController extends Controller
         $columns = array_keys(TrainingBreakdown::COLUMNS);
 
         return SpreadsheetExport::download(
-            'csc-tims-field-office-breakdown',
+            'csc-trains-field-office-breakdown',
             [
                 'Training', 'Starts', 'Ends', 'Venue', 'Mode', 'Slots', 'Field Office',
                 ...array_values(TrainingBreakdown::COLUMNS),
@@ -484,7 +484,7 @@ class ExportController extends Controller
             }));
 
         return SpreadsheetExport::download(
-            'csc-tims-payments',
+            'csc-trains-payments',
             [
                 'Participant', 'Training', 'Amount', 'Method', 'Reference',
                 'Paid On', 'Status', 'Verified By', 'Verified On', 'Remarks',
@@ -548,7 +548,7 @@ class ExportController extends Controller
         $query = $this->scoped($request, $query);
 
         return SpreadsheetExport::download(
-            'csc-tims-certificates',
+            'csc-trains-certificates',
             [
                 'Certificate No.', 'Participant', 'Email', 'Training', 'Issued On',
                 'Emailed On', 'Verifications', 'Downloads', 'Verify URL',
@@ -584,7 +584,7 @@ class ExportController extends Controller
         ))->orderBy('name')->orderBy('id');
 
         return SpreadsheetExport::download(
-            'csc-tims-supervisory-monitoring',
+            'csc-trains-supervisory-monitoring',
             [
                 'Participant', 'Email', 'Position', 'Salary Grade', 'Agency', 'Field Office',
                 'Training', 'Starts', 'Ends', 'Status', 'Certificate No.',

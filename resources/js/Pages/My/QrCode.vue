@@ -87,7 +87,7 @@ const regenerate = () => {
                             external
                             variant="ghost"
                             icon="download"
-                            download="csc-tims-qr-code.png"
+                            download="csc-trains-qr-code.png"
                         >
                             Save or Print My Code
                         </AppButton>
