@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\Role;
 use App\Http\Controllers\ProfilePhotoController;
+use App\Models\ActivityLog;
 use App\Models\FieldOffice;
 use App\Models\SiteSetting;
 use App\Models\User;
@@ -84,6 +85,20 @@ class ImisSsoTest extends TestCase
         $this->assertNotNull($user->email_verified_at);
         $this->assertFalse($user->hasPassword());
         Http::assertSent(fn ($r) => $r['token'] === 'abc' && $r['audience'] === 'tims.test');
+    }
+
+    public function test_only_the_first_sign_in_is_recorded_as_a_new_account(): void
+    {
+        $this->imis();
+        $this->signIn();
+        $this->post('/logout');
+        $this->signIn('def');
+
+        $log = ActivityLog::where('action', 'user.created')->sole();
+
+        $this->assertNull($log->causer_id);
+        $this->assertSame(Role::Admin->value, $log->properties['role']);
+        $this->assertSame(7, $log->properties['imis_user_id']);
     }
 
     public function test_a_field_office_role_gets_the_field_office_mapped_from_the_imis_unit(): void

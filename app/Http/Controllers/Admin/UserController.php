@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Support\AccountAccess;
 use App\Support\ActivityLogger;
 use App\Support\ImisDirectory;
-use App\Support\ImisStaff;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -62,6 +61,8 @@ class UserController extends Controller
             ]),
             'filters' => ['search' => $search, 'role' => $role],
             'roles' => self::roleOptions(),
+            // Deferred: it asks IMIS, and a slow IMIS must not hold up the page.
+            'awaiting' => Inertia::defer(fn () => ImisDirectory::awaitingFirstSignIn()),
         ]);
     }
 
@@ -99,146 +100,6 @@ class UserController extends Controller
             'active' => (int) ($row['active'] ?? 0),
             'unlinked' => (int) ($row['unlinked'] ?? 0),
             'never_signed_in' => (int) ($row['never_signed_in'] ?? 0),
-        ];
-    }
-
-    /**
-     * Adding a staff account is choosing an IMIS employee, not typing one in.
-     *
-     * Staff are managed in IMIS: it holds who they are, which office they sit
-     * in, and it signs them in. An account typed in here could name anybody at
-     * any address, carried a password nobody would use once IMIS signs them in,
-     * and was rewritten by the first sign-in anyway. So the form offers only
-     * IMIS employees from the offices TRAINS staff come from — the field and
-     * satellite offices, the ORD and HRD (ImisDirectory) — who have no account
-     * yet, and everything about the account is read from the pick.
-     */
-    public function create(): Response
-    {
-        // Read afresh: a role just granted in IMIS has to show here on reload.
-        ImisDirectory::forget();
-        $employees = ImisDirectory::unlinked();
-
-        return Inertia::render('Admin/Users/Form', [
-            'staffUser' => null,
-            'roles' => self::roleOptions(),
-            'fieldOffices' => FieldOffice::options(),
-            'imis' => [
-                'configured' => ImisDirectory::configured(),
-                'available' => $employees !== null,
-                'employees' => array_map(fn (array $imis) => self::employeeOption($imis), $employees ?? []),
-            ],
-        ]);
-    }
-
-    /**
-     * Only the IMIS id is accepted. Name, address, office and role are read
-     * from IMIS again here rather than taken from the form, for the reason
-     * ProfileService does not accept a sector beside an agency: a client that
-     * can restate them is a client that can contradict them.
-     */
-    public function store(Request $request): RedirectResponse
-    {
-        $validated = $request->validate([
-            'imis_user_id' => ['required', 'integer'],
-        ], [
-            'imis_user_id.required' => 'Choose the IMIS employee to add.',
-        ]);
-
-        $imis = ImisDirectory::find((int) $validated['imis_user_id']);
-
-        if ($imis === null) {
-            return back()->withErrors(['imis_user_id' => ImisDirectory::configured()
-                ? 'That employee is not in IMIS as Field Office, ORD or HRD staff.'
-                : 'IMIS is not connected, so staff cannot be added.']);
-        }
-
-        $role = ImisStaff::roleFor($imis);
-        $office = ImisStaff::fieldOffice($imis);
-
-        if ($role === null) {
-            return back()->withErrors(['imis_user_id' => 'IMIS has not given this employee a TRAINS role. Give them one in IMIS first.']);
-        }
-
-        if ($role === Role::FieldOffice && $office === null) {
-            return back()->withErrors(['imis_user_id' => "Their IMIS office ({$imis['office_code']}) does not match a TRAINS field office."]);
-        }
-
-        if (User::where('imis_user_id', $imis['id'])->orWhere('email', $imis['email'])->exists()) {
-            return back()->withErrors(['imis_user_id' => 'This employee already has a TRAINS account.']);
-        }
-
-        // Role, office, and active flag are set explicitly rather than being
-        // added to the model's fillable list — they decide access, and should
-        // never be settable by a stray mass assignment elsewhere. No password:
-        // staff sign in through IMIS.
-        $user = new User;
-        $user->forceFill([
-            'imis_user_id' => $imis['id'],
-            'name' => ImisStaff::fullName($imis),
-            'email' => $imis['email'],
-            'role' => $role,
-            'field_office_id' => $office?->id,
-            'is_active' => true,
-            'email_verified_at' => now(),
-            // Staff do not fill in a participant profile.
-            'profile_completed_at' => now(),
-        ])->save();
-
-        /*
-         * Logged from the controller rather than a service, following
-         * SubjectMatterExpertController and MaintenanceController: account
-         * administration has no domain service to hang this off, and inventing
-         * one to hold a single log call would be an abstraction with nothing
-         * else in it.
-         *
-         * Creating a staff account is granting access, which makes it the same
-         * class of event as the role change below — and neither of them was
-         * recorded anywhere. "Who made this person an administrator" is the
-         * first question an auditor asks and was the one the trail could not
-         * answer.
-         */
-        ActivityLogger::record(
-            'user.created',
-            $user,
-            sprintf('%s added as %s.', $user->name, $user->role->label()),
-            [
-                'role' => $user->role->value,
-                'field_office_id' => $user->field_office_id,
-                'imis_user_id' => $user->imis_user_id,
-                'imis_office' => $imis['office_code'],
-            ],
-            $request->user(),
-        );
-
-        return redirect()
-            ->route('admin.users.index')
-            ->with('success', "{$user->name} has been added as {$user->role->label()}.");
-    }
-
-    /**
-     * One pickable employee, with what the account will be made of.
-     *
-     * @param  array<string, mixed>  $imis
-     * @return array<string, mixed>
-     */
-    private static function employeeOption(array $imis): array
-    {
-        $role = ImisStaff::roleFor($imis);
-        $office = ImisStaff::fieldOffice($imis);
-        $usable = $role !== null && ($role !== Role::FieldOffice || $office !== null);
-
-        return [
-            'value' => $imis['id'],
-            'label' => ImisStaff::fullName($imis).' — '.($imis['office_code'] ?? '').($role === null ? ' (no TRAINS role in IMIS)' : ''),
-            'name' => ImisStaff::fullName($imis),
-            'email' => $imis['email'],
-            'position' => $imis['position'] ?? null,
-            'imis_office' => $imis['office_name'] ?? $imis['office_code'] ?? null,
-            'field_office' => $office?->name,
-            'role' => $role?->value,
-            'role_label' => $role?->label(),
-            'usable' => $usable,
         ];
     }
 

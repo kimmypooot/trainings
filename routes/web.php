@@ -613,11 +613,10 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
             Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
         });
 
-        // Creating accounts, changing a role, and switching an account off stay
-        // superadmin-only: those are the decisions the directory only reports.
+        // Switching an account off stays superadmin-only: the directory only
+        // reports it. Accounts are not created here: IMIS grants the role, and
+        // the person's first sign-in makes the account (ImisSsoController).
         Route::middleware(EnsureUserIsStaff::class.':superadmin')->group(function () {
-            Route::get('/users/create', [AdminUserController::class, 'create'])->name('users.create');
-            Route::post('/users', [AdminUserController::class, 'store'])->name('users.store');
             Route::get('/users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
             Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
             Route::post('/users/{user}/toggle', [AdminUserController::class, 'toggle'])->name('users.toggle');

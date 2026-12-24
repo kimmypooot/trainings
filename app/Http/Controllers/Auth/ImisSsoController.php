@@ -8,6 +8,7 @@ use App\Jobs\ImportGoogleAvatar;
 use App\Models\FieldOffice;
 use App\Models\User;
 use App\Support\ActingFieldOffice;
+use App\Support\ActivityLogger;
 use App\Support\GoogleAvatarFetcher;
 use App\Support\ImisStaff;
 use Illuminate\Http\RedirectResponse;
@@ -129,6 +130,21 @@ class ImisSsoController extends Controller
 
         // No password: staff sign in through IMIS, so there is nothing to type.
         $user->save();
+
+        // No causer: the grant was made in IMIS, not by anyone here.
+        if ($user->wasRecentlyCreated) {
+            ActivityLogger::record(
+                'user.created',
+                $user,
+                sprintf('%s added as %s on their first IMIS sign-in.', $user->name, $role->label()),
+                [
+                    'role' => $role->value,
+                    'field_office_id' => $user->field_office_id,
+                    'imis_user_id' => $user->imis_user_id,
+                    'imis_office' => $imis['office_code'] ?? null,
+                ],
+            );
+        }
 
         $this->importPhoto($user, $imis);
 

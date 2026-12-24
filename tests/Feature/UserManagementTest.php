@@ -78,8 +78,6 @@ class UserManagementTest extends TestCase
         $admin = User::factory()->create(['role' => Role::Admin, 'profile_completed_at' => now()]);
         $target = User::factory()->create(['role' => Role::FieldOffice, 'profile_completed_at' => now()]);
 
-        $this->actingAs($admin)->get('/admin/users/create')->assertForbidden();
-        $this->actingAs($admin)->post('/admin/users', [])->assertForbidden();
         $this->actingAs($admin)->get("/admin/users/{$target->id}/edit")->assertForbidden();
         $this->actingAs($admin)->put("/admin/users/{$target->id}", [])->assertForbidden();
         $this->actingAs($admin)->post("/admin/users/{$target->id}/toggle")->assertForbidden();
@@ -148,114 +146,39 @@ class UserManagementTest extends TestCase
         ];
     }
 
-    public function test_the_new_account_form_offers_only_unlinked_field_office_ord_and_hrd_employees(): void
+    public function test_the_directory_lists_who_has_an_imis_role_but_has_not_signed_in(): void
     {
         User::factory()->create(['role' => Role::Admin, 'imis_user_id' => 5]);
-        User::factory()->create(['email' => 'staff6@csc.gov.ph']);
+        User::factory()->create(['role' => Role::Admin, 'email' => 'staff6@csc.gov.ph']);
+        User::factory()->create(['email' => 'staff7@csc.gov.ph']);
 
         $this->imisDirectory([
             $this->employee(1, 'LFO-I', 'field_office', ['role_code' => 'field-office']),
-            $this->employee(2, 'ORD', 'regional_support_unit'),
-            $this->employee(3, 'HRD', 'regional_support_unit'),
-            $this->employee(4, 'HRD', 'regional_support_unit', ['role_code' => 'management']),
-            $this->employee(5, 'HRD', 'regional_support_unit'),            // already linked
-            $this->employee(6, 'HRD', 'regional_support_unit'),            // address already taken
-            $this->employee(7, 'ESD', 'regional_support_unit'),            // another division
-            $this->employee(8, 'WLSO', 'satellite_office'),
+            $this->employee(2, 'HRD', 'regional_support_unit', ['role_code' => 'admin']),
+            $this->employee(3, 'HRD', 'regional_support_unit'),                                // no role, never guessed
+            $this->employee(4, 'ESD', 'regional_support_unit', ['role_code' => 'admin']),      // another division
+            $this->employee(5, 'HRD', 'regional_support_unit', ['role_code' => 'admin']),      // already linked
+            $this->employee(6, 'HRD', 'regional_support_unit', ['role_code' => 'admin']),      // staff account their sign-in will link
+            $this->employee(7, 'HRD', 'regional_support_unit', ['role_code' => 'admin']),      // a participant has the address
+            $this->employee(8, 'XFO', 'field_office', ['role_code' => 'field-office']),        // no such TRAINS office
         ]);
 
         $this->actingAs($this->superAdmin())
-            ->get('/admin/users/create')
-            ->assertOk()
+            ->get('/admin/users')
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('imis.available', true)
-                ->where('imis.employees', fn ($employees) => collect($employees)->pluck('value')->all() === [1, 2, 3, 4, 8])
-                // The role is IMIS's grant...
-                ->where('imis.employees.0.role', Role::FieldOffice->value)
-                ->where('imis.employees.0.field_office', FieldOffice::where('imis_code', 'LFO-I')->value('name'))
-                ->where('imis.employees.0.usable', true)
-                ->where('imis.employees.3.role', Role::Management->value)
-                ->where('imis.employees.3.field_office', null)
-                // ...and never inferred from the office when there is none.
-                ->where('imis.employees.1.role', null)
-                ->where('imis.employees.2.role', null)
-                ->where('imis.employees.4.role', null)
-                ->where('imis.employees.4.usable', false)
+                ->missing('awaiting')
+                ->loadDeferredProps(fn (AssertableInertia $reload) => $reload
+                    ->where('awaiting', fn ($people) => collect($people)->pluck('id')->all() === [1, 2, 7, 8])
+                    ->where('awaiting.0.role', Role::FieldOffice->value)
+                    ->where('awaiting.0.problem', null)
+                    ->where('awaiting.1.problem', null)
+                    ->where('awaiting.2.problem', fn ($problem) => str_contains($problem, 'email address'))
+                    ->where('awaiting.3.problem', fn ($problem) => str_contains($problem, 'field office'))
+                )
             );
     }
 
-    public function test_superadmin_can_create_a_staff_account(): void
-    {
-        $this->imisDirectory([$this->employee(41, 'LFO-I', 'field_office', ['role_code' => 'field-office'])]);
-
-        $this->actingAs($this->superAdmin())
-            ->post('/admin/users', [
-                'imis_user_id' => 41,
-                // Ignored: everything about the account is read from IMIS.
-                'name' => 'Somebody Else',
-                'email' => 'else@example.com',
-                'role' => Role::SuperAdmin->value,
-            ])
-            ->assertRedirect('/admin/users')
-            ->assertSessionHas('success');
-
-        $user = User::where('imis_user_id', 41)->sole();
-
-        $this->assertSame('Juan D. Cruz41', $user->name);
-        $this->assertSame('staff41@csc.gov.ph', $user->email);
-        $this->assertSame(Role::FieldOffice, $user->role);
-        $this->assertSame(FieldOffice::where('imis_code', 'LFO-I')->value('id'), $user->field_office_id);
-        $this->assertTrue($user->is_active);
-        // They sign in through IMIS, so there is no password to use.
-        $this->assertFalse($user->hasPassword());
-        // Staff never fill in a participant profile, so the gate must not catch them.
-        $this->assertTrue($user->hasCompletedProfile());
-    }
-
-    public function test_only_an_eligible_unlinked_imis_employee_can_be_added(): void
-    {
-        User::factory()->create(['role' => Role::Admin, 'imis_user_id' => 52]);
-
-        $this->imisDirectory([
-            $this->employee(51, 'ESD', 'regional_support_unit', ['role_code' => 'admin']),
-            $this->employee(52, 'HRD', 'regional_support_unit', ['role_code' => 'admin']),
-            $this->employee(53, 'XFO', 'field_office', ['role_code' => 'field-office']),     // no TRAINS field office carries this code
-            $this->employee(54, 'HRD', 'regional_support_unit'),     // IMIS grants no TRAINS role
-        ]);
-
-        $superadmin = $this->superAdmin();
-
-        foreach ([51, 52, 53, 54, 999] as $id) {
-            $this->actingAs($superadmin)
-                ->from('/admin/users/create')
-                ->post('/admin/users', ['imis_user_id' => $id])
-                ->assertSessionHasErrors('imis_user_id');
-        }
-
-        $this->assertSame(1, User::whereNotNull('imis_user_id')->count());
-    }
-
-    public function test_without_imis_no_staff_account_can_be_added(): void
-    {
-        config(['services.imis.directory_url' => null, 'services.imis.directory_token' => null]);
-
-        $superadmin = $this->superAdmin();
-
-        $this->actingAs($superadmin)
-            ->get('/admin/users/create')
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('imis.configured', false)
-                ->where('imis.available', false)
-                ->where('imis.employees', [])
-            );
-
-        $this->actingAs($superadmin)
-            ->from('/admin/users/create')
-            ->post('/admin/users', ['imis_user_id' => 1])
-            ->assertSessionHasErrors('imis_user_id');
-    }
-
-    public function test_an_unreachable_imis_is_not_mistaken_for_an_empty_one(): void
+    public function test_an_unreadable_imis_is_not_mistaken_for_an_empty_one(): void
     {
         config([
             'services.imis.directory_url' => 'https://imis.test/api/v1/tims/employees',
@@ -264,10 +187,10 @@ class UserManagementTest extends TestCase
         Http::fake(['imis.test/*' => Http::response(['message' => 'Unauthorized.'], 401)]);
 
         $this->actingAs($this->superAdmin())
-            ->get('/admin/users/create')
+            ->get('/admin/users')
+            ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('imis.configured', true)
-                ->where('imis.available', false)
+                ->loadDeferredProps(fn (AssertableInertia $reload) => $reload->where('awaiting', null))
             );
     }
 

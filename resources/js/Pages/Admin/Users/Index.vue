@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Deferred, Head, router, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppAlert from '@/Components/AppAlert.vue';
@@ -13,6 +13,7 @@ import AppPagination from '@/Components/AppPagination.vue';
 import AppRowActions from '@/Components/AppRowActions.vue';
 import AppStatTile from '@/Components/AppStatTile.vue';
 import AppSelect from '@/Components/AppSelect.vue';
+import AppSkeleton from '@/Components/AppSkeleton.vue';
 import { useFilters, filteringClass } from '@/useFilters';
 
 const props = defineProps({
@@ -25,6 +26,8 @@ const props = defineProps({
     // accounts is superadmin's. The routes enforce it; this keeps the page
     // from offering buttons that would 403.
     canManage: { type: Boolean, default: false },
+    // Deferred. Who IMIS gives a role but has not signed in; null when IMIS cannot be read.
+    awaiting: { type: Array, default: undefined },
 });
 
 const page = usePage();
@@ -51,6 +54,15 @@ const clearFilters = () => {
     search.value = '';
     role.value = '';
 };
+
+// The whole list is already here, so the same two filters narrow it in place.
+const awaitingShown = computed(() => {
+    const needle = search.value.trim().toLowerCase();
+
+    return (props.awaiting ?? []).filter(
+        (person) => (!role.value || person.role === role.value) && person.name.toLowerCase().includes(needle),
+    );
+});
 
 const confirming = ref(null);
 const processing = ref(false);
@@ -175,9 +187,6 @@ const confirm = () => {
                         <AppButton v-if="filtered" variant="ghost" icon="close" @click="clearFilters">
                             Clear filters
                         </AppButton>
-                        <AppButton v-if="canManage" href="/admin/users/create" icon="plus">
-                            New Staff Account
-                        </AppButton>
                     </div>
                 </div>
             </div>
@@ -197,15 +206,14 @@ const confirm = () => {
                         :description="
                             filtered
                                 ? 'Clear the filters to see every account.'
-                                : 'Accounts appear here once an IMIS employee is added.'
+                                : 'Staff appear here after their first sign-in from IMIS.'
                         "
                         icon="users"
                     >
-                        <template v-if="filtered || canManage" #action>
-                            <AppButton v-if="filtered" variant="ghost" size="sm" @click="clearFilters">
+                        <template v-if="filtered" #action>
+                            <AppButton variant="ghost" size="sm" @click="clearFilters">
                                 Clear filters
                             </AppButton>
-                            <AppButton v-else href="/admin/users/create" icon="plus">New Staff Account</AppButton>
                         </template>
                     </AppEmptyState>
                 </AppCard>
@@ -251,6 +259,40 @@ const confirm = () => {
                     <AppPagination :pagination="users" label="staff accounts" class="pt-2" />
                 </template>
             </div>
+
+            <AppCard
+                title="Has access, not signed in yet"
+                subtitle="Staff are added by giving them a TRAINS role in IMIS. Their account is made the first time they open TRAINS from the IMIS portal."
+            >
+                <Deferred data="awaiting">
+                    <template #fallback>
+                        <AppSkeleton variant="list" :count="3" label="Loading the IMIS list" />
+                    </template>
+
+                    <AppAlert v-if="awaiting === null" tone="warning" title="IMIS employee list unavailable">
+                        IMIS could not be read just now. Staff can still sign in from the IMIS portal.
+                    </AppAlert>
+                    <p v-else-if="!awaitingShown.length" class="text-sm text-csc-ink-muted">
+                        {{ awaiting?.length ? 'Nobody here matches the filters.' : 'Everyone with a role has signed in.' }}
+                    </p>
+                    <ul v-else class="divide-y divide-csc-line">
+                        <li
+                            v-for="person in awaitingShown"
+                            :key="person.id"
+                            class="grid gap-1 py-3 text-xs text-csc-ink-subtle wrap-anywhere sm:grid-cols-2 sm:gap-5"
+                        >
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-csc-ink">{{ person.name }}</p>
+                                <p v-if="person.problem" class="mt-0.5 font-medium text-danger">{{ person.problem }}</p>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-sm text-csc-ink">{{ person.role_label }}</p>
+                                <p class="mt-0.5">{{ person.office ?? '—' }}</p>
+                            </div>
+                        </li>
+                    </ul>
+                </Deferred>
+            </AppCard>
         </div>
 
         <AppConfirmModal

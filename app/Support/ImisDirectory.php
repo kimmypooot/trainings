@@ -2,32 +2,23 @@
 
 namespace App\Support;
 
+use App\Enums\Role;
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * The IMIS employees a superadmin may add as TRAINS staff.
+ * The IMIS employees who may work in TRAINS.
  *
  * Read from IMIS's `GET /api/v1/tims/employees`, which already narrows the
  * list to the field and satellite offices, the ORD and the Human Resource
- * Division. Narrowed again here (ImisStaff::isEligible) rather than trusted,
- * because which offices may hold a TRAINS account is this application's rule
- * and an IMIS change should not widen it silently.
- *
- * Each row is in the field names IMIS's sign-in returns, so ImisStaff builds
- * the account the same way ImisSsoController would on that person's first
- * sign-in. Cached briefly so the form and the POST that follows it read the
- * same list without asking IMIS twice; `fresh` skips the cache.
+ * Division, and narrowed again here (ImisStaff::isEligible) rather than
+ * trusted. It is only a view: the account itself is made by ImisSsoController
+ * at the person's first sign-in, from the same fields.
  */
 class ImisDirectory
 {
-    private const CACHE_KEY = 'imis.directory';
-
-    private const CACHE_SECONDS = 300;
-
     public static function configured(): bool
     {
         return filled(config('services.imis.directory_url')) && filled(config('services.imis.directory_token'));
@@ -43,12 +34,6 @@ class ImisDirectory
     {
         if (! self::configured()) {
             return null;
-        }
-
-        $cached = Cache::get(self::CACHE_KEY);
-
-        if (is_array($cached)) {
-            return $cached;
         }
 
         try {
@@ -70,23 +55,21 @@ class ImisDirectory
             return null;
         }
 
-        $employees = array_values(array_filter(
+        return array_values(array_filter(
             $rows,
             fn ($row) => is_array($row) && is_int($row['id'] ?? null) && is_string($row['email'] ?? null)
                 && $row['email'] !== '' && ImisStaff::isEligible($row),
         ));
-
-        Cache::put(self::CACHE_KEY, $employees, self::CACHE_SECONDS);
-
-        return $employees;
     }
 
     /**
-     * Those who do not yet have a TRAINS account — by IMIS link or by address.
+     * Those IMIS grants a TRAINS role who have no account here yet, with what
+     * their first sign-in would make of them and, in `problem`, why it would
+     * be refused. The matching mirrors ImisSsoController::account().
      *
-     * @return list<array<string, mixed>>|null
+     * @return list<array{id: int, name: string, role: string, role_label: string, office: string|null, problem: string|null}>|null
      */
-    public static function unlinked(): ?array
+    public static function awaitingFirstSignIn(): ?array
     {
         $employees = self::employees();
 
@@ -94,29 +77,41 @@ class ImisDirectory
             return null;
         }
 
-        $linked = User::whereIn('imis_user_id', array_column($employees, 'id'))->pluck('imis_user_id')->all();
-        $emails = User::whereIn('email', array_column($employees, 'email'))->pluck('email')->map(fn ($email) => mb_strtolower($email))->all();
+        $accounts = User::whereIn('imis_user_id', array_column($employees, 'id'))
+            ->orWhereIn('email', array_column($employees, 'email'))
+            ->get(['id', 'imis_user_id', 'email', 'role']);
+        $linked = $accounts->pluck('imis_user_id')->filter()->all();
+        $byEmail = $accounts->keyBy(fn (User $user) => mb_strtolower($user->email));
 
-        return array_values(array_filter(
-            $employees,
-            fn (array $row) => ! in_array($row['id'], $linked, true) && ! in_array(mb_strtolower($row['email']), $emails, true),
-        ));
-    }
+        $waiting = [];
 
-    /** @return array<string, mixed>|null */
-    public static function find(int $imisUserId): ?array
-    {
-        foreach (self::employees() ?? [] as $row) {
-            if ($row['id'] === $imisUserId) {
-                return $row;
+        foreach ($employees as $imis) {
+            $role = ImisStaff::roleFor($imis);
+            $match = $byEmail->get(mb_strtolower($imis['email']));
+
+            if ($role === null || in_array($imis['id'], $linked, true)) {
+                continue;
             }
+
+            // A staff account not linked yet: their sign-in links it, and it is already listed.
+            if ($match !== null && $match->imis_user_id === null && $match->role->isStaff()) {
+                continue;
+            }
+
+            $waiting[] = [
+                'id' => $imis['id'],
+                'name' => ImisStaff::fullName($imis),
+                'role' => $role->value,
+                'role_label' => $role->label(),
+                'office' => $imis['office_name'] ?? $imis['office_code'] ?? null,
+                'problem' => match (true) {
+                    $match !== null => 'Cannot sign in: another TRAINS account uses their email address.',
+                    $role === Role::FieldOffice && ImisStaff::fieldOffice($imis) === null => 'Cannot sign in: their IMIS office does not match a TRAINS field office.',
+                    default => null,
+                },
+            ];
         }
 
-        return null;
-    }
-
-    public static function forget(): void
-    {
-        Cache::forget(self::CACHE_KEY);
+        return $waiting;
     }
 }

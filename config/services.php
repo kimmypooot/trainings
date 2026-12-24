@@ -45,7 +45,7 @@ return [
         // Bearer key for the IMIS Executive Dashboard feed (/api/imis/summary); unset = feed off.
         'feed_key' => env('IMIS_FEED_KEY'),
         // IMIS GET /api/v1/tims/employees and its bearer token (IMIS TIMS_API_TOKEN, or one
-        // issued on its Integration Tokens page): who "Add Staff Account" may pick. Unset = off.
+        // issued on its Integration Tokens page): who has a role but has not signed in yet. Unset = off.
         'directory_url' => env('IMIS_DIRECTORY_URL'),
         'directory_token' => env('IMIS_DIRECTORY_TOKEN'),
     ],

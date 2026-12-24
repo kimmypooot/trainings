@@ -10,7 +10,6 @@ use App\Models\Registration;
 use App\Models\Training;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -55,28 +54,6 @@ class AdministrativeAuditTest extends TestCase
     }
 
     // ------------------------------------------------------- account admin
-
-    public function test_creating_a_staff_account_is_recorded(): void
-    {
-        $actor = $this->superAdmin();
-
-        config([
-            'services.imis.directory_url' => 'https://imis.test/api/v1/tims/employees',
-            'services.imis.directory_token' => 'tims-token',
-        ]);
-        Http::fake(['imis.test/*' => Http::response(['data' => [[
-            'id' => 77, 'fname' => 'Nueva', 'mname' => '', 'lname' => 'Officer', 'email' => 'nueva@csc.gov.ph',
-            'office_code' => 'HRD', 'office_type' => 'regional_support_unit', 'role_code' => 'admin',
-        ]]])]);
-
-        $this->actingAs($actor)->post('/admin/users', ['imis_user_id' => 77])->assertRedirect();
-
-        $log = $this->entry('user.created');
-
-        $this->assertSame($actor->getKey(), $log->causer_id);
-        $this->assertSame(Role::Admin->value, $log->properties['role']);
-        $this->assertSame(77, $log->properties['imis_user_id']);
-    }
 
     /**
      * The single most important entry in the file. "Who made this person a
