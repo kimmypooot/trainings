@@ -26,4 +26,12 @@ describe('AppSeatStrip', () => {
         expect(wrapper.text()).toContain('0 registered, no seat limit');
         expect(widths(wrapper)).toEqual([]);
     });
+
+    it('tells a proof waiting to be checked from nothing sent yet', () => {
+        const wrapper = mount(AppSeatStrip, { props: { forVerification: 3, unpaid: 1, capacity: 8 } });
+
+        expect(wrapper.text()).toContain('3 for verification');
+        expect(wrapper.text()).toContain('1 unpaid');
+        expect(widths(wrapper)).toEqual(['37.5%', '12.5%']);
+    });
 });

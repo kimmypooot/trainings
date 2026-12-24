@@ -339,6 +339,7 @@ class TrainingController extends Controller
                         'mode' => $training->mode->value,
                         'is_registered' => isset($mine[$training->id]),
                         'is_start' => $day->isSameDay($training->starts_at),
+                        'is_end' => $day->isSameDay($training->ends_at ?? $training->starts_at),
                         'url' => route('trainings.show', $training->slug),
                     ])
                     ->values()

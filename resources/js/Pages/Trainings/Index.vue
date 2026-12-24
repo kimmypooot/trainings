@@ -16,7 +16,7 @@ import AppSkeleton from '@/Components/AppSkeleton.vue';
 import TrainingDetailSections from '@/Components/TrainingDetailSections.vue';
 import TrainingRegistrationForm from '@/Components/TrainingRegistrationForm.vue';
 import { formatDateRange, spansMultipleDays } from '@/dateRange';
-import { registrationCardToneFor } from '@/statusTone';
+import { registrationCardToneFor, trainingStanding } from '@/statusTone';
 import { useFilters, filteringClass } from '@/useFilters';
 
 const props = defineProps({
@@ -238,20 +238,6 @@ const capacityTone = (training) => {
 // A registered card is tinted by its status — see resources/js/statusTone.js
 // for why "approved" reads green here specifically, distinct from the info
 // tone AppBadge gives it in the footer badge on the same card.
-/*
- * Where this run stands for the reader, in one badge at the head of the card.
- * It decides whether the rest of the card is worth reading, and their own
- * registration outranks anything about the run.
- */
-const standing = (training) => {
-    if (training.is_registered) return { status: training.registration_status };
-    if (training.registration_closed) return { status: 'neutral', label: 'Registration closed' };
-    if (training.is_full) return { status: 'rejected', label: 'Full' };
-    if (training.registration_not_yet_open) return { status: 'pending', label: `Opens ${training.registration_opens_at}` };
-
-    return { status: 'verified', label: 'Open for registration' };
-};
-
 const cardTone = (training) => registrationCardToneFor(training.is_registered, training.registration_status);
 </script>
 
@@ -329,7 +315,7 @@ const cardTone = (training) => registrationCardToneFor(training.is_registered, t
                     >
                         <div class="flex flex-1 flex-col p-5">
                             <div class="flex flex-wrap gap-1.5">
-                                <AppBadge v-bind="standing(training)" />
+                                <AppBadge v-bind="trainingStanding(training)" />
                                 <AppBadge v-if="training.is_supervisory" status="supervisory" />
                             </div>
 

@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { seatFill } from '@/statusTone';
 
 /**
  * Who is holding the seats on a run, drawn as one strip.
@@ -19,31 +20,40 @@ const props = defineProps({
     free: { type: Number, default: 0 },
     promissory: { type: Number, default: 0 },
     pending: { type: Number, default: 0 },
+    /** The breakdown splits `pending` in two: proof waiting to be checked, and nothing sent yet. */
+    forVerification: { type: Number, default: 0 },
+    unpaid: { type: Number, default: 0 },
     /** Null for a run with no limit. */
     capacity: { type: Number, default: null },
+    /** Only the strip, for a table row whose columns already print the figures. */
+    barOnly: { type: Boolean, default: false },
 });
 
 const groups = computed(() =>
     [
-        { key: 'paid', label: 'paid', count: props.paid, fill: 'bg-success' },
-        { key: 'free', label: 'free', count: props.free, fill: 'bg-csc-blue' },
-        { key: 'promissory', label: 'promissory', count: props.promissory, fill: 'bg-chart-1' },
-        { key: 'pending', label: 'pending payment', count: props.pending, fill: 'bg-warning' },
+        { key: 'paid', label: 'paid', count: props.paid, fill: seatFill.paid },
+        { key: 'for_verification', label: 'for verification', count: props.forVerification, fill: seatFill.for_verification },
+        { key: 'free', label: 'free', count: props.free, fill: seatFill.free },
+        { key: 'promissory', label: 'promissory', count: props.promissory, fill: seatFill.promissory },
+        { key: 'pending', label: 'pending payment', count: props.pending, fill: seatFill.pending },
+        { key: 'unpaid', label: 'unpaid', count: props.unpaid, fill: seatFill.unpaid },
     ].filter((group) => group.count > 0)
 );
 
-const held = computed(() => props.paid + props.free + props.promissory + props.pending);
+const held = computed(() => groups.value.reduce((sum, group) => sum + group.count, 0));
 const scale = computed(() => Math.max(props.capacity ?? 0, held.value, 1));
 const over = computed(() => (props.capacity === null ? 0 : Math.max(0, held.value - props.capacity)));
 </script>
 
 <template>
     <div>
-        <p class="text-sm text-csc-ink-muted">
-            <span class="font-semibold text-csc-ink tabular-nums">{{ held }}</span>
-            <template v-if="capacity !== null"> of {{ capacity }} seats taken</template>
-            <template v-else> registered, no seat limit</template>
-            <span v-if="over" class="font-semibold text-warning"> ({{ over }} over)</span>
+        <p v-if="!barOnly" class="text-sm text-csc-ink-muted">
+            <slot name="heading">
+                <span class="font-semibold text-csc-ink tabular-nums">{{ held }}</span>
+                <template v-if="capacity !== null"> of {{ capacity }} seats taken</template>
+                <template v-else> registered, no seat limit</template>
+                <span v-if="over" class="font-semibold text-warning"> ({{ over }} over)</span>
+            </slot>
         </p>
 
         <!-- Without a limit there is nothing to fill toward. -->
@@ -56,7 +66,7 @@ const over = computed(() => (props.capacity === null ? 0 : Math.max(0, held.valu
             />
         </div>
 
-        <ul v-if="groups.length" class="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-csc-ink-muted">
+        <ul v-if="groups.length && !barOnly" class="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-csc-ink-muted">
             <li v-for="group in groups" :key="group.key" class="inline-flex items-center gap-1.5">
                 <span class="size-2 rounded-full" :class="group.fill" aria-hidden="true" />
                 {{ group.count }} {{ group.label }}

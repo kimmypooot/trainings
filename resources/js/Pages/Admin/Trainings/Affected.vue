@@ -11,17 +11,21 @@
  * here is what will happen — this page only renders the verdict.
  */
 import { computed, ref, watch } from 'vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppAlert from '@/Components/AppAlert.vue';
 import AppBadge from '@/Components/AppBadge.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppCard from '@/Components/AppCard.vue';
+import AppDateTile from '@/Components/AppDateTile.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
+import AppFilterChips from '@/Components/AppFilterChips.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import AppModal from '@/Components/AppModal.vue';
 import AppSelect from '@/Components/AppSelect.vue';
+import AppStatTile from '@/Components/AppStatTile.vue';
 import AppTextarea from '@/Components/AppTextarea.vue';
-import { formatDateRange } from '@/dateRange';
+import { dateParts, formatDateRange } from '@/dateRange';
 import { useDownload } from '@/useDownload';
 
 const props = defineProps({
@@ -53,6 +57,13 @@ const feeStates = {
     promissory: { status: 'pending', label: 'Promissory note' },
     unpaid: { status: 'neutral', label: 'Unpaid' },
     free: { status: 'neutral', label: 'No fee' },
+};
+
+/** "08 Apr 2027, 8:30 AM" as the props of an AppDateTile. */
+const tile = (date) => {
+    const { day, month } = dateParts(date);
+
+    return { day, month };
 };
 
 const feeState = (row) => feeStates[row.fee_state] ?? feeStates.unpaid;
@@ -180,43 +191,29 @@ const exportUrl = computed(() => {
 <template>
     <Head :title="`Affected Participants — ${training.title}`" />
 
-    <AuthenticatedLayout>
-        <div class="space-y-6">
-            <header class="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <p class="text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">
-                        Affected participants
-                    </p>
-                    <h1 class="mt-1 text-2xl font-semibold text-csc-ink">{{ training.title }}</h1>
-                    <p class="mt-1 text-sm text-csc-ink-muted">
-                        {{ trainingDateRange }} · {{ training.venue }}
-                    </p>
-                    <p v-if="scopedTo" class="mt-1 text-xs text-csc-ink-subtle">
-                        Showing {{ scopedTo }} participants only.
-                    </p>
-                </div>
-
-                <div class="flex flex-wrap gap-2 print:hidden">
-                    <AppButton
-                        variant="ghost"
-                        size="sm"
-                        icon="download"
-                        :href="exportUrl"
-                        external
-                        :loading="downloading === exportUrl"
-                        @click.prevent="start(exportUrl)"
-                    >
-                        Export
-                    </AppButton>
-                    <AppButton
-                        variant="ghost"
-                        size="sm"
-                        :href="`/admin/trainings/${training.id}/roster`"
-                    >
-                        Back to Roster
-                    </AppButton>
-                </div>
-            </header>
+    <AuthenticatedLayout title="Affected Participants" current="admin-trainings">
+        <div class="mx-auto max-w-7xl space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <Link
+                    :href="`/admin/trainings/${training.id}/roster`"
+                    class="inline-flex items-center gap-1.5 rounded text-sm font-medium text-csc-ink-muted hover:text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue print:hidden"
+                >
+                    <AppIcon name="chevron-left" size="sm" />
+                    Back to Roster
+                </Link>
+                <AppButton
+                    variant="ghost"
+                    size="sm"
+                    icon="download"
+                    :href="exportUrl"
+                    external
+                    :loading="downloading === exportUrl"
+                    class="print:hidden"
+                    @click.prevent="start(exportUrl)"
+                >
+                    Export
+                </AppButton>
+            </div>
 
             <!--
                 The hazard worth interrupting for: a run still published while
@@ -229,104 +226,122 @@ const exportUrl = computed(() => {
                 it once everyone has been moved.
             </AppAlert>
 
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <AppCard>
-                    <p class="text-xs font-medium text-csc-ink-subtle uppercase">Affected</p>
-                    <p class="mt-1 text-2xl font-semibold text-csc-ink">{{ summary.total }}</p>
-                    <p class="mt-1 text-xs text-csc-ink-subtle">Holding or waiting on a slot</p>
-                </AppCard>
-                <AppCard>
-                    <p class="text-xs font-medium text-csc-ink-subtle uppercase">Collected</p>
-                    <p class="mt-1 text-2xl font-semibold text-success">{{ peso(summary.collected) }}</p>
-                    <p class="mt-1 text-xs text-csc-ink-subtle">{{ summary.paid }} paid in full</p>
-                </AppCard>
-                <AppCard>
-                    <p class="text-xs font-medium text-csc-ink-subtle uppercase">On promissory notes</p>
-                    <p class="mt-1 text-2xl font-semibold text-warning">{{ peso(summary.promised) }}</p>
-                    <p class="mt-1 text-xs text-csc-ink-subtle">
-                        {{ summary.promissory }} promised, not received
-                    </p>
-                </AppCard>
-                <AppCard>
-                    <p class="text-xs font-medium text-csc-ink-subtle uppercase">Can be moved</p>
-                    <p class="mt-1 text-2xl font-semibold text-csc-ink">
-                        {{ target ? summary.movable : '—' }}
-                    </p>
-                    <p class="mt-1 text-xs text-csc-ink-subtle">
-                        {{ target ? `${summary.blocked} blocked` : 'Choose a run to compare against' }}
-                    </p>
-                </AppCard>
-            </div>
+            <AppAlert v-if="scopedTo" tone="info">
+                Showing <strong>{{ scopedTo }}</strong> participants only.
+            </AppAlert>
 
-            <AppCard
-                title="New schedule"
-                :subtitle="
-                    target
-                        ? 'Everyone moved keeps their registration date, attendance and payment.'
-                        : 'Pick the run these participants should move to.'
-                "
-            >
-                <div class="space-y-4">
-                    <AppSelect
-                        :model-value="target?.id ?? ''"
-                        label="Move them to"
-                        :options="transferTargets"
-                        placeholder="Choose a training"
-                        @update:model-value="compareAgainst"
-                    />
+            <!-- The move itself: the schedule they are on, and the one they are going to. -->
+            <AppCard allow-overflow>
+                <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-8">
+                    <section aria-labelledby="old-schedule">
+                        <h2 id="old-schedule" class="text-sm font-semibold text-csc-ink-muted">Original schedule</h2>
+                        <div class="mt-3 flex gap-4">
+                            <AppDateTile v-bind="tile(training.starts_at)" />
+                            <div class="min-w-0">
+                                <p class="leading-snug font-semibold text-csc-ink">{{ training.title }}</p>
+                                <p class="mt-1 text-xs text-csc-ink-muted">{{ trainingDateRange }}</p>
+                                <p v-if="training.venue" class="mt-0.5 flex items-start gap-1 text-xs text-csc-ink-subtle">
+                                    <AppIcon name="map-pin" size="sm" class="shrink-0" />
+                                    {{ training.venue }}
+                                </p>
+                            </div>
+                        </div>
+                    </section>
 
-                    <div v-if="target" class="space-y-3">
-                        <p class="text-sm text-csc-ink-muted">
-                            <span class="font-medium text-csc-ink">{{ target.title }}</span>
-                            — {{ targetDateRange }} · {{ target.venue }}
-                        </p>
+                    <span
+                        class="grid size-10 rotate-90 place-items-center justify-self-start rounded-full bg-csc-blue text-white lg:rotate-0 lg:self-center"
+                        aria-hidden="true"
+                    >
+                        <AppIcon name="arrow-forward" size="sm" />
+                    </span>
 
-                        <!--
-                            Both of these are consequences of rules enforced in
-                            the service, surfaced here because this is where the
-                            decision is actually made rather than where it fails.
-                        -->
-                        <AppAlert
-                            v-if="!target.accepts_transfers"
-                            tone="danger"
-                            title="Nobody can be moved onto this run yet"
-                        >
-                            It is {{ target.status_label.toLowerCase() }}. Publish it first — a transfer
-                            onto a run participants cannot see would strand them a second time.
-                        </AppAlert>
-
-                        <AppAlert
-                            v-else-if="target.fee_difference !== 0"
-                            tone="warning"
-                            title="The fee is different on the new run"
-                        >
-                            {{ peso(Math.abs(target.fee_difference)) }}
-                            {{ target.fee_difference > 0 ? 'more' : 'less' }} per participant. The
-                            difference is recorded against each transfer for finance to collect or
-                            refund; it is not adjusted automatically.
-                        </AppAlert>
-                    </div>
+                    <section aria-labelledby="new-schedule">
+                        <h2 id="new-schedule" class="text-sm font-semibold text-csc-ink-muted">New schedule</h2>
+                        <div v-if="target" class="mt-3 flex gap-4">
+                            <AppDateTile v-bind="tile(target.starts_at)" />
+                            <div class="min-w-0">
+                                <p class="leading-snug font-semibold text-csc-ink">{{ target.title }}</p>
+                                <p class="mt-1 text-xs text-csc-ink-muted">{{ targetDateRange }}</p>
+                                <p v-if="target.venue" class="mt-0.5 flex items-start gap-1 text-xs text-csc-ink-subtle">
+                                    <AppIcon name="map-pin" size="sm" class="shrink-0" />
+                                    {{ target.venue }}
+                                </p>
+                            </div>
+                        </div>
+                        <AppSelect
+                            :model-value="target?.id ?? ''"
+                            label="Move them to"
+                            :options="transferTargets"
+                            placeholder="Choose a training"
+                            class="mt-3 print:hidden"
+                            @update:model-value="compareAgainst"
+                        />
+                    </section>
                 </div>
+
+                <!--
+                    Both of these are consequences of rules enforced in the
+                    service, surfaced here because this is where the decision
+                    is actually made rather than where it fails.
+                -->
+                <AppAlert
+                    v-if="target && !target.accepts_transfers"
+                    tone="danger"
+                    title="Nobody can be moved onto this run yet"
+                    class="mt-5"
+                >
+                    It is {{ target.status_label.toLowerCase() }}. Publish it first — a transfer
+                    onto a run participants cannot see would strand them a second time.
+                </AppAlert>
+                <AppAlert
+                    v-else-if="target && target.fee_difference !== 0"
+                    tone="warning"
+                    title="The fee is different on the new run"
+                    class="mt-5"
+                >
+                    {{ peso(Math.abs(target.fee_difference)) }}
+                    {{ target.fee_difference > 0 ? 'more' : 'less' }} per participant. The
+                    difference is recorded against each transfer for finance to collect or
+                    refund; it is not adjusted automatically.
+                </AppAlert>
             </AppCard>
 
-            <AppCard :padded="false">
-                <div class="flex flex-wrap gap-2 px-5 py-4 sm:px-6 print:hidden">
-                    <button
-                        v-for="filter in filters"
-                        :key="filter.value"
-                        type="button"
-                        class="rounded-full border px-3 py-1 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                        :class="
-                            feeFilter === filter.value
-                                ? 'border-csc-blue bg-csc-blue text-white'
-                                : 'border-csc-line text-csc-ink-muted hover:border-csc-blue'
-                        "
-                        @click="feeFilter = filter.value"
-                    >
-                        {{ filter.label }} ({{ filter.count }})
-                    </button>
-                </div>
+            <!-- A free run has no money to follow anybody, so it gets no money tiles. -->
+            <div class="grid grid-cols-2 gap-3" :class="training.payment_required ? 'lg:grid-cols-4' : ''">
+                <AppStatTile label="Affected" :value="summary.total" icon="users" caption="Holding or waiting on a slot" />
+                <AppStatTile
+                    label="Can Be Moved"
+                    :value="target ? summary.movable : '—'"
+                    icon="arrow-forward"
+                    :caption="target ? `${summary.blocked} cannot` : 'Choose a new schedule first'"
+                />
+                <template v-if="training.payment_required">
+                    <AppStatTile
+                        label="Collected"
+                        :value="peso(summary.collected)"
+                        icon="card"
+                        :tone="summary.collected > 0 ? 'success' : 'brand'"
+                        :caption="`${summary.paid} paid`"
+                    />
+                    <AppStatTile
+                        label="On Promissory Notes"
+                        :value="peso(summary.promised)"
+                        icon="document"
+                        :tone="summary.promised > 0 ? 'warning' : 'brand'"
+                        :caption="`${summary.promissory} promised, not received`"
+                    />
+                </template>
+            </div>
 
+            <AppFilterChips
+                v-if="training.payment_required && affected.length"
+                v-model="feeFilter"
+                :options="filters"
+                aria-label="Filter by fee"
+                class="print:hidden"
+            />
+
+            <AppCard :padded="false" allow-overflow>
                 <AppEmptyState
                     v-if="!filtered.length"
                     icon="users"
@@ -339,110 +354,108 @@ const exportUrl = computed(() => {
                 />
 
                 <template v-else>
+                    <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-csc-line px-4 py-3 sm:px-5">
+                        <label
+                            v-if="target && visibleSelectable.length"
+                            class="flex min-h-9 cursor-pointer items-center gap-3 text-sm font-medium text-csc-ink print:hidden"
+                        >
+                            <input
+                                type="checkbox"
+                                class="size-4 accent-csc-blue"
+                                :checked="allSelected"
+                                :indeterminate="selected.size > 0 && !allSelected"
+                                @change="toggleAll"
+                            />
+                            Select all who can be moved ({{ visibleSelectable.length }})
+                        </label>
+                        <p class="text-xs text-csc-ink-subtle">
+                            In order of registration.
+                            <template v-if="target">Seats on the new run are offered in this order.</template>
+                        </p>
+                    </div>
+
+                    <!-- One list at every width: the row stacks on a phone instead of scrolling sideways. -->
+                    <ul class="divide-y divide-csc-line">
+                        <li
+                            v-for="row in filtered"
+                            :key="row.id"
+                            class="flex gap-3 px-4 py-4 transition-colors duration-150 sm:px-5"
+                            :class="selected.has(row.id) ? 'bg-csc-blue-tint' : ''"
+                        >
+                            <!-- Nobody the server has refused gets a box; the gap keeps the names in line. -->
+                            <span v-if="target" class="w-4 shrink-0 pt-0.5 print:hidden">
+                                <input
+                                    v-if="row.movable"
+                                    :id="`move-${row.id}`"
+                                    type="checkbox"
+                                    class="size-4 cursor-pointer accent-csc-blue"
+                                    :checked="selected.has(row.id)"
+                                    :aria-label="`Select ${row.name}`"
+                                    @change="toggle(row.id)"
+                                />
+                            </span>
+
+                            <div class="grid min-w-0 flex-1 grid-cols-2 gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] xl:gap-6">
+                                <div class="col-span-2 min-w-0 xl:col-span-1">
+                                    <component
+                                        :is="target && row.movable ? 'label' : 'p'"
+                                        :for="target && row.movable ? `move-${row.id}` : undefined"
+                                        class="font-semibold text-csc-ink"
+                                        :class="target && row.movable ? 'cursor-pointer' : ''"
+                                    >
+                                        {{ row.name }}
+                                    </component>
+                                    <p class="text-xs break-words text-csc-ink-muted">{{ row.email }}</p>
+                                    <p v-if="row.office" class="mt-0.5 flex items-start gap-1 text-xs text-csc-ink-subtle">
+                                        <AppIcon name="building" size="sm" class="shrink-0" />
+                                        {{ row.office }}
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <AppBadge :status="row.status" :label="row.status_label" />
+                                    <p class="mt-1 text-xs text-csc-ink-subtle">Registered {{ row.registered_at }}</p>
+                                </div>
+
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                        <AppBadge v-bind="feeState(row)" />
+                                        <span v-if="row.amount !== null" class="text-sm font-semibold text-csc-ink tabular-nums">
+                                            {{ peso(row.amount) }}
+                                        </span>
+                                    </div>
+                                    <p v-if="row.or_number" class="mt-1 text-xs text-csc-ink-subtle">OR {{ row.or_number }}</p>
+                                </div>
+
+                                <p
+                                    v-if="target"
+                                    class="col-span-2 flex items-start gap-1.5 text-xs xl:col-span-1 xl:pt-1"
+                                    :class="row.movable ? 'font-semibold text-success' : 'text-csc-ink-muted'"
+                                >
+                                    <AppIcon :name="row.movable ? 'check-circle' : 'lock'" size="sm" class="shrink-0" />
+                                    <span>{{ row.movable ? 'Can be moved' : `Cannot be moved: ${row.blocker}` }}</span>
+                                </p>
+                            </div>
+                        </li>
+                    </ul>
+
+                    <!-- After the list, so it stays in reach for the whole length of it. -->
                     <div
                         v-if="selected.size"
-                        class="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-(--z-tabbar) flex flex-wrap items-center gap-3 border-y border-csc-line bg-white/95 px-5 py-3 backdrop-blur sm:px-6 md:bottom-0 print:hidden"
+                        class="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-(--z-tabbar) flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-xl border-t border-csc-line bg-white px-4 py-3 shadow-[0_-6px_16px_-10px_rgb(0_0_0/0.25)] sm:px-5 md:bottom-0 print:hidden"
                     >
                         <p class="text-sm font-medium text-csc-ink" role="status">
                             {{ selected.size }} selected
-                            <span v-if="selectedValue" class="font-normal text-csc-ink-subtle">
-                                · {{ peso(selectedValue) }} collected moves with them
+                            <span v-if="selectedValue" class="block text-xs font-normal text-csc-ink-muted">
+                                {{ peso(selectedValue) }} collected moves with them
                             </span>
                         </p>
-
-                        <button
-                            type="button"
-                            class="rounded text-xs font-medium text-csc-ink-subtle underline hover:text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                            @click="selected = new Set()"
-                        >
-                            Clear
-                        </button>
-
-                        <div class="ml-auto">
-                            <AppButton
-                                size="sm"
-                                icon="calendar"
-                                :disabled="!target || !target.accepts_transfers"
-                                @click="startMove"
-                            >
+                        <div class="ml-auto flex flex-wrap gap-2">
+                            <AppButton variant="ghost" size="sm" @click="selected = new Set()">Clear</AppButton>
+                            <AppButton size="sm" icon="calendar" :disabled="!target?.accepts_transfers" @click="startMove">
                                 Move {{ selected.size }} to the New Schedule
                             </AppButton>
                         </div>
-                    </div>
-
-                    <div class="-mx-5 overflow-x-auto sm:-mx-6">
-                        <table class="data-table w-full min-w-200 text-left text-sm">
-                            <thead class="border-y border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
-                                <tr>
-                                    <th scope="col" class="w-10 px-5 py-3 sm:px-6 print:hidden">
-                                        <input
-                                            type="checkbox"
-                                            class="size-4 rounded border-csc-line text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                            :checked="allSelected"
-                                            :indeterminate="selected.size > 0 && !allSelected"
-                                            :disabled="!visibleSelectable.length"
-                                            :aria-label="`Select all movable participants`"
-                                            @change="toggleAll"
-                                        />
-                                    </th>
-                                    <th scope="col" class="px-3 py-3 font-semibold">Participant</th>
-                                    <th scope="col" class="px-3 py-3 font-semibold">Field Office</th>
-                                    <th scope="col" class="px-3 py-3 font-semibold">Registration</th>
-                                    <th scope="col" class="px-3 py-3 font-semibold">Fee</th>
-                                    <th scope="col" class="px-3 py-3 font-semibold">Amount</th>
-                                    <th scope="col" class="px-3 py-3 font-semibold">Can Be Moved</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-csc-line">
-                                <tr v-for="row in filtered" :key="row.id" class="align-top">
-                                    <td class="px-5 py-3 sm:px-6 print:hidden">
-                                        <input
-                                            type="checkbox"
-                                            class="size-4 rounded border-csc-line text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                            :checked="selected.has(row.id)"
-                                            :disabled="!row.movable"
-                                            :aria-label="`Select ${row.name}`"
-                                            @change="toggle(row.id)"
-                                        />
-                                    </td>
-                                    <td class="px-3 py-3">
-                                        <p class="font-medium text-csc-ink">{{ row.name }}</p>
-                                        <p class="text-xs text-csc-ink-subtle">{{ row.email }}</p>
-                                    </td>
-                                    <td class="px-3 py-3 text-csc-ink-muted">{{ row.office ?? '—' }}</td>
-                                    <td class="px-3 py-3">
-                                        <AppBadge :status="row.status" :label="row.status_label" />
-                                        <p class="mt-1 text-xs text-csc-ink-subtle">{{ row.registered_at }}</p>
-                                    </td>
-                                    <td class="px-3 py-3">
-                                        <AppBadge
-                                            :status="feeState(row).status"
-                                            :label="feeState(row).label"
-                                        />
-                                        <p v-if="row.or_number" class="mt-1 text-xs text-csc-ink-subtle">
-                                            OR {{ row.or_number }}
-                                        </p>
-                                    </td>
-                                    <td class="px-3 py-3 text-csc-ink-muted">
-                                        {{ row.amount === null ? '—' : peso(row.amount) }}
-                                    </td>
-                                    <td class="px-3 py-3">
-                                        <span v-if="!target" class="text-xs text-csc-ink-subtle">
-                                            Choose a run
-                                        </span>
-                                        <span
-                                            v-else-if="row.movable"
-                                            class="text-xs font-medium text-success"
-                                        >
-                                            Yes
-                                        </span>
-                                        <span v-else class="text-xs text-csc-ink-muted">
-                                            No — {{ row.blocker }}
-                                        </span>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
                     </div>
                 </template>
             </AppCard>

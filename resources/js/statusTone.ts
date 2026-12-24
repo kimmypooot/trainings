@@ -78,3 +78,36 @@ export const registrationCardToneFor = (
 
     return registrationCardTone[status];
 };
+
+/**
+ * Where a run stands for the participant reading it, as AppBadge props.
+ *
+ * Their own registration outranks anything about the run, and after that the
+ * first reason they cannot register does. The catalogue card and the calendar
+ * both lead with this, so it is decided once.
+ */
+export const trainingStanding = (training: {
+    is_registered: boolean;
+    registration_status: string | null;
+    registration_closed: boolean;
+    is_full: boolean;
+    registration_not_yet_open: boolean;
+    registration_opens_at: string | null;
+}): { status: string; label?: string } => {
+    if (training.is_registered) return { status: training.registration_status ?? 'neutral' };
+    if (training.registration_closed) return { status: 'neutral', label: 'Registration closed' };
+    if (training.is_full) return { status: 'rejected', label: 'Full' };
+    if (training.registration_not_yet_open) return { status: 'pending', label: `Opens ${training.registration_opens_at}` };
+
+    return { status: 'verified', label: 'Open for registration' };
+};
+
+/** The fill for people in one payment state, on a seat strip and in the headings that key it. */
+export const seatFill = {
+    paid: 'bg-success',
+    for_verification: 'bg-chart-4',
+    promissory: 'bg-chart-1',
+    unpaid: 'bg-warning',
+    pending: 'bg-warning',
+    free: 'bg-csc-blue',
+} as const;

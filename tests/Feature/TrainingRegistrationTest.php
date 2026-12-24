@@ -834,6 +834,13 @@ class TrainingRegistrationTest extends TestCase
                     // first day.
                     return $days === [10, 11, 12];
                 })
+                // Where the bar is closed off rather than carried over an edge.
+                ->where('weeks', function ($weeks) {
+                    $events = collect($weeks)->flatten(1)->pluck('events')->flatten(1);
+
+                    return $events->pluck('is_start')->all() === [true, false, false]
+                        && $events->pluck('is_end')->all() === [false, false, true];
+                })
             );
     }
 

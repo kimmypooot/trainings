@@ -9,9 +9,13 @@
  *  - a training picked: that training, one row per CSC field office, every
  *    active office listed with its statistics, zeros included.
  *
- * Neither table scrolls sideways. The training list only appears from `xl`,
- * where all its columns fit; narrower screens get cards. The per-office table
- * has fewer columns and fits from `lg`. Row actions are icons whose label
+ * Each row also draws its people as one strip, colored by payment state, and
+ * the dots in the column headings are its key. On a training the strip fills
+ * toward the slots; between offices it is scaled to the busiest one, so the
+ * lengths compare.
+ *
+ * Neither table scrolls sideways. Both appear only from `xl`, where all their
+ * columns fit; narrower screens get cards. Row actions are icons whose label
  * appears as a tooltip to their left on hover or keyboard focus.
  *
  * A Field Office sees only its own people and gets no office picker — the
@@ -23,12 +27,16 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppCombobox from '@/Components/AppCombobox.vue';
+import AppDateTile from '@/Components/AppDateTile.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
 import AppFilterChips from '@/Components/AppFilterChips.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import AppPagination from '@/Components/AppPagination.vue';
+import AppSeatStrip from '@/Components/AppSeatStrip.vue';
 import AppSelect from '@/Components/AppSelect.vue';
-import { spansMultipleDays } from '@/dateRange';
+import TrainingBreakdownMix from '@/Components/TrainingBreakdownMix.vue';
+import { dateParts, formatDateRange } from '@/dateRange';
+import { seatFill } from '@/statusTone';
 import { useDownload } from '@/useDownload';
 import { useFilters, filteringClass } from '@/useFilters';
 
@@ -76,7 +84,6 @@ const modeChips = computed(() =>
     props.modes.map((entry) => ({ ...entry, count: props.modeCounts[entry.value] ?? 0 }))
 );
 
-const officeOptions = computed(() => [{ value: '', label: 'All field offices' }, ...props.offices]);
 const trainingPicker = computed(() => [{ value: '', label: 'All trainings — one row per training' }, ...props.trainingOptions]);
 
 /*
@@ -91,6 +98,24 @@ const tone = (key, value) => {
     if (key === 'unpaid' || key === 'for_verification') return 'font-semibold text-warning';
     if (key === 'cancelled') return 'text-danger';
     return 'text-csc-ink';
+};
+
+/** The strip for one row's counts; its scale is the caller's. */
+const strip = (counts) => ({
+    paid: counts.paid,
+    forVerification: counts.for_verification,
+    promissory: counts.promissory,
+    unpaid: counts.unpaid,
+    free: counts.free,
+    barOnly: true,
+});
+
+const busiestOffice = computed(() => Math.max(1, ...props.officeRows.map((row) => row.counts.total)));
+
+const tile = (date) => {
+    const { day, month } = dateParts(date);
+
+    return { day, month };
 };
 
 const { downloading, start } = useDownload();
@@ -187,7 +212,7 @@ const iconButton =
                                 class="w-full rounded-lg border border-csc-line bg-white px-4 py-2.5 text-sm text-csc-ink focus:border-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
                             />
                         </div>
-                        <AppSelect v-if="!scoped" v-model="office" label="Field office" :options="officeOptions" />
+                        <AppSelect v-if="!scoped" v-model="office" label="Field office" :options="offices" placeholder="All field offices" />
                     </div>
 
                     <AppFilterChips
@@ -204,22 +229,28 @@ const iconButton =
 
             <!-- ============ One training, every field office ============ -->
             <AppCard v-if="training" :padded="false">
-                <div class="flex flex-col gap-3 border-b border-csc-line px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div class="min-w-0">
-                        <p class="text-base font-semibold text-csc-ink">{{ training.title }}</p>
-                        <p class="mt-0.5 text-sm text-csc-ink-muted">
-                            {{ training.starts_at }}<template v-if="spansMultipleDays(training.starts_at, training.ends_at)"> – {{ training.ends_at }}</template>
-                            · {{ training.mode }}<template v-if="training.venue"> · {{ training.venue }}</template>
-                            · {{ training.capacity ?? '—' }} slots<template v-if="!training.payment_required"> · Free</template>
-                        </p>
+                <div class="flex flex-col gap-4 border-b border-csc-line p-4 sm:p-5 xl:flex-row xl:items-start xl:justify-between">
+                    <div class="flex min-w-0 gap-4">
+                        <AppDateTile v-bind="tile(training.starts_at)" />
+                        <div class="min-w-0">
+                            <h2 class="leading-snug font-semibold text-csc-ink">{{ training.title }}</h2>
+                            <p class="mt-1 text-xs text-csc-ink-muted">
+                                {{ formatDateRange(training.starts_at, training.ends_at) }}, {{ training.mode }}<template v-if="!training.payment_required">, no fee</template>
+                            </p>
+                            <p v-if="training.venue" class="mt-0.5 flex items-start gap-1 text-xs text-csc-ink-subtle">
+                                <AppIcon name="map-pin" size="sm" class="shrink-0" />
+                                {{ training.venue }}
+                            </p>
+                        </div>
                     </div>
-                    <div class="flex shrink-0 gap-2">
+                    <TrainingBreakdownMix :counts="totals" :slots="training.capacity" class="xl:w-72 xl:shrink-0" />
+                    <div class="flex shrink-0 flex-wrap gap-2">
                         <AppButton size="sm" variant="ghost" icon="chevron-left" @click="showByOffice('')">All trainings</AppButton>
                         <AppButton :href="`${training.roster_url}#participants`" size="sm" icon="eye">Roster</AppButton>
                     </div>
                 </div>
 
-                <div class="hidden lg:block" :class="filteringClass(filtering)" :aria-busy="filtering">
+                <div class="hidden xl:block" :class="filteringClass(filtering)" :aria-busy="filtering">
                     <table class="data-table w-full text-left text-sm">
                         <thead class="text-xs uppercase">
                             <tr>
@@ -228,15 +259,19 @@ const iconButton =
                                     v-for="column in columns"
                                     :key="column.key"
                                     scope="col"
-                                    class="w-[9%] px-2 py-3 text-center text-2xs leading-tight font-semibold text-csc-ink-muted"
+                                    class="w-[9%] px-2 py-3 text-center align-bottom text-2xs leading-tight font-semibold text-csc-ink-muted"
                                 >
+                                    <span v-if="seatFill[column.key]" class="mx-auto mb-1 block size-2.5 rounded-full" :class="seatFill[column.key]" aria-hidden="true" />
                                     {{ column.label }}
                                 </th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr v-for="row in officeRows" :key="row.id ?? 'none'">
-                                <td class="px-4 py-3 font-medium text-csc-ink">{{ row.name }}</td>
+                                <td class="px-4 py-3 font-medium text-csc-ink">
+                                    {{ row.name }}
+                                    <AppSeatStrip v-bind="strip(row.counts)" :capacity="busiestOffice" />
+                                </td>
                                 <td
                                     v-for="column in columns"
                                     :key="column.key"
@@ -250,7 +285,7 @@ const iconButton =
                         <tfoot>
                             <tr class="border-t-2 border-csc-blue/25 bg-csc-blue-tint">
                                 <th scope="row" class="px-4 py-3 text-xs font-semibold tracking-wide text-csc-blue-deep uppercase">
-                                    Total, {{ officeRows.length }} office(s)
+                                    Total, {{ officeRows.length }} {{ officeRows.length === 1 ? 'office' : 'offices' }}
                                 </th>
                                 <td
                                     v-for="column in columns"
@@ -264,26 +299,10 @@ const iconButton =
                     </table>
                 </div>
 
-                <ul class="divide-y divide-csc-line lg:hidden" :class="filteringClass(filtering)">
-                    <li v-for="row in officeRows" :key="row.id ?? 'none'" class="p-4">
-                        <p class="font-semibold text-csc-ink">{{ row.name }}</p>
-                        <dl class="mt-3 grid grid-cols-4 gap-px overflow-hidden rounded-lg border border-csc-line bg-csc-line text-center">
-                            <div v-for="column in columns" :key="column.key" class="bg-white px-1 py-2">
-                                <dt class="text-2xs leading-tight text-csc-ink-subtle">{{ column.label }}</dt>
-                                <dd class="mt-0.5 text-sm tabular-nums" :class="tone(column.key, row.counts[column.key])">
-                                    {{ row.counts[column.key] }}
-                                </dd>
-                            </div>
-                        </dl>
-                    </li>
-                    <li class="bg-csc-blue-tint p-4">
-                        <p class="text-xs font-semibold tracking-wide text-csc-blue-deep uppercase">Total</p>
-                        <dl class="mt-2 grid grid-cols-4 gap-2 text-center">
-                            <div v-for="column in columns" :key="column.key">
-                                <dt class="text-2xs text-csc-ink-subtle">{{ column.label }}</dt>
-                                <dd class="text-sm font-bold text-csc-blue-deep tabular-nums">{{ totals[column.key] ?? 0 }}</dd>
-                            </div>
-                        </dl>
+                <ul class="divide-y divide-csc-line xl:hidden" :aria-busy="filtering" :class="filteringClass(filtering)">
+                    <li v-for="row in officeRows" :key="row.id ?? 'none'" class="p-4 sm:px-5">
+                        <h3 class="mb-1 font-semibold text-csc-ink">{{ row.name }}</h3>
+                        <TrainingBreakdownMix :counts="row.counts" :scale="busiestOffice" />
                     </li>
                 </ul>
             </AppCard>
@@ -308,7 +327,6 @@ const iconButton =
                             <thead class="text-xs uppercase">
                                 <tr>
                                     <th rowspan="2" scope="col" class="px-4 py-3 align-bottom font-semibold text-csc-ink-muted">Training</th>
-                                    <th rowspan="2" scope="col" class="px-3 py-3 align-bottom font-semibold text-csc-ink-muted">Date</th>
                                     <th rowspan="2" scope="col" class="px-2 py-3 text-center align-bottom font-semibold text-csc-ink-muted">Slots</th>
                                     <th
                                         :colspan="columns.length"
@@ -326,8 +344,9 @@ const iconButton =
                                         v-for="column in columns"
                                         :key="column.key"
                                         scope="col"
-                                        class="w-[6.5%] px-1.5 py-2 text-center text-2xs leading-tight font-semibold text-csc-ink-muted"
+                                        class="w-[6.5%] px-1.5 py-2 text-center align-bottom text-2xs leading-tight font-semibold text-csc-ink-muted"
                                     >
+                                        <span v-if="seatFill[column.key]" class="mx-auto mb-1 block size-2.5 rounded-full" :class="seatFill[column.key]" aria-hidden="true" />
                                         {{ column.label }}
                                     </th>
                                 </tr>
@@ -335,17 +354,17 @@ const iconButton =
                             <tbody>
                                 <tr v-for="row in rows.data" :key="row.id">
                                     <td class="px-4 py-3 align-top">
-                                        <p class="font-medium text-csc-ink">{{ row.title }}</p>
-                                        <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                                            {{ row.mode }}<template v-if="!row.payment_required"> · Free</template>
-                                            <template v-if="row.venue"> · {{ row.venue }}</template>
-                                        </p>
-                                    </td>
-                                    <td class="px-3 py-3 align-top text-xs whitespace-nowrap text-csc-ink-muted">
-                                        {{ row.starts_at }}
-                                        <template v-if="spansMultipleDays(row.starts_at, row.ends_at)">
-                                            <br />– {{ row.ends_at }}
-                                        </template>
+                                        <div class="flex gap-4">
+                                            <AppDateTile v-bind="tile(row.starts_at)" />
+                                            <div class="min-w-0 flex-1">
+                                                <p class="leading-snug font-semibold text-csc-ink">{{ row.title }}</p>
+                                                <p class="mt-1 text-xs text-csc-ink-muted">
+                                                    {{ formatDateRange(row.starts_at, row.ends_at) }}, {{ row.mode }}<template v-if="!row.payment_required">, no fee</template>
+                                                </p>
+                                                <p v-if="row.venue" class="mt-0.5 text-xs text-csc-ink-subtle">{{ row.venue }}</p>
+                                                <AppSeatStrip v-bind="strip(row.counts)" :capacity="row.capacity" />
+                                            </div>
+                                        </div>
                                     </td>
                                     <td class="px-2 py-3 text-center align-top text-csc-ink-muted tabular-nums">{{ row.capacity ?? '—' }}</td>
                                     <td
@@ -388,8 +407,8 @@ const iconButton =
                             <!-- Across every page the filters match, not only this one. -->
                             <tfoot>
                                 <tr class="border-t-2 border-csc-blue/25 bg-csc-blue-tint">
-                                    <th scope="row" colspan="3" class="px-4 py-3 text-right text-xs font-semibold tracking-wide text-csc-blue-deep uppercase">
-                                        Total, all {{ rows.total }} training(s)
+                                    <th scope="row" colspan="2" class="px-4 py-3 text-right text-xs font-semibold tracking-wide text-csc-blue-deep uppercase">
+                                        Total, all {{ rows.total }} {{ rows.total === 1 ? 'training' : 'trainings' }}
                                     </th>
                                     <td
                                         v-for="column in columns"
@@ -406,20 +425,17 @@ const iconButton =
 
                     <!-- Narrower screens: the same figures, one card per training. -->
                     <ul class="divide-y divide-csc-line xl:hidden" :class="filteringClass(filtering)" :aria-busy="filtering">
-                        <li v-for="row in rows.data" :key="row.id" class="p-4">
-                            <p class="font-semibold text-csc-ink">{{ row.title }}</p>
-                            <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                                {{ row.starts_at }}<template v-if="spansMultipleDays(row.starts_at, row.ends_at)"> – {{ row.ends_at }}</template>
-                                · {{ row.mode }} · {{ row.capacity ?? '—' }} slots
-                            </p>
-                            <dl class="mt-3 grid grid-cols-4 gap-px overflow-hidden rounded-lg border border-csc-line bg-csc-line text-center">
-                                <div v-for="column in columns" :key="column.key" class="bg-white px-1 py-2">
-                                    <dt class="text-2xs leading-tight text-csc-ink-subtle">{{ column.label }}</dt>
-                                    <dd class="mt-0.5 text-sm tabular-nums" :class="tone(column.key, row.counts[column.key])">
-                                        {{ row.counts[column.key] }}
-                                    </dd>
+                        <li v-for="row in rows.data" :key="row.id" class="p-4 sm:px-5">
+                            <div class="flex gap-4">
+                                <AppDateTile v-bind="tile(row.starts_at)" />
+                                <div class="min-w-0">
+                                    <h3 class="leading-snug font-semibold text-csc-ink">{{ row.title }}</h3>
+                                    <p class="mt-1 text-xs text-csc-ink-muted">
+                                        {{ formatDateRange(row.starts_at, row.ends_at) }}, {{ row.mode }}<template v-if="!row.payment_required">, no fee</template>
+                                    </p>
                                 </div>
-                            </dl>
+                            </div>
+                            <TrainingBreakdownMix :counts="row.counts" :slots="row.capacity" class="mt-3" />
                             <div class="mt-3 flex flex-wrap gap-2">
                                 <AppButton size="sm" variant="ghost" icon="building" @click="showByOffice(row.id)">By field office</AppButton>
                                 <AppButton
@@ -434,14 +450,9 @@ const iconButton =
                         </li>
                         <li class="bg-csc-blue-tint p-4">
                             <p class="text-xs font-semibold tracking-wide text-csc-blue-deep uppercase">
-                                Total, all {{ rows.total }} training(s)
+                                Total, all {{ rows.total }} {{ rows.total === 1 ? 'training' : 'trainings' }}
                             </p>
-                            <dl class="mt-2 grid grid-cols-4 gap-2 text-center">
-                                <div v-for="column in columns" :key="column.key">
-                                    <dt class="text-2xs text-csc-ink-subtle">{{ column.label }}</dt>
-                                    <dd class="text-sm font-bold text-csc-blue-deep tabular-nums">{{ totals[column.key] ?? 0 }}</dd>
-                                </div>
-                            </dl>
+                            <TrainingBreakdownMix :counts="totals" class="mt-1" />
                         </li>
                     </ul>
 

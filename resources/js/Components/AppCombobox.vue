@@ -208,7 +208,7 @@ const describedBy = computed(() => {
                 <button
                     v-if="selected && !disabled"
                     type="button"
-                    class="pointer-events-auto rounded p-0.5 text-csc-ink-subtle hover:text-csc-ink focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
+                    class="pointer-events-auto rounded p-1 text-csc-ink-subtle hover:text-csc-ink focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
                     :aria-label="`Clear ${label}`"
                     @click="clear"
                 >

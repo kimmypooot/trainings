@@ -28,7 +28,7 @@ name: CI
 
 on:
   push:
-    branches: [main, v1-parity-port]
+    branches: [main]
   pull_request:
 
 # A second push to the same branch makes the first run's answer irrelevant, so
