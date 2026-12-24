@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppAlert from '@/Components/AppAlert.vue';
+import AppAvatar from '@/Components/AppAvatar.vue';
 import AppBadge from '@/Components/AppBadge.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppCard from '@/Components/AppCard.vue';
@@ -66,6 +67,36 @@ const { filtering } = useFilters({
         region: region.value || undefined,
     }),
 });
+
+const filtered = computed(() =>
+    Boolean(search.value || status.value || verified.value || sector.value || region.value)
+);
+
+const clearFilters = () => {
+    for (const filter of [search, status, verified, sector, region]) filter.value = '';
+};
+
+// A tile narrows the list to the people it counts; pressing it again lets go.
+const toggleStatus = (value) => {
+    status.value = status.value === value ? '' : value;
+};
+
+const toggleUnverified = () => {
+    verified.value = verified.value === '0' ? '' : '0';
+};
+
+const pressed = 'border-csc-blue! ring-1 ring-csc-blue';
+
+/*
+ * What is out of the ordinary about an account. An active, verified, complete
+ * one is nearly every row, and saying so on each of them hid the few that
+ * need a call.
+ */
+const exceptions = (participant) => [
+    ...(participant.is_active ? [] : [{ status: 'cancelled', label: 'Deactivated' }]),
+    ...(participant.email_verified ? [] : [{ status: 'pending', label: 'Email unverified' }]),
+    ...(participant.profile_complete ? [] : [{ status: 'processing', label: 'Profile incomplete' }]),
+];
 
 const { downloading, start } = useDownload();
 
@@ -164,41 +195,75 @@ const confirm = () => {
             </AppAlert>
 
             <!--
-                Tone carries meaning here, never decoration: a figure is
-                brand-coloured unless it is telling you something is good or
-                wants looking at. So "Deactivated" is neutral — it is an
-                administrative state, not a problem — while an unverified
+                The tiles are the way into the list they count. Tone carries
+                meaning, never decoration: "Deactivated" is neutral, an
+                administrative state rather than a problem, while an unverified
                 address is a participant who cannot be reached.
             -->
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <AppStatTile label="Total Participants" :value="stats.total" icon="users" />
                 <AppStatTile
                     label="Active Accounts"
                     :value="stats.active"
                     icon="check-circle"
-                    tone="success"
+                    :tone="stats.active > 0 ? 'success' : 'brand'"
                     :caption="`${percentOf(stats.active, stats.total)} of the directory`"
+                    action
+                    :aria-pressed="status === 'active'"
+                    :class="status === 'active' ? pressed : ''"
+                    @click="toggleStatus('active')"
                 />
                 <AppStatTile
-                    label="Verified Emails"
-                    :value="stats.verified"
+                    label="Unverified Emails"
+                    :value="unverified"
                     icon="envelope"
-                    :tone="stats.total > 0 && stats.verified < stats.total ? 'warning' : 'success'"
-                    :caption="unverified > 0 ? `${unverified} not yet verified` : 'All addresses confirmed'"
+                    :tone="unverified > 0 ? 'warning' : 'brand'"
+                    :caption="unverified > 0 ? 'May not receive our notices' : 'All addresses confirmed'"
+                    action
+                    :aria-pressed="verified === '0'"
+                    :class="verified === '0' ? pressed : ''"
+                    @click="toggleUnverified"
                 />
-                <AppStatTile label="Deactivated" :value="stats.deactivated" icon="lock" />
+                <AppStatTile
+                    label="Deactivated"
+                    :value="stats.deactivated"
+                    icon="lock"
+                    caption="Cannot sign in"
+                    action
+                    :aria-pressed="status === 'inactive'"
+                    :class="status === 'inactive' ? pressed : ''"
+                    @click="toggleStatus('inactive')"
+                />
             </div>
 
-            <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                <div class="grid flex-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div class="space-y-3 rounded-xl border border-csc-line bg-white p-4 shadow-sm sm:p-5">
+                <div class="flex flex-col gap-3 sm:flex-row">
                     <AppInput
                         v-model="search"
                         label=""
                         type="search"
                         placeholder="Search by name, email, agency, or mobile…"
                         aria-label="Search participants"
-                        class="xl:col-span-3"
+                        class="min-w-0 flex-1"
                     />
+                    <div class="flex gap-2">
+                        <AppButton v-if="filtered" variant="ghost" icon="close" @click="clearFilters">
+                            Clear filters
+                        </AppButton>
+                        <!-- external: a streamed download, which Inertia's XHR layer cannot follow. -->
+                        <AppButton
+                            :href="exportUrl"
+                            external
+                            variant="ghost"
+                            icon="download"
+                            :loading="downloading === exportUrl"
+                            @click.prevent="start(exportUrl)"
+                        >
+                            Export
+                        </AppButton>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
                     <AppSelect
                         v-model="status"
                         label=""
@@ -228,19 +293,6 @@ const confirm = () => {
                         :options="options.regions"
                     />
                 </div>
-
-                <!-- external: a streamed download, which Inertia's XHR layer cannot follow. -->
-                <AppButton
-                    :href="exportUrl"
-                    external
-                    variant="ghost"
-                    icon="download"
-                    class="shrink-0"
-                    :loading="downloading === exportUrl"
-                    @click.prevent="start(exportUrl)"
-                >
-                    Export
-                </AppButton>
             </div>
 
             <!--
@@ -255,120 +307,75 @@ const confirm = () => {
                         title="No participants found"
                         description="Clear the filters, or wait for participants to register an account."
                         icon="users"
-                    />
+                    >
+                        <template v-if="filtered" #action>
+                            <AppButton variant="ghost" size="sm" @click="clearFilters">Clear filters</AppButton>
+                        </template>
+                    </AppEmptyState>
                 </AppCard>
 
                 <template v-else>
-                    <div class="hidden overflow-x-auto rounded-xl border border-csc-line bg-white lg:block">
-                        <table class="data-table w-full text-left text-sm">
-                            <thead class="border-b border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
-                                <tr>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Participant</th>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Agency</th>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Sector &amp; Region</th>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Status</th>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Trainings</th>
-                                    <th scope="col" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-csc-line">
-                                <tr
-                                    v-for="participant in participants.data"
-                                    :key="participant.id"
-                                    :class="participant.is_active ? '' : 'opacity-60'"
-                                >
-                                    <td class="px-5 py-3.5">
-                                        <div class="flex items-center gap-1.5">
-                                            <Link :href="participant.url" class="font-medium text-csc-blue hover:underline">
-                                                {{ participant.name ?? participant.email }}
-                                            </Link>
-                                            <AppIcon
-                                                v-if="participant.email_verified"
-                                                name="check-circle"
-                                                class="shrink-0 cursor-help text-success"
-                                                aria-hidden="true"
-                                                title="Email verified"
-                                            />
-                                        </div>
-                                        <p class="mt-0.5 text-xs text-csc-ink-subtle">{{ participant.email }}</p>
-                                        <p v-if="participant.mobile" class="mt-0.5 text-xs text-csc-ink-subtle">
-                                            {{ participant.mobile }}
-                                        </p>
-                                        <p v-if="!participant.profile_complete" class="mt-1 text-xs font-medium text-warning">
-                                            Profile incomplete
-                                        </p>
-                                    </td>
-                                    <td class="px-5 py-3.5 text-csc-ink-muted">
-                                        {{ participant.organization ?? '—' }}
-                                        <p v-if="participant.position" class="mt-0.5 text-xs text-csc-ink-subtle">
-                                            {{ participant.position }}
-                                            <span v-if="participant.salary_grade">· {{ participant.salary_grade }}</span>
-                                        </p>
-                                        <p v-if="participant.field_office" class="mt-0.5 text-xs text-csc-ink-subtle">
-                                            {{ participant.field_office }}
-                                        </p>
-                                    </td>
-                                    <td class="px-5 py-3.5 text-xs text-csc-ink-muted">
-                                        {{ participant.sector ?? '—' }}
-                                        <p class="mt-0.5 text-csc-ink-subtle">{{ participant.region ?? '—' }}</p>
-                                    </td>
-                                    <td class="px-5 py-3.5 space-y-1">
-                                        <AppBadge
-                                            :status="participant.is_active ? 'verified' : 'cancelled'"
-                                            :label="participant.is_active ? 'Active' : 'Deactivated'"
-                                        />
-                                        <AppBadge v-if="!participant.email_verified" status="pending" label="Email unverified" />
-                                    </td>
-                                    <td class="px-5 py-3.5 text-csc-ink-muted">
-                                        {{ participant.registrations }}
-                                        <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                                            {{ participant.settled_registrations }} settled
-                                        </p>
-                                    </td>
-                                    <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                        <AppRowActions :actions="actionsFor(participant)" />
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <ul class="space-y-3 lg:hidden">
+                    <!--
+                        One list at every width. The actions are the exception:
+                        icons with tooltips where there is a pointer, labelled
+                        buttons where there is not, from the same array.
+                    -->
+                    <ul class="divide-y divide-csc-line rounded-xl border border-csc-line bg-white shadow-sm">
                         <li
                             v-for="participant in participants.data"
                             :key="participant.id"
-                            class="rounded-xl border border-csc-line bg-white p-4"
-                            :class="participant.is_active ? '' : 'opacity-60'"
+                            class="grid gap-3 p-4 transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl hover:bg-csc-blue-tint/40 sm:px-5 md:grid-cols-2 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_5.5rem_auto] lg:items-center lg:gap-5"
+                            :class="participant.is_active ? '' : 'bg-csc-mist'"
                         >
-                            <div class="flex items-start justify-between gap-3">
+                            <div class="flex min-w-0 gap-3">
+                                <AppAvatar :name="participant.full_name" :src="participant.avatar" />
                                 <div class="min-w-0">
-                                    <Link :href="participant.url" class="text-sm font-semibold text-csc-blue">
+                                    <Link
+                                        :href="participant.url"
+                                        class="text-sm font-semibold break-words text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                    >
                                         {{ participant.name ?? participant.email }}
                                     </Link>
-                                    <p class="mt-0.5 text-xs text-csc-ink-subtle">{{ participant.email }}</p>
-                                    <p v-if="participant.mobile" class="text-xs text-csc-ink-subtle">
+                                    <p class="mt-0.5 text-xs break-all text-csc-ink-muted">{{ participant.email }}</p>
+                                    <p v-if="participant.mobile" class="mt-0.5 text-xs text-csc-ink-subtle">
                                         {{ participant.mobile }}
                                     </p>
+                                    <div v-if="exceptions(participant).length" class="mt-1.5 flex flex-wrap gap-1.5">
+                                        <AppBadge
+                                            v-for="exception in exceptions(participant)"
+                                            :key="exception.label"
+                                            v-bind="exception"
+                                        />
+                                    </div>
                                 </div>
-                                <AppBadge
-                                    class="shrink-0"
-                                    :status="participant.is_active ? 'verified' : 'cancelled'"
-                                    :label="participant.is_active ? 'Active' : 'Deactivated'"
-                                />
                             </div>
 
-                            <p class="mt-2 text-xs text-csc-ink-muted">{{ participant.organization ?? '—' }}</p>
-                            <p v-if="participant.sector" class="mt-0.5 text-xs text-csc-ink-subtle">
-                                {{ participant.sector }}
-                            </p>
-                            <p class="mt-2 text-xs text-csc-ink-subtle">
-                                {{ participant.registrations }} training{{ participant.registrations === 1 ? '' : 's' }} ·
-                                {{ participant.settled_registrations }} settled
+                            <div class="min-w-0 text-xs text-csc-ink-subtle">
+                                <p class="text-sm text-csc-ink">{{ participant.organization ?? 'No agency on file' }}</p>
+                                <p v-if="participant.position" class="mt-0.5">
+                                    {{ participant.position }}<template v-if="participant.salary_grade">, {{ participant.salary_grade }}</template>
+                                </p>
+                                <p v-if="participant.sector || participant.region" class="mt-0.5">
+                                    {{ [participant.sector, participant.region].filter(Boolean).join(', ') }}
+                                </p>
+                                <p v-if="participant.field_office" class="mt-0.5 flex items-start gap-1 text-csc-ink-muted">
+                                    <AppIcon name="building" size="sm" class="shrink-0" />
+                                    {{ participant.field_office }}
+                                </p>
+                            </div>
+
+                            <p class="text-xs text-csc-ink-subtle">
+                                <span class="text-sm font-semibold text-csc-ink tabular-nums">{{ participant.registrations }}</span>
+                                training{{ participant.registrations === 1 ? '' : 's' }}<span class="lg:hidden">, </span>
+                                <span class="lg:block">{{ participant.settled_registrations }} settled</span>
                             </p>
 
-                            <div class="mt-3 border-t border-csc-line pt-3">
-                                <AppRowActions :actions="actionsFor(participant)" layout="card" />
-                            </div>
+                            <AppRowActions :actions="actionsFor(participant)" class="hidden! lg:flex!" />
+                            <AppRowActions
+                                :actions="actionsFor(participant)"
+                                layout="card"
+                                class="border-t border-csc-line pt-3 md:col-span-2 lg:hidden!"
+                            />
                         </li>
                     </ul>
 

@@ -241,36 +241,6 @@ parameters:
 			path: app/Http/Controllers/Admin/MaintenanceController.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\User\:\:\$active_registrations\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/ParticipantController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\User\:\:\$settled_registrations\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/ParticipantController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\User\:\:\$total_registrations\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/ParticipantController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Pagination\\AbstractPaginator\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:through\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Controllers/Admin/ParticipantController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Pagination\\AbstractPaginator\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:through\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: int, name\: string\|null, email\: string, mobile\: string\|null, organization\: string\|null, position\: string\|null, salary_grade\: string\|null, sector\: string\|null, region\: string\|null, field_office\: string\|null, registrations\: mixed, active_registrations\: mixed, settled_registrations\: mixed, is_active\: bool, email_verified\: bool, profile_complete\: bool, url\: string\}, Closure\(App\\Models\\User\)\: array\{id\: int, name\: string\|null, email\: string, mobile\: string\|null, organization\: string\|null, position\: string\|null, salary_grade\: string\|null, sector\: string\|null, region\: string\|null, field_office\: string\|null, registrations\: mixed, active_registrations\: mixed, settled_registrations\: mixed, is_active\: bool, email_verified\: bool, profile_complete\: bool, url\: string\} given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Admin/ParticipantController.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$changed_at\.$#'
 			identifier: property.notFound
 			count: 1
@@ -1469,12 +1439,6 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 2
 			path: app/Support/EmailTemplateRenderer.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: int, label\: string\|null, meta\: string, url\: string\}, Closure\(App\\Models\\User\)\: array\{id\: int, label\: string\|null, meta\: string, url\: string\} given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/GlobalSearch.php
 
 		-
 			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Support\\Carbon\. Use \-\> instead\.$#'

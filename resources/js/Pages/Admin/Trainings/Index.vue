@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppButton from '@/Components/AppButton.vue';
@@ -11,7 +11,10 @@ import AppFilterChips from '@/Components/AppFilterChips.vue';
 import AppPagination from '@/Components/AppPagination.vue';
 import AppRowActions from '@/Components/AppRowActions.vue';
 import AppStatTile from '@/Components/AppStatTile.vue';
-import { spansMultipleDays } from '@/dateRange';
+import AppDateTile from '@/Components/AppDateTile.vue';
+import AppIcon from '@/Components/AppIcon.vue';
+import AppSeatStrip from '@/Components/AppSeatStrip.vue';
+import { dateParts, formatDateRange } from '@/dateRange';
 import { useFilters, filteringClass } from '@/useFilters';
 
 const props = defineProps({
@@ -53,38 +56,57 @@ const actionsFor = (training) => [
     ...(props.can.manage ? [{ label: 'Edit', icon: 'pencil', href: training.edit_url }] : []),
 ];
 
-const tones = {
-    draft: 'bg-csc-blue-tint text-csc-ink',
-    published: 'bg-success-soft text-success',
-    closed: 'bg-warning-soft text-warning',
-    completed: 'bg-info-soft text-info',
-    cancelled: 'bg-danger-soft text-danger',
+/*
+ * A run in session says so instead of "Published": that is true of every run
+ * on the calendar, and the one happening today is the one being looked for.
+ */
+const badges = {
+    draft: 'neutral',
+    published: 'approved',
+    closed: 'processing',
+    completed: 'completed',
+    cancelled: 'cancelled',
 };
 
+const badgeFor = (training) =>
+    training.is_running
+        ? { status: 'processing', label: 'In session' }
+        : { status: badges[training.status], label: training.status_label };
+
 /*
- * Totals for the table footer, over the rows on screen.
- *
- * These are the *page's* totals, not the catalogue's — the list is paginated
- * 25 at a time and this sums `trainings.data`. The footer says so now; it
- * previously read "Totals", which invited it to be taken for the region's, and
- * the comment here claimed as much. The catalogue-wide figures are the tiles
- * above, which come from the server.
- *
- * The per-training "registered" figure is the sum of its paid + promissory +
- * pending buckets, so summing again across rows never double-counts; free and
- * cancelled are counted apart.
+ * The page's runs under the month they start in. The list arrives newest
+ * first, so a month is always one unbroken stretch of it.
+ */
+const months = computed(() => {
+    const groups = [];
+
+    for (const training of props.trainings.data) {
+        const { day, month, year } = dateParts(training.starts_at);
+        const label = `${month} ${year}`;
+
+        if (groups.at(-1)?.label !== label) groups.push({ label, trainings: [] });
+        groups.at(-1).trainings.push({ ...training, day, month });
+    }
+
+    return groups;
+});
+
+/*
+ * Totals over the rows on screen, not the catalogue: the list is paginated, and
+ * the heading beside them says so. "Seats taken" includes free registrations,
+ * as it does on every strip above.
  */
 const totals = computed(() => {
     const sum = (key) => props.trainings.data.reduce((acc, training) => acc + (training[key] ?? 0), 0);
 
-    return {
-        registered: sum('registered'),
-        paid: sum('paid'),
-        pending: sum('pending'),
-        promissory: sum('promissory'),
-        free: sum('free'),
-        cancelled: sum('cancelled'),
-    };
+    return [
+        { label: 'Seats taken', value: sum('registered') + sum('free') },
+        { label: 'Paid', value: sum('paid') },
+        { label: 'Pending payment', value: sum('pending') },
+        { label: 'Promissory', value: sum('promissory') },
+        { label: 'Free', value: sum('free') },
+        { label: 'Cancelled', value: sum('cancelled') },
+    ];
 });
 </script>
 
@@ -93,16 +115,16 @@ const totals = computed(() => {
 
     <AuthenticatedLayout title="Manage Trainings" current="admin-trainings">
         <div class="mx-auto max-w-7xl space-y-5">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <input
                     v-model="search"
                     type="search"
                     placeholder="Search by title…"
                     aria-label="Search trainings"
-                    class="w-full rounded-lg border border-csc-line bg-white px-4 py-2.5 text-sm text-csc-ink focus:border-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue sm:max-w-xs"
+                    class="w-full rounded-lg border border-csc-line bg-white px-4 py-2.5 text-sm text-csc-ink focus:border-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue lg:max-w-xs"
                 />
 
-                <div class="flex flex-wrap gap-2">
+                <div class="flex shrink-0 flex-wrap gap-2">
                     <!--
                         OTRS's FO Breakdown: participants per training, by field
                         office. Every staff role may open it; a Field Office
@@ -189,135 +211,73 @@ const totals = computed(() => {
                 </AppCard>
 
                 <template v-else>
-                    <!-- Table on wide screens; the same rows stack into cards below md -->
-                    <div class="hidden overflow-hidden rounded-xl border border-csc-line bg-white md:block">
-                        <table class="data-table w-full text-left text-sm">
-                            <thead class="border-b border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
-                                <tr>
-                                    <th scope="col" rowspan="2" class="px-5 py-3 font-semibold text-csc-ink-muted">Training</th>
-                                    <th scope="col" rowspan="2" class="px-5 py-3 font-semibold text-csc-ink-muted">Schedule</th>
-                                    <th scope="colgroup" colspan="6" class="border-b border-csc-line px-5 py-3 text-center font-semibold text-csc-ink-muted">
-                                        Breakdown of Participants
-                                    </th>
-                                    <th scope="col" rowspan="2" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">Actions</th>
-                                </tr>
-                                <tr>
-                                    <th scope="col" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">Total</th>
-                                    <th scope="col" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">Paid</th>
-                                    <th scope="col" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">Pending</th>
-                                    <th scope="col" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">Promissory</th>
-                                    <th scope="col" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">Free</th>
-                                    <th scope="col" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">Cancelled</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-csc-line">
-                                <tr v-for="training in trainings.data" :key="training.id">
-                                    <td class="px-5 py-3.5">
-                                        <p class="font-medium text-csc-ink">{{ training.title }}</p>
-                                        <p class="mt-0.5 text-xs text-csc-ink-subtle">{{ training.venue }}</p>
-                                        <AppBadge v-if="training.is_supervisory" status="supervisory" class="mt-1.5" />
-                                    </td>
-                                    <td class="px-5 py-3.5">
-                                        <p class="text-[11px] leading-snug text-csc-ink-muted">
-                                            {{ training.starts_at }}<template v-if="spansMultipleDays(training.starts_at, training.ends_at)"> –</template>
+                    <!--
+                        One list at every width: the row stacks on a phone
+                        rather than being drawn a second time as a card.
+                    -->
+                    <section v-for="group in months" :key="group.label" :aria-label="group.label">
+                        <h2 class="mb-2 text-sm font-semibold text-csc-ink-muted">{{ group.label }}</h2>
+                        <ul class="divide-y divide-csc-line overflow-hidden rounded-xl border border-csc-line bg-white shadow-sm">
+                            <li
+                                v-for="training in group.trainings"
+                                :key="training.id"
+                                class="grid gap-4 p-4 transition-colors duration-150 hover:bg-csc-blue-tint/40 sm:px-5 sm:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] xl:items-center xl:gap-6"
+                            >
+                                <div class="flex min-w-0 gap-4">
+                                    <AppDateTile :day="training.day" :month="training.month" />
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                                            <h3 class="leading-snug font-semibold">
+                                                <Link
+                                                    :href="training.roster_url"
+                                                    class="text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                                >
+                                                    {{ training.title }}
+                                                </Link>
+                                            </h3>
+                                            <AppBadge v-bind="badgeFor(training)" />
+                                            <AppBadge v-if="training.is_supervisory" status="supervisory" />
+                                        </div>
+                                        <p class="mt-1 text-xs text-csc-ink-muted">
+                                            {{ formatDateRange(training.starts_at, training.ends_at) }}
                                         </p>
-                                        <p v-if="spansMultipleDays(training.starts_at, training.ends_at)" class="text-[11px] leading-snug text-csc-ink-muted">
-                                            {{ training.ends_at }}
+                                        <p class="mt-0.5 flex items-start gap-1 text-xs text-csc-ink-subtle">
+                                            <AppIcon name="map-pin" size="sm" class="shrink-0" />
+                                            {{ training.venue }}
                                         </p>
-                                    </td>
-                                    <td class="px-5 py-3.5 text-right font-medium text-csc-ink">
-                                        {{ training.registered
-                                        }}<template v-if="training.capacity"> / {{ training.capacity }}</template>
-                                    </td>
-                                    <td class="px-5 py-3.5 text-right tabular-nums text-csc-ink-muted">{{ training.paid }}</td>
-                                    <td class="px-5 py-3.5 text-right tabular-nums text-csc-ink-muted">{{ training.pending }}</td>
-                                    <td class="px-5 py-3.5 text-right tabular-nums text-csc-ink-muted">{{ training.promissory }}</td>
-                                    <td class="px-5 py-3.5 text-right tabular-nums text-csc-ink-muted">{{ training.free }}</td>
-                                    <td class="px-5 py-3.5 text-right tabular-nums text-csc-ink-muted">{{ training.cancelled }}</td>
-                                    <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                        <AppRowActions :actions="actionsFor(training)" />
-                                    </td>
-                                </tr>
-                            </tbody>
-                            <!-- The footer spans the label columns, then one cell per
-                                 payment bucket so a glance gives the totals without
-                                 opening any roster. These cover the rows on screen,
-                                 which is 25 of a paginated catalogue — the label
-                                 says so, because "Totals" beside a paginator reads
-                                 as the whole set. -->
-                            <tfoot class="border-t border-csc-line bg-csc-blue-tint/60">
-                                <tr>
-                                    <td colspan="2" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-csc-ink-muted">
-                                        Totals · this page
-                                    </td>
-                                    <td class="px-5 py-3 text-right font-semibold text-csc-ink">{{ totals.registered }}</td>
-                                    <td class="px-5 py-3 text-right tabular-nums font-semibold text-csc-ink">{{ totals.paid }}</td>
-                                    <td class="px-5 py-3 text-right tabular-nums font-semibold text-csc-ink">{{ totals.pending }}</td>
-                                    <td class="px-5 py-3 text-right tabular-nums font-semibold text-csc-ink">{{ totals.promissory }}</td>
-                                    <td class="px-5 py-3 text-right tabular-nums font-semibold text-csc-ink">{{ totals.free }}</td>
-                                    <td class="px-5 py-3 text-right tabular-nums font-semibold text-csc-ink">{{ totals.cancelled }}</td>
-                                    <td class="px-5 py-3"></td>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
+                                    </div>
+                                </div>
 
-                    <ul class="space-y-3 md:hidden">
-                        <li
-                            v-for="training in trainings.data"
-                            :key="training.id"
-                            class="rounded-xl border border-csc-line bg-white p-4"
-                        >
-                            <div class="flex items-start justify-between gap-3">
-                                <div class="min-w-0">
-                                    <p class="text-sm font-semibold text-csc-ink">{{ training.title }}</p>
-                                    <p class="mt-0.5 text-[11px] leading-snug text-csc-ink-subtle">
-                                        {{ training.starts_at }}<template v-if="spansMultipleDays(training.starts_at, training.ends_at)"> –</template>
+                                <div class="sm:max-xl:order-last sm:max-xl:col-span-2">
+                                    <AppSeatStrip
+                                        :paid="training.paid"
+                                        :free="training.free"
+                                        :promissory="training.promissory"
+                                        :pending="training.pending"
+                                        :capacity="training.capacity"
+                                    />
+                                    <p v-if="training.cancelled" class="mt-1 text-xs text-csc-ink-subtle">
+                                        {{ training.cancelled }} cancelled
                                     </p>
-                                    <p v-if="spansMultipleDays(training.starts_at, training.ends_at)" class="text-[11px] leading-snug text-csc-ink-subtle">
-                                        {{ training.ends_at }}
-                                    </p>
-                                    <p class="text-xs text-csc-ink-subtle">{{ training.venue }}</p>
-                                    <AppBadge v-if="training.is_supervisory" status="supervisory" class="mt-1.5" />
                                 </div>
-                                <span
-                                    class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold"
-                                    :class="tones[training.status]"
-                                >
-                                    {{ training.status_label }}
-                                </span>
-                            </div>
-                            <dl class="mt-3 grid grid-cols-3 gap-x-3 gap-y-1.5 border-t border-csc-line pt-3 text-xs">
-                                <div class="flex items-center justify-between gap-2">
-                                    <dt class="text-csc-ink-subtle">Registered</dt>
-                                    <dd class="font-semibold text-csc-ink">{{ training.registered }}</dd>
-                                </div>
-                                <div class="flex items-center justify-between gap-2">
-                                    <dt class="text-csc-ink-subtle">Paid</dt>
-                                    <dd class="tabular-nums text-csc-ink-muted">{{ training.paid }}</dd>
-                                </div>
-                                <div class="flex items-center justify-between gap-2">
-                                    <dt class="text-csc-ink-subtle">Pending</dt>
-                                    <dd class="tabular-nums text-csc-ink-muted">{{ training.pending }}</dd>
-                                </div>
-                                <div class="flex items-center justify-between gap-2">
-                                    <dt class="text-csc-ink-subtle">Promissory</dt>
-                                    <dd class="tabular-nums text-csc-ink-muted">{{ training.promissory }}</dd>
-                                </div>
-                                <div class="flex items-center justify-between gap-2">
-                                    <dt class="text-csc-ink-subtle">Free</dt>
-                                    <dd class="tabular-nums text-csc-ink-muted">{{ training.free }}</dd>
-                                </div>
-                                <div class="flex items-center justify-between gap-2">
-                                    <dt class="text-csc-ink-subtle">Cancelled</dt>
-                                    <dd class="tabular-nums text-csc-ink-muted">{{ training.cancelled }}</dd>
-                                </div>
-                            </dl>
-                            <div class="mt-3 border-t border-csc-line pt-3">
+
                                 <AppRowActions :actions="actionsFor(training)" layout="card" />
+                            </li>
+                        </ul>
+                    </section>
+
+                    <section
+                        aria-label="Totals for the trainings on this page"
+                        class="rounded-xl border border-csc-line bg-csc-blue-tint/60 p-4 sm:px-5"
+                    >
+                        <h2 class="text-sm font-semibold text-csc-blue">Totals for this page</h2>
+                        <dl class="mt-2 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3 xl:grid-cols-6">
+                            <div v-for="total in totals" :key="total.label">
+                                <dt class="text-xs text-csc-ink-muted">{{ total.label }}</dt>
+                                <dd class="font-semibold text-csc-ink tabular-nums">{{ total.value }}</dd>
                             </div>
-                        </li>
-                    </ul>
+                        </dl>
+                    </section>
 
                     <AppPagination :pagination="trainings" label="trainings" class="pt-2" />
                 </template>

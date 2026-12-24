@@ -515,6 +515,43 @@ class AdminAreaTest extends TestCase
             );
     }
 
+    public function test_a_rejected_registration_is_not_counted_as_awaiting_payment(): void
+    {
+        $participant = $this->participant();
+        $paid = ['payment_required' => true, 'payment_amount' => 1500];
+        RegistrationService::register($participant, Training::factory()->create($paid));
+        RegistrationService::register($participant, Training::factory()->create($paid))
+            ->update(['status' => RegistrationStatus::Rejected]);
+
+        $this->actingAs($this->staff())
+            ->get("/admin/participants/{$participant->id}")
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('trainingStats.total', 2)
+                ->where('trainingStats.awaiting_payment', 1)
+            );
+    }
+
+    public function test_the_trainings_list_says_which_run_is_in_session(): void
+    {
+        $window = fn (int $from, int $to): array => [
+            'status' => TrainingStatus::Published,
+            'starts_at' => now()->addDays($from),
+            'ends_at' => now()->addDays($to),
+        ];
+        Training::factory()->create($window(5, 6));
+        Training::factory()->create($window(-1, 1));
+
+        // Newest first, so the upcoming run leads.
+        $this->actingAs($this->staff())
+            ->get('/admin/trainings')
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('trainings.data.0.is_running', false)
+                ->where('trainings.data.0.status_label', 'Published')
+                ->where('trainings.data.1.is_running', true)
+                ->where('summary.running', 1)
+            );
+    }
+
     public function test_participants_directory_filters_without_moving_the_counters(): void
     {
         $active = $this->participant(['email' => 'active@example.com', 'email_verified_at' => now()]);

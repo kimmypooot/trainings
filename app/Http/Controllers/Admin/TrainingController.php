@@ -98,6 +98,12 @@ class TrainingController extends Controller
                 'ends_at' => $training->ends_at?->format('d M Y'),
                 'starts_time' => $training->starts_at->format('g:i A'),
                 'status' => $training->status->value,
+                'status_label' => $training->status->label(),
+                // The same rule as the Running Now tile, so the row and the
+                // figure above it cannot disagree.
+                'is_running' => $training->status === TrainingStatus::Published
+                    && $training->starts_at <= now()
+                    && ($training->ends_at ?? $training->starts_at) >= now(),
                 'is_supervisory' => $training->is_supervisory,
                 'capacity' => $training->capacity,
                 'registered' => $training->paid_count + $training->promissory_count + $training->pending_count,

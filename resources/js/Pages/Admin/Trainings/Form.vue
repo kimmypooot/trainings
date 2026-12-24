@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import AppCard from '@/Components/AppCard.vue';
+import AppFormSection from '@/Components/AppFormSection.vue';
 import AppAlert from '@/Components/AppAlert.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppInput from '@/Components/AppInput.vue';
@@ -202,7 +202,7 @@ const submit = () => {
     <Head :title="pageTitle" />
 
     <AuthenticatedLayout :title="pageTitle" current="admin-trainings">
-        <div class="mx-auto max-w-4xl space-y-5">
+        <div class="mx-auto max-w-5xl space-y-5">
             <AppAlert v-if="Object.keys(form.errors).length" tone="danger">
                 Please review the highlighted fields below.
             </AppAlert>
@@ -225,7 +225,7 @@ const submit = () => {
             </AppAlert>
 
             <form class="space-y-5" novalidate @submit.prevent="submit">
-                <AppCard title="Basic Information">
+                <AppFormSection title="Basic Information" description="What participants read first in the catalogue.">
                     <div class="grid gap-5">
                         <AppInput
                             v-model="form.title"
@@ -277,9 +277,9 @@ const submit = () => {
                             />
                         </div>
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Schedule and Location">
+                <AppFormSection title="Schedule and Location" description="When it runs, where, and when registration opens and closes.">
                     <div class="grid gap-5">
                         <div class="grid gap-5 sm:grid-cols-2">
                             <AppInput
@@ -348,11 +348,11 @@ const submit = () => {
                             required
                         />
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard
+                <AppFormSection
                     title="Subject Matter Experts"
-                    subtitle="Who delivers this training. Participants evaluate them at the end of each training day."
+                    description="Who delivers this training. Participants evaluate them at the end of each training day."
                 >
                     <div class="grid gap-5">
                         <AppAlert v-if="!experts.length" tone="warning" title="No experts on file">
@@ -460,9 +460,9 @@ const submit = () => {
                             </p>
                         </div>
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Audience and Credit">
+                <AppFormSection title="Audience and Credit" description="Who it is for, and who signs the certificates.">
                     <div class="grid gap-5">
                         <AppInput
                             v-model="form.signatory_name"
@@ -499,9 +499,9 @@ const submit = () => {
                             </span>
                         </label>
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Capacity and Fees">
+                <AppFormSection title="Capacity and Fees" description="Seats, the fee, and how it may be paid.">
                     <div class="grid gap-5">
                         <AppInput
                             v-model="form.capacity"
@@ -574,9 +574,9 @@ const submit = () => {
                             </span>
                         </label>
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Training Status">
+                <AppFormSection title="Training Status" description="Whether participants can see it.">
                     <AppSelect
                         v-model="form.status"
                         label="Status"
@@ -585,11 +585,13 @@ const submit = () => {
                         :error="form.errors.status"
                         required
                     />
-                </AppCard>
+                </AppFormSection>
 
-                <div class="flex flex-col gap-3 sm:flex-row sm:justify-end">
-                    <AppButton href="/admin/trainings" variant="ghost" size="lg">Cancel</AppButton>
-                    <AppButton type="submit" size="lg" :loading="form.processing" icon="check">
+                <div
+                    class="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-(--z-tabbar) flex justify-end gap-3 rounded-xl border border-csc-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6 md:bottom-3"
+                >
+                    <AppButton href="/admin/trainings" variant="ghost">Cancel</AppButton>
+                    <AppButton type="submit" :loading="form.processing" icon="check">
                         {{ rescheduling ? 'Create New Schedule' : isEdit ? 'Save Changes' : 'Create Training' }}
                     </AppButton>
                 </div>

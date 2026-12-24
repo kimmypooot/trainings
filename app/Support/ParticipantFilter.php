@@ -44,6 +44,8 @@ class ParticipantFilter
      * A field-office account sees its own office only. `scopedFieldOfficeId()`
      * resolves to 0 when the account has no office assigned, which matches
      * nothing — failing closed rather than exposing the region.
+     *
+     * @return Builder<User>
      */
     public static function base(?int $officeId): Builder
     {
@@ -56,7 +58,9 @@ class ParticipantFilter
     }
 
     /**
+     * @param  Builder<User>  $query
      * @param  array<string, string>  $filters
+     * @return Builder<User>
      */
     public static function apply(Builder $query, array $filters): Builder
     {

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppBadge from '@/Components/AppBadge.vue';
 import AppButton from '@/Components/AppButton.vue';
@@ -13,7 +13,6 @@ import AppModal from '@/Components/AppModal.vue';
 import AppPagination from '@/Components/AppPagination.vue';
 import AppSelect from '@/Components/AppSelect.vue';
 import AppSkeleton from '@/Components/AppSkeleton.vue';
-import AppStatTile from '@/Components/AppStatTile.vue';
 import TrainingDetailSections from '@/Components/TrainingDetailSections.vue';
 import TrainingRegistrationForm from '@/Components/TrainingRegistrationForm.vue';
 import { formatDateRange, spansMultipleDays } from '@/dateRange';
@@ -239,6 +238,20 @@ const capacityTone = (training) => {
 // A registered card is tinted by its status — see resources/js/statusTone.js
 // for why "approved" reads green here specifically, distinct from the info
 // tone AppBadge gives it in the footer badge on the same card.
+/*
+ * Where this run stands for the reader, in one badge at the head of the card.
+ * It decides whether the rest of the card is worth reading, and their own
+ * registration outranks anything about the run.
+ */
+const standing = (training) => {
+    if (training.is_registered) return { status: training.registration_status };
+    if (training.registration_closed) return { status: 'neutral', label: 'Registration closed' };
+    if (training.is_full) return { status: 'rejected', label: 'Full' };
+    if (training.registration_not_yet_open) return { status: 'pending', label: `Opens ${training.registration_opens_at}` };
+
+    return { status: 'verified', label: 'Open for registration' };
+};
+
 const cardTone = (training) => registrationCardToneFor(training.is_registered, training.registration_status);
 </script>
 
@@ -247,80 +260,55 @@ const cardTone = (training) => registrationCardToneFor(training.is_registered, t
 
     <AuthenticatedLayout title="Trainings" current="trainings">
         <div class="mx-auto max-w-7xl space-y-5">
-            <p class="text-sm leading-relaxed text-csc-ink-muted">
-                Programs offered by the Civil Service Commission. Slots are taken on a first-come basis.
-            </p>
-
-            <!-- At a glance: what the catalogue holds, and where the participant already stands in it. -->
-            <div class="grid gap-3 sm:grid-cols-2">
-                <AppStatTile
-                    label="Programs available"
-                    :value="trainings.meta.total"
-                    icon="calendar"
-                    caption="Matching the filters below"
-                />
-                <AppStatTile
-                    label="Your registrations"
-                    :value="registeredCount"
-                    icon="check"
-                    tone="success"
-                    :href="registeredCount > 0 ? '/my/registrations' : null"
-                    caption="Track approvals and payments"
-                />
+            <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                <p class="text-sm leading-relaxed text-csc-ink-muted">
+                    Programs offered by the Civil Service Commission. Slots are taken on a first-come basis.
+                </p>
+                <Link
+                    v-if="registeredCount > 0"
+                    href="/my/registrations"
+                    class="inline-flex items-center gap-1.5 text-sm font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                >
+                    <AppIcon name="bookmark" size="sm" />
+                    You are registered for {{ registeredCount }} upcoming training{{ registeredCount === 1 ? '' : 's' }}
+                </Link>
             </div>
 
             <!-- Search + filters -->
-            <AppCard>
-                <div class="flex flex-col gap-3">
+            <div class="rounded-xl border border-csc-line bg-white p-4 shadow-sm sm:p-5">
+                <div class="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_10rem_14rem_10rem]">
                     <AppInput
                         v-model="search"
-                        label=""
                         type="search"
-                        placeholder="Search by title, code, or venue…"
-                        aria-label="Search trainings"
-                        class="lg:max-w-xs"
+                        label="Search"
+                        placeholder="Title, code, or venue…"
+                        class="col-span-2 lg:col-span-3 xl:col-span-1"
                     />
-
-                    <div class="flex flex-wrap items-end gap-3">
-                        <AppSelect
-                            v-model="mode"
-                            class="w-full sm:w-40"
-                            label="Mode"
-                            :options="modeOptions"
-                            placeholder="All modes"
-                        />
-                        <AppSelect
-                            v-model="category"
-                            class="w-full sm:w-56"
-                            label="Category"
-                            :options="categoryOptions"
-                            placeholder="All categories"
-                        />
-                        <AppSelect
-                            v-model="sort"
-                            class="w-full sm:w-44"
-                            label="Sort by"
-                            :options="sortOptions"
-                            placeholder="Start date"
-                        />
-
-                        <label
-                            class="flex cursor-pointer items-center gap-2 rounded-lg border border-csc-line bg-csc-blue-tint/40 px-3 py-2.5 text-sm font-medium text-csc-ink-muted transition-colors duration-150 hover:border-csc-blue/40 has-checked:border-csc-blue has-checked:bg-csc-blue-tint has-checked:text-csc-blue"
-                        >
-                            <input
-                                v-model="openOnly"
-                                type="checkbox"
-                                class="size-4 shrink-0 rounded border-csc-line accent-csc-blue"
-                            />
-                            Open registration
-                        </label>
-
-                        <AppButton v-if="hasActiveFilters" variant="ghost" size="sm" @click="clearFilters">
-                            Clear filters
-                        </AppButton>
-                    </div>
+                    <AppSelect v-model="mode" label="Mode" :options="modeOptions" placeholder="All modes" />
+                    <AppSelect
+                        v-model="category"
+                        label="Category"
+                        :options="categoryOptions"
+                        placeholder="All categories"
+                        class="max-lg:order-last max-lg:col-span-2"
+                    />
+                    <AppSelect v-model="sort" label="Sort by" :options="sortOptions" placeholder="Start date" />
                 </div>
-            </AppCard>
+
+                <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <label class="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-medium text-csc-ink-muted">
+                        <input
+                            v-model="openOnly"
+                            type="checkbox"
+                            class="size-4 shrink-0 rounded border-csc-line accent-csc-blue"
+                        />
+                        Open for registration only
+                    </label>
+                    <AppButton v-if="hasActiveFilters" variant="ghost" size="sm" icon="close" @click="clearFilters">
+                        Clear filters
+                    </AppButton>
+                </div>
+            </div>
 
             <!--
                  The results dim while a filtered visit is out. The controls above stay
@@ -333,111 +321,84 @@ const cardTone = (training) => registrationCardToneFor(training.is_registered, t
                     <article
                         v-for="training in trainings.data"
                         :key="training.id"
-                        class="relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-t-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
-                        :class="cardTone(training)"
+                        class="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-csc-blue/30 hover:shadow-md"
+                        :class="[cardTone(training), training.is_registered ? 'border-t-4' : '']"
                         @mouseenter="preloadDetails(training)"
                         @mouseleave="cancelPreload"
                         @focusin="preloadDetails(training)"
                     >
-                        <div class="flex items-start gap-4 p-5">
-                            <!-- Date block reads faster than a formatted string in a grid -->
-                            <AppDateTile :day="training.day" :month="training.month" />
+                        <div class="flex flex-1 flex-col p-5">
+                            <div class="flex flex-wrap gap-1.5">
+                                <AppBadge v-bind="standing(training)" />
+                                <AppBadge v-if="training.is_supervisory" status="supervisory" />
+                            </div>
 
-                            <div class="min-w-0 flex-1">
-                                <!-- The stretched-link overlay makes the whole card a
-                                     target; both it and View Details open the modal. -->
-                                <button
-                                    type="button"
-                                    class="after:absolute after:inset-0 text-left text-base leading-snug font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                    @click="openDetails(training)"
-                                >
-                                    {{ training.title }}
-                                </button>
-                                <p class="mt-1 text-xs text-csc-ink-subtle">{{ training.venue }}</p>
-                                <!-- The run's range stays on a single row: a dash
-                                     joins start and end when the run spans days. -->
-                                <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                                    {{ formatDateRange(training.starts_at, training.ends_at) }}
-                                </p>
-
-                                <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                                    <span class="rounded-full bg-csc-blue-tint px-2 py-0.5 font-medium text-csc-blue">
-                                        {{ training.mode_label }}
-                                    </span>
-                                    <AppBadge v-if="training.is_supervisory" status="supervisory" />
-                                    <span v-if="training.duration_days" class="text-csc-ink-subtle">
-                                        {{ training.duration_days }} {{ training.duration_days === 1 ? 'day' : 'days' }}
-                                    </span>
-                                    <span class="font-medium text-csc-ink-subtle">
-                                        {{ training.payment_amount ? formatFee(training.payment_amount) : 'Free' }}
-                                    </span>
-                                </div>
-
-                                <!--
-                                    Capacity, at a glance: the footer already
-                                    says "3 slots left" in words, but a bar
-                                    reads across a whole grid of cards in one
-                                    pass where the text has to be read card by
-                                    card. Absent on an uncapped run — there is
-                                    nothing to fill toward.
-
-                                    A visible caption travels with it — the
-                                    bar's own `aria-label` only ever reached a
-                                    screen reader, so a sighted reader saw a
-                                    coloured strip with no stated meaning. The
-                                    label/figure pair above the bar is the same
-                                    layout the profile completeness meter uses,
-                                    for the same reason: the number is what
-                                    answers "how full", the bar is just how
-                                    fast that answer reads across a grid.
-                                -->
-                                <div v-if="training.capacity !== null" class="mt-2.5">
-                                    <div class="flex items-baseline justify-between gap-2 text-2xs text-csc-ink-subtle">
-                                        <span>Available slots</span>
-                                        <span class="font-medium">{{ slotsDetail(training) }}</span>
-                                    </div>
-                                    <div
-                                        class="mt-1 h-1.5 overflow-hidden rounded-full bg-csc-blue-tint"
-                                        role="progressbar"
-                                        :aria-label="slotsDetail(training)"
-                                        :aria-valuenow="capacityFilled(training)"
-                                        aria-valuemin="0"
-                                        aria-valuemax="100"
-                                    >
-                                        <div
-                                            class="wipe-in h-full rounded-full"
-                                            :class="capacityTone(training)"
-                                            :style="{ width: `${capacityFilled(training)}%` }"
-                                        />
-                                    </div>
+                            <div class="mt-4 flex gap-4">
+                                <AppDateTile :day="training.day" :month="training.month" />
+                                <div class="min-w-0">
+                                    <!-- The stretched overlay makes the whole card the
+                                         target, so the card holds one button, not two. -->
+                                    <h2 class="leading-snug font-semibold text-balance">
+                                        <button
+                                            type="button"
+                                            class="text-left text-csc-blue group-hover:underline after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-csc-blue"
+                                            @click="openDetails(training)"
+                                        >
+                                            {{ training.title }}
+                                        </button>
+                                    </h2>
+                                    <p class="mt-1 text-sm text-csc-ink-muted">
+                                        {{ formatDateRange(training.starts_at, training.ends_at) }}
+                                    </p>
                                 </div>
                             </div>
+
+                            <ul class="mt-4 space-y-2 text-sm text-csc-ink-muted">
+                                <li class="flex items-start gap-2">
+                                    <AppIcon name="map-pin" size="sm" class="mt-0.5 shrink-0 text-csc-blue/60" />
+                                    {{ training.venue }}
+                                </li>
+                                <li class="flex items-start gap-2">
+                                    <AppIcon name="clock" size="sm" class="mt-0.5 shrink-0 text-csc-blue/60" />
+                                    <span>
+                                        {{ training.mode_label }}<template v-if="training.duration_days">, {{ training.duration_days }} {{ training.duration_days === 1 ? 'day' : 'days' }}</template>
+                                    </span>
+                                </li>
+                                <li class="flex items-start gap-2">
+                                    <AppIcon name="users" size="sm" class="mt-0.5 shrink-0 text-csc-blue/60" />
+                                    <span class="flex-1">
+                                        <template v-if="training.capacity === null">No seat limit</template>
+                                        <template v-else>{{ training.slots_remaining }} of {{ training.capacity }} seats left</template>
+                                        <!-- Decorative: the figure beside it is the accessible reading. -->
+                                        <span
+                                            v-if="training.capacity !== null"
+                                            class="mt-2 block h-1.5 overflow-hidden rounded-full bg-csc-blue-tint"
+                                            aria-hidden="true"
+                                        >
+                                            <span
+                                                class="wipe-in block h-full rounded-full"
+                                                :class="capacityTone(training)"
+                                                :style="{ width: `${capacityFilled(training)}%` }"
+                                            />
+                                        </span>
+                                    </span>
+                                </li>
+                            </ul>
                         </div>
 
-                        <!--
-                            flex-wrap: the button grew a visible border and padding
-                            when it stopped being a bare text link, and "Opens
-                            {date}" is long enough that the two together can outrun
-                            a narrow phone's card width. Wrapping to a second line
-                            beats the alternative of either one clipping.
-                        -->
-                        <div class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-csc-line px-5 py-3">
-                            <AppBadge v-if="training.is_registered" :status="training.registration_status" />
-                            <span v-else-if="training.is_full" class="text-xs font-semibold text-danger">Full</span>
-                            <span v-else-if="training.registration_closed" class="text-xs font-semibold text-csc-ink-subtle">
-                                Registration closed
+                        <div class="flex items-center justify-between gap-3 border-t border-csc-line px-5 py-3.5 text-sm">
+                            <span v-if="training.payment_amount" class="text-base font-semibold text-csc-ink">
+                                {{ formatFee(training.payment_amount) }}
                             </span>
-                            <span v-else-if="training.registration_not_yet_open" class="text-xs font-semibold text-csc-ink-subtle">
-                                Opens {{ training.registration_opens_at }}
+                            <span v-else class="text-base font-semibold text-success">Free</span>
+                            <span class="inline-flex items-center gap-1.5 font-semibold text-csc-blue" aria-hidden="true">
+                                View details
+                                <AppIcon
+                                    name="arrow-forward"
+                                    size="sm"
+                                    class="transition-transform duration-200 group-hover:translate-x-1"
+                                />
                             </span>
-                            <span v-else-if="training.slots_remaining !== null" class="text-xs font-medium text-csc-ink-subtle">
-                                {{ training.slots_remaining }} slot{{ training.slots_remaining === 1 ? '' : 's' }} left
-                            </span>
-                            <span v-else class="text-xs font-medium text-csc-ink-subtle">Open</span>
-
-                            <AppButton variant="ghost" size="sm" @click="openDetails(training)">
-                                View Details
-                            </AppButton>
                         </div>
                     </article>
                 </div>
@@ -606,6 +567,9 @@ const cardTone = (training) => registrationCardToneFor(training.is_registered, t
                     </p>
                     <p v-else-if="modalTraining.is_full" class="text-sm font-medium text-danger">
                         This training is full.
+                    </p>
+                    <p v-else-if="modalTraining.registration_not_yet_open" class="text-sm font-medium text-csc-ink-muted">
+                        Registration opens {{ modalTraining.registration_opens_at }}.
                     </p>
                     <!--
                         The form itself, not a link to the page that has it.

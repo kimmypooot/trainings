@@ -6,8 +6,11 @@ import AppCard from '@/Components/AppCard.vue';
 import AppAlert from '@/Components/AppAlert.vue';
 import AppBadge from '@/Components/AppBadge.vue';
 import AppButton from '@/Components/AppButton.vue';
+import AppDateTile from '@/Components/AppDateTile.vue';
 import AppIcon from '@/Components/AppIcon.vue';
+import TrainingDetailSections from '@/Components/TrainingDetailSections.vue';
 import TrainingRegistrationForm from '@/Components/TrainingRegistrationForm.vue';
+import { formatDateRange } from '@/dateRange';
 
 const props = defineProps({
     training: { type: Object, required: true },
@@ -48,6 +51,34 @@ const joinLockedReason = computed(() => {
     return null;
 });
 
+const fee = computed(() =>
+    props.training.payment_amount
+        ? `PHP ${new Intl.NumberFormat('en-PH').format(Number(props.training.payment_amount))}`
+        : 'Free'
+);
+
+const hasDetails = computed(() => {
+    const { venue_details, description, target_participants, prerequisites, subject_matter_experts, is_supervisory } =
+        props.training;
+
+    return Boolean(
+        venue_details || description || target_participants || prerequisites || subject_matter_experts?.length || is_supervisory
+    );
+});
+
+const facts = computed(() =>
+    [
+        { icon: 'map-pin', label: 'Venue', value: props.training.venue },
+        { icon: 'link', label: 'Mode', value: props.training.mode_label },
+        props.training.duration_days && {
+            icon: 'clock',
+            label: 'Duration',
+            value: `${props.training.duration_days} day${props.training.duration_days === 1 ? '' : 's'}`,
+        },
+        props.training.category && { icon: 'tag', label: 'Curriculum', value: props.training.category },
+    ].filter(Boolean)
+);
+
 const cancel = () => {
     working.value = true;
     router.delete(`/my/registrations/${props.registration.id}`, {
@@ -63,7 +94,7 @@ const cancel = () => {
     <Head :title="training.title" />
 
     <AuthenticatedLayout title="Training Details" current="trainings">
-        <div class="mx-auto max-w-4xl space-y-5">
+        <div class="mx-auto max-w-6xl space-y-5">
             <Link
                 href="/trainings"
                 class="inline-flex items-center gap-1.5 text-sm font-medium text-csc-blue transition-colors hover:text-csc-blue-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
@@ -76,89 +107,86 @@ const cancel = () => {
 
             <AppAlert v-if="error" tone="danger">{{ error }}</AppAlert>
 
-            <AppCard>
-                <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="text-xl font-semibold tracking-tight text-csc-blue sm:text-2xl">
-                        {{ training.title }}
-                    </h2>
-                    <AppBadge v-if="training.is_supervisory" status="supervisory" />
-                </div>
-                <AppBadge v-if="isActive" :status="registration.status" />
+            <!--
+                What it is on the left, what to do about it on the right. The
+                panel stays in view on a wide screen, and on a phone it comes
+                straight after the summary rather than under the full text.
+            -->
+            <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                <AppCard>
+                    <div class="flex gap-4">
+                        <AppDateTile :day="training.day" :month="training.month" />
+                        <div class="min-w-0">
+                            <h2 class="text-xl leading-snug font-semibold tracking-tight text-balance text-csc-blue sm:text-2xl">
+                                {{ training.title }}
+                            </h2>
+                            <p class="mt-1 text-sm text-csc-ink-muted">
+                                {{ formatDateRange(training.starts_at, training.ends_at) }}
+                            </p>
+                            <div v-if="isActive || training.is_supervisory" class="mt-2.5 flex flex-wrap gap-1.5">
+                                <AppBadge v-if="isActive" :status="registration.status" />
+                                <AppBadge v-if="training.is_supervisory" status="supervisory" />
+                            </div>
+                        </div>
+                    </div>
 
-                <dl class="mt-6 grid gap-5 border-t border-csc-line pt-5 text-sm sm:grid-cols-2">
-                    <div>
-                        <dt class="text-csc-ink-subtle">Starts</dt>
-                        <dd class="mt-0.5 font-medium text-csc-ink">{{ training.starts_at }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-csc-ink-subtle">Ends</dt>
-                        <dd class="mt-0.5 font-medium text-csc-ink">{{ training.ends_at }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-csc-ink-subtle">Venue</dt>
-                        <dd class="mt-0.5 font-medium text-csc-ink">{{ training.venue }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-csc-ink-subtle">Slots</dt>
-                        <dd class="mt-0.5 font-medium text-csc-ink">
-                            <template v-if="training.capacity === null">No limit</template>
-                            <template v-else>
-                                {{ training.slots_remaining }} of {{ training.capacity }} remaining
-                            </template>
-                        </dd>
-                    </div>
-                    <div v-if="training.registration_closes_at">
-                        <dt class="text-csc-ink-subtle">Registration closes</dt>
-                        <dd class="mt-0.5 font-medium text-csc-ink">{{ training.registration_closes_at }}</dd>
-                    </div>
-                    <div v-if="training.venue_details" class="sm:col-span-2">
-                        <dt class="text-csc-ink-subtle">Venue details</dt>
-                        <dd class="mt-0.5 leading-relaxed whitespace-pre-line text-csc-ink-muted">
-                            {{ training.venue_details }}
-                        </dd>
-                    </div>
-                </dl>
+                    <dl class="mt-6 grid gap-5 border-t border-csc-line pt-5 text-sm sm:grid-cols-2">
+                        <div v-for="fact in facts" :key="fact.label" class="relative pl-8">
+                            <dt class="text-xs text-csc-ink-subtle">
+                                <AppIcon :name="fact.icon" class="absolute top-0.5 left-0 text-csc-blue/60" />
+                                {{ fact.label }}
+                            </dt>
+                            <dd class="mt-0.5 font-medium text-csc-ink">{{ fact.value }}</dd>
+                        </div>
+                    </dl>
 
-                <!-- The join link, once it has been earned. -->
-                <div v-if="training.meeting_link" class="mt-5 rounded-lg bg-info-soft p-4">
-                    <h3 class="flex items-center gap-2 text-sm font-semibold text-info">
-                        <AppIcon name="link" size="sm" />
-                        Join link
-                    </h3>
-                    <a
-                        :href="training.meeting_link"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="mt-1.5 block text-sm font-medium break-all text-csc-blue underline underline-offset-2 transition-colors hover:text-csc-blue-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                    >
-                        {{ training.meeting_link }}
-                    </a>
-                    <p class="mt-1.5 text-xs text-csc-ink-subtle">
-                        Please keep this link to yourself — it is issued to you alone.
+                    <!-- The join link, once it has been earned. -->
+                    <div v-if="training.meeting_link" class="mt-5 rounded-lg bg-info-soft p-4">
+                        <h3 class="flex items-center gap-2 text-sm font-semibold text-info">
+                            <AppIcon name="link" size="sm" />
+                            Join link
+                        </h3>
+                        <a
+                            :href="training.meeting_link"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="mt-1.5 block text-sm font-medium break-all text-csc-blue underline underline-offset-2 transition-colors hover:text-csc-blue-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                        >
+                            {{ training.meeting_link }}
+                        </a>
+                        <p class="mt-1.5 text-xs text-csc-ink-subtle">
+                            Please keep this link to yourself — it is issued to you alone.
+                        </p>
+                    </div>
+
+                    <p v-else-if="joinLockedReason" class="mt-5 flex items-start gap-2 rounded-lg bg-csc-blue-tint p-4 text-sm text-csc-ink-muted">
+                        <AppIcon name="lock" size="sm" class="mt-0.5 shrink-0" />
+                        {{ joinLockedReason }}
                     </p>
-                </div>
+                </AppCard>
 
-                <p v-else-if="joinLockedReason" class="mt-5 flex items-start gap-2 rounded-lg bg-csc-blue-tint p-4 text-sm text-csc-ink-muted">
-                    <AppIcon name="lock" size="sm" class="mt-0.5 shrink-0" />
-                    {{ joinLockedReason }}
-                </p>
-
-                <AppAlert v-if="training.is_supervisory" tone="info" class="mt-5">
-                    This is a Supervisory Development Course. You will be asked to submit an output
-                    before your completion is credited.
-                </AppAlert>
-
-                <div v-if="training.description" class="mt-6 border-t border-csc-line pt-5">
-                    <h3 class="text-sm font-semibold text-csc-blue">About this training</h3>
-                    <p class="mt-2 text-sm leading-relaxed whitespace-pre-line text-csc-ink-muted">
-                        {{ training.description }}
+                <AppCard class="lg:sticky lg:top-20 lg:row-span-2">
+                    <p class="text-2xl font-bold" :class="training.payment_amount ? 'text-csc-ink' : 'text-success'">{{ fee }}</p>
+                    <p v-if="training.accepts_promissory" class="mt-0.5 text-xs text-csc-ink-subtle">
+                        Promissory notes are accepted.
                     </p>
-                </div>
+                    <dl class="my-4 space-y-3 border-y border-csc-line py-4 text-sm">
+                        <div>
+                            <dt class="text-xs text-csc-ink-subtle">Seats</dt>
+                            <dd class="mt-0.5 font-medium text-csc-ink">
+                                <template v-if="training.capacity === null">No limit</template>
+                                <template v-else>{{ training.slots_remaining }} of {{ training.capacity }} left</template>
+                            </dd>
+                        </div>
+                        <div v-if="training.registration_closes_at">
+                            <dt class="text-xs text-csc-ink-subtle">Registration closes</dt>
+                            <dd class="mt-0.5 font-medium text-csc-ink">{{ training.registration_closes_at }}</dd>
+                        </div>
+                    </dl>
 
-                <template #footer>
                     <!-- Registered: offer withdrawal -->
                     <div v-if="isActive && ['pending', 'approved'].includes(registration.status)">
-                        <div v-if="!confirmingCancel" class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div v-if="!confirmingCancel" class="space-y-3">
                             <p
                                 class="text-sm"
                                 :class="registration.status === 'pending' ? 'text-warning' : 'text-success'"
@@ -216,6 +244,11 @@ const cancel = () => {
                         This training is full.
                     </p>
 
+                    <p v-else-if="training.registration_not_yet_open" class="text-sm text-csc-ink-muted">
+                        You can register here once registration opens on
+                        <span class="font-semibold text-csc-ink">{{ training.registration_opens_at }}</span>.
+                    </p>
+
                     <!-- Handles its own barred / questions / confirm steps. -->
                     <TrainingRegistrationForm
                         v-else
@@ -223,8 +256,13 @@ const cancel = () => {
                         :eligibility="eligibility"
                         :charge-options="chargeOptions"
                     />
-                </template>
-            </AppCard>
+                </AppCard>
+
+                <!-- The same long-form sections the catalogue's dialog shows. -->
+                <AppCard v-if="hasDetails" title="About this training">
+                    <TrainingDetailSections :training="training" class="[&>:first-child]:border-t-0 [&>:first-child]:pt-0" />
+                </AppCard>
+            </div>
         </div>
     </AuthenticatedLayout>
 </template>

@@ -65,6 +65,9 @@ class ParticipantController extends Controller
             'participants' => $participants->through(fn (User $user) => [
                 'id' => $user->id,
                 'name' => $user->profile?->directoryName() ?? $user->name,
+                // First name first, which is the order the initials are taken in.
+                'full_name' => $user->name,
+                'avatar' => $user->avatarUrl(),
                 'email' => $user->email,
                 'mobile' => $user->profile?->mobile_number,
                 'organization' => $user->profile?->organization_name,
@@ -146,8 +149,11 @@ class ParticipantController extends Controller
             'trainingStats' => [
                 'total' => $registrations->count(),
                 'settled' => $registrations->filter(fn (Registration $r) => $r->hasSettledFee())->count(),
+                // Only while the seat is still held: nobody is waiting on money
+                // for a registration that was rejected or withdrawn.
                 'awaiting_payment' => $registrations
-                    ->filter(fn (Registration $r) => ! $r->hasSettledFee())
+                    ->filter(fn (Registration $r) => in_array($r->status, RegistrationStatus::occupying(), true)
+                        && ! $r->hasSettledFee())
                     ->count(),
                 'promissory' => $registrations
                     ->filter(fn (Registration $r) => $r->payments->contains(

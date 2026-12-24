@@ -34,3 +34,10 @@ export const formatDateRange = (
     startsAt: string,
     endsAt: string | null | undefined,
 ): string => (spansMultipleDays(startsAt, endsAt) ? `${startsAt} – ${endsAt}` : startsAt);
+
+/** "08 Apr 2027" taken apart for an AppDateTile and the month headings above it. */
+export const dateParts = (date: string): { day: string; month: string; year: string } => {
+    const [day = '', month = '', year = ''] = date.split(' ');
+
+    return { day, month, year };
+};

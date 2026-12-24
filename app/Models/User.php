@@ -29,6 +29,9 @@ use Illuminate\Support\Str;
  * @property-read Profile|null $profile
  * @property-read FieldOffice|null $fieldOffice
  * @property-read EloquentCollection<int, Registration> $registrations
+ * @property-read int|null $total_registrations  withCount() on the participant directory
+ * @property-read int|null $active_registrations
+ * @property-read int|null $settled_registrations
  *
  * Larastan reads casts from the `$casts` property, not from the `casts()`
  * method this model uses, so it falls back to the column type and every

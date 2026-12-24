@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateRange, spansMultipleDays } from './dateRange';
+import { dateParts, formatDateRange, spansMultipleDays } from './dateRange';
 
 describe('spansMultipleDays', () => {
     it('is false when ends_at is missing', () => {
@@ -25,5 +25,11 @@ describe('formatDateRange', () => {
 
     it('joins start and end with an en dash for a multi-day run', () => {
         expect(formatDateRange('12 Sep 2026', '16 Sep 2026')).toBe('12 Sep 2026 – 16 Sep 2026');
+    });
+});
+
+describe('dateParts', () => {
+    it('takes a server-formatted date apart', () => {
+        expect(dateParts('08 Apr 2027')).toEqual({ day: '08', month: 'Apr', year: '2027' });
     });
 });
