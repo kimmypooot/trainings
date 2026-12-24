@@ -190,6 +190,24 @@ class PaymentTest extends TestCase
         $this->assertSame(0, Payment::count());
     }
 
+    public function test_an_oversized_proof_is_refused_in_megabytes(): void
+    {
+        $participant = $this->participant();
+        $registration = $this->paidRegistration($participant);
+
+        $this->actingAs($participant)
+            ->from('/my/payments')
+            ->post("/my/registrations/{$registration->id}/payments", [
+                'amount' => 1500,
+                'payment_method' => PaymentMethod::Online->value,
+                'payment_date' => now()->subDay()->toDateString(),
+                'proof' => UploadedFile::fake()->create('slip.pdf', 6000, 'application/pdf'),
+            ])
+            ->assertSessionHasErrors(['proof' => 'The proof field must not be greater than 5 MB.']);
+
+        $this->assertSame(0, Payment::count());
+    }
+
     /**
      * Official receipt is the one method left where a missing document is a
      * gap for staff to chase rather than a wall for the participant: its

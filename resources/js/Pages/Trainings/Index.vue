@@ -571,9 +571,11 @@ const cardTone = (training) => registrationCardToneFor(training.is_registered, t
                         inside an overflow-hidden dialog: on a short viewport
                         (a phone held sideways) the questions are taller than
                         the space left over, and without this the Submit button
-                        is clipped off the bottom with no way to reach it.
+                        is clipped off the bottom with no way to reach it. The padding gives the pressed
+                        button (AppButton moves down 1px) and its focus ring room,
+                        or a click flashes a scrollbar.
                     -->
-                    <div v-else-if="detailLoaded" class="max-h-[60vh] overflow-y-auto">
+                    <div v-else-if="detailLoaded" class="-m-1 max-h-[60vh] overflow-y-auto p-1">
                         <TrainingRegistrationForm
                             :training="modalTraining"
                             :eligibility="modalTraining.eligibility"

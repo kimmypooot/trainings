@@ -163,6 +163,8 @@ const startPaying = (item) => {
 const submit = () =>
     form.post(`/my/registrations/${paying.value.registration_id}/payments`, {
         forceFormData: true,
+        // A refused file must not scroll its own error message out of sight.
+        preserveScroll: 'errors',
         onSuccess: () => {
             paying.value = null;
             form.reset();

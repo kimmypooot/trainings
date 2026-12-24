@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -29,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
         $this->pinTheApplicationUrl();
         $this->definePasswordPolicy();
         $this->defineRateLimiters();
+        $this->stateFileLimitsInMegabytes();
 
         /*
          * The authentication trail. Subscribed to the framework's own auth
@@ -38,6 +40,20 @@ class AppServiceProvider extends ServiceProvider
          * SessionGuard without reaching either.
          */
         Event::subscribe(RecordAuthenticationEvents::class);
+    }
+
+    /**
+     * "5 MB", not "5120 kilobytes": the upload hints say MB, so a refusal must too.
+     */
+    private function stateFileLimitsInMegabytes(): void
+    {
+        Validator::replacer('max', function (string $message, string $attribute, string $rule, array $parameters): string {
+            if ($parameters[0] % 1024 === 0) {
+                $message = str_replace(':max kilobytes', ($parameters[0] / 1024).' MB', $message);
+            }
+
+            return str_replace(':max', $parameters[0], $message);
+        });
     }
 
     /**

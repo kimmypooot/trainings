@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import AppIcon from '@/Components/AppIcon.vue';
 
 /**
- * A labelled file input.
+ * A labelled file input, drawn as a drag-and-drop zone.
  *
  * AppInput cannot cover this: it binds a value, and a file input is the one
  * control a page is not allowed to set the value of. So the markup was being
@@ -50,6 +50,7 @@ const emit = defineEmits(['change']);
 const inputEl = ref(null);
 const selected = ref(null);
 const previewUrl = ref(null);
+const dragging = ref(false);
 
 const revokePreview = () => {
     if (previewUrl.value) {
@@ -117,23 +118,39 @@ onBeforeUnmount(revokePreview);
             <span v-if="required" class="text-danger" aria-hidden="true">*</span>
         </label>
 
-        <input
-            :id="id"
-            ref="inputEl"
-            type="file"
-            :accept="accept"
-            :required="required"
-            :disabled="percent !== null"
-            class="w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-csc-ink transition-colors duration-150 file:mr-3 file:rounded file:border-0 file:bg-csc-blue-tint file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-csc-blue"
-            :class="
-                error
-                    ? 'border-danger focus:outline-danger'
-                    : 'border-csc-line hover:border-csc-blue/40 focus:border-csc-blue focus:outline-csc-blue'
-            "
-            :aria-invalid="error ? 'true' : undefined"
-            :aria-describedby="hint ? `${id}-hint` : undefined"
-            @change="onChange"
-        />
+        <!--
+            The real input, invisible and stretched over the zone: the browser
+            then handles the drop, the click and the keyboard by itself.
+        -->
+        <div
+            class="relative rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-csc-blue"
+            :class="[
+                error ? 'border-danger' : dragging ? 'border-csc-blue' : 'border-csc-line hover:border-csc-blue/40',
+                dragging ? 'bg-csc-blue-tint' : 'bg-white',
+            ]"
+        >
+            <AppIcon name="upload" class="mx-auto size-7 text-csc-blue" aria-hidden="true" />
+            <p class="mt-2 text-sm text-csc-ink-muted">
+                {{ selected ? 'Drop another file to replace it, or' : 'Drag and drop your file here, or' }}
+                <span class="font-medium text-csc-blue underline">browse</span>
+            </p>
+
+            <input
+                :id="id"
+                ref="inputEl"
+                type="file"
+                :accept="accept"
+                :required="required"
+                :disabled="percent !== null"
+                class="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                :aria-invalid="error ? 'true' : undefined"
+                :aria-describedby="hint ? `${id}-hint` : undefined"
+                @change="onChange"
+                @dragenter="dragging = true"
+                @dragleave="dragging = false"
+                @drop="dragging = false"
+            />
+        </div>
 
         <p v-if="hint" :id="`${id}-hint`" class="mt-1.5 text-xs text-csc-ink-subtle">{{ hint }}</p>
         <p v-if="error" class="mt-1.5 text-xs font-medium text-danger">{{ error }}</p>
