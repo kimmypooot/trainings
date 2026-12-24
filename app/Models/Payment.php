@@ -107,11 +107,17 @@ class Payment extends Model
      */
     public function statusLabel(): string
     {
-        if ($this->status === PaymentStatus::Verified && ! $this->payment_method->isSettlement()) {
+        if ($this->isAcceptedNote()) {
             return 'Promissory Note';
         }
 
         return $this->status->label();
+    }
+
+    /** An accepted promissory note: a promise the office took, not money it received. */
+    public function isAcceptedNote(): bool
+    {
+        return $this->status === PaymentStatus::Verified && ! $this->payment_method->isSettlement();
     }
 
     public function registration(): BelongsTo

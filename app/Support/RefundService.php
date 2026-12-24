@@ -54,6 +54,12 @@ class RefundService
                 ]);
             }
 
+            if ($locked->isAcceptedNote()) {
+                throw ValidationException::withMessages([
+                    'refund' => 'This is a promissory note, so no money was paid and there is nothing to refund.',
+                ]);
+            }
+
             if ($locked->hasPendingRefund()) {
                 throw ValidationException::withMessages([
                     'refund' => 'A refund request for this payment is already in progress.',

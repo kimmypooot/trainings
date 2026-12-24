@@ -102,7 +102,7 @@ class DashboardController extends Controller
                 // fee line at all: the participant cannot tell whether the
                 // figure is a receipt or a bill. Null when nothing is owed.
                 'fee_settled' => $next->training->payment_required
-                    ? $next->hasSettledFee()
+                    ? $next->hasClearedFee()
                     : null,
                 'status' => $next->status->value,
                 // The QR code only opens a door once the registration has been

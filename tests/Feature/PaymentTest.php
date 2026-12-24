@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Notifications\PaymentReviewed;
 use App\Notifications\RefundReviewed;
 use App\Notifications\RegistrationReviewed;
+use App\Support\ParticipantAttention;
 use App\Support\PaymentService;
 use App\Support\RefundService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -936,6 +937,70 @@ class PaymentTest extends TestCase
     // --- Refunds ----------------------------------------------------------
 
     /** The payee block every claim needs. */
+    /** A registration whose fee is covered by an accepted promissory note. */
+    private function acceptedNote(User $participant): Payment
+    {
+        $registration = $this->paidRegistration($participant);
+        $registration->training->update(['accepts_promissory' => true]);
+
+        return Payment::factory()->verified()->create([
+            'registration_id' => $registration->getKey(),
+            'user_id' => $participant->getKey(),
+            'training_id' => $registration->training_id,
+            'payment_method' => PaymentMethod::Promissory,
+        ]);
+    }
+
+    public function test_a_fee_on_a_promissory_note_is_still_owed_and_can_be_paid(): void
+    {
+        $participant = $this->participant();
+        $note = $this->acceptedNote($participant);
+
+        $this->actingAs($participant)->get('/my/payments')->assertInertia(fn ($page) => $page
+            ->has('awaitingPayment', 1)
+            ->where('awaitingPayment.0.on_note', true)
+            ->where('awaitingPayment.0.accepts_promissory', false)
+            ->where('payments.0.is_note', true)
+            ->where('payments.0.can_request_refund', false)
+        );
+        $this->assertCount(1, ParticipantAttention::for($participant)['payments']);
+
+        $pay = fn (PaymentMethod $method) => $this->actingAs($participant)
+            ->post("/my/registrations/{$note->registration_id}/payments", [
+                'amount' => 1500,
+                'payment_method' => $method->value,
+                'payment_date' => now()->toDateString(),
+                'proof' => UploadedFile::fake()->create('slip.pdf', 64, 'application/pdf'),
+            ]);
+
+        // A second note would settle nothing.
+        $pay(PaymentMethod::Promissory)->assertSessionHasErrors('payment_method');
+        $pay(PaymentMethod::Online)->assertSessionHasNoErrors();
+
+        // With proof waiting on the office, it is no longer the participant's move.
+        $this->actingAs($participant)->get('/my/payments')
+            ->assertInertia(fn ($page) => $page->has('awaitingPayment', 0));
+    }
+
+    public function test_a_discounted_note_is_owed_at_the_discounted_amount(): void
+    {
+        $participant = $this->participant();
+        $this->acceptedNote($participant)->forceFill(['amount' => 1350, 'prime_hrm_discount' => true])->save();
+
+        $this->actingAs($participant)->get('/my/payments')
+            ->assertInertia(fn ($page) => $page->where('awaitingPayment.0.amount', '1350.00'));
+    }
+
+    public function test_a_promissory_note_cannot_be_refunded(): void
+    {
+        $note = $this->acceptedNote($this->participant());
+
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('no money was paid');
+
+        $this->claim($note);
+    }
+
     private function payee(array $overrides = []): array
     {
         return array_merge([

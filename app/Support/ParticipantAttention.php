@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Enums\AgencyRequestStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\PhysicalOrRequestStatus;
-use App\Enums\RegistrationStatus;
 use App\Models\AgencyRequest;
 use App\Models\Payment;
 use App\Models\PhysicalOrRequest;
@@ -70,18 +69,18 @@ class ParticipantAttention
      */
     private static function payments(User $user): array
     {
-        $unpaid = Registration::with('training')
+        $unpaid = Registration::with(['training', 'payments'])
             ->where('user_id', $user->getKey())
-            ->whereIn('status', RegistrationStatus::occupying())
-            ->whereHas('training', fn ($query) => $query->where('payment_required', true))
-            ->whereDoesntHave('payments', fn ($payment) => $payment->whereNot('status', PaymentStatus::Voided))
+            ->awaitingPayment()
             ->get()
             ->map(fn (Registration $registration) => [
                 'key' => "payments-registration-{$registration->getKey()}",
                 'queue' => 'payments',
-                'label' => 'Training fee not yet settled',
+                'label' => $registration->hasSettledFee()
+                    ? 'Fee still due on your promissory note'
+                    : 'Training fee not yet settled',
                 'subject' => $registration->training->title,
-                'amount' => $registration->training->payment_amount,
+                'amount' => $registration->amountOwed(),
                 // A fee owed on a training that has already begun is a
                 // different situation from one owed on a booking months out,
                 // and the dates alone do not say which — the reader would have

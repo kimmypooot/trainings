@@ -3,10 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\PaymentMethod;
-use App\Enums\PaymentStatus;
 use App\Enums\PhysicalOrRequestStatus;
 use App\Enums\RefundStatus;
-use App\Enums\RegistrationStatus;
 use App\Models\Payment;
 use App\Models\PaymentSetting;
 use App\Models\PhysicalOrRequest;
@@ -40,7 +38,6 @@ class PaymentController extends Controller
             ->latest()
             ->get();
 
-        // Registrations on paid trainings that have no payment recorded yet.
         /*
          * Only a registration that still holds a slot owes anything.
          *
@@ -50,11 +47,9 @@ class PaymentController extends Controller
          * Now that settling the fee confirms the slot, that was also a way to
          * pay past a decision somebody had made on purpose.
          */
-        $awaiting = Registration::with('training')
+        $awaiting = Registration::with(['training', 'payments'])
             ->where('user_id', $request->user()->getKey())
-            ->whereIn('status', RegistrationStatus::occupying())
-            ->whereHas('training', fn ($query) => $query->where('payment_required', true))
-            ->whereDoesntHave('payments', fn ($payment) => $payment->whereNot('status', PaymentStatus::Voided))
+            ->awaitingPayment()
             ->get();
 
         $orSetting = PhysicalOrSetting::current();
@@ -101,8 +96,10 @@ class PaymentController extends Controller
                 'status' => $payment->status->value,
                 'status_label' => $payment->statusLabel(),
                 'rejection_reason' => $payment->rejection_reason,
+                'is_note' => $payment->isAcceptedNote(),
                 'can_resubmit' => $payment->status->allowsResubmission(),
                 'can_request_refund' => $payment->status->isRefundable()
+                    && ! $payment->isAcceptedNote()
                     && ! $payment->hasPendingRefund()
                     && ! $payment->hasBeenRefunded(),
                 // The whole claim, not just its label — a participant checking
@@ -124,11 +121,12 @@ class PaymentController extends Controller
                     'mode_label' => $registration->training->mode->label(),
                     'url' => route('trainings.show', $registration->training->slug),
                 ],
-                'amount' => $registration->training->payment_amount,
+                'amount' => $registration->amountOwed(),
+                'on_note' => $registration->hasSettledFee(),
                 // Whether a promissory note is on offer is set per training, so
                 // the method list has to be narrowed per row rather than once
                 // for the page.
-                'accepts_promissory' => $registration->training->accepts_promissory,
+                'accepts_promissory' => $registration->training->accepts_promissory && ! $registration->hasSettledFee(),
             ])->all(),
             'methods' => PaymentMethod::options(),
             // The GCash details the request modal renders. Configurable by
@@ -232,7 +230,7 @@ class PaymentController extends Controller
     {
         abort_unless($registration->user_id === $request->user()->getKey(), 403);
 
-        $registration->loadMissing('training');
+        $registration->loadMissing(['training', 'payments']);
 
         abort_unless($registration->training->payment_required, 404);
 
@@ -243,8 +241,9 @@ class PaymentController extends Controller
                 // A promissory note is only an option where the training was
                 // published as accepting one — otherwise it is a way to claim a
                 // slot without paying for it. One rule, shared with the counter
-                // form — see PaymentMethod::rule().
-                PaymentMethod::rule($registration->training->accepts_promissory),
+                // form — see PaymentMethod::rule(). Nor is a second note any
+                // answer to a fee already on one.
+                PaymentMethod::rule($registration->training->accepts_promissory && ! $registration->hasSettledFee()),
             ],
             /*
              * No longer asked for at the counter form, so no longer required —

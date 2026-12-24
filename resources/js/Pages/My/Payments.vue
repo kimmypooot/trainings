@@ -59,7 +59,8 @@ const underReview = computed(() =>
 
 const verified = computed(() =>
     props.payments
-        .filter((payment) => payment.status === 'verified')
+        // A promissory note is accepted, but no money has arrived.
+        .filter((payment) => payment.status === 'verified' && !payment.is_note)
         .reduce((sum, payment) => sum + Number(payment.amount), 0)
 );
 
@@ -453,6 +454,12 @@ const submitPhysicalOr = () =>
                                     <p v-if="item.training.mode_label" class="text-sm text-csc-ink-subtle">
                                         {{ item.training.mode_label }}
                                     </p>
+                                    <template v-if="item.on_note">
+                                        <AppBadge class="mt-2" status="pending" label="Promissory Note, fee still due" />
+                                        <p class="mt-1.5 text-sm text-csc-ink-muted">
+                                            Your slot is secured. Your certificate is held until this fee is paid.
+                                        </p>
+                                    </template>
                                 </div>
                                 <div
                                     class="flex w-full items-center justify-between gap-3 sm:w-auto sm:flex-col sm:items-end"
@@ -627,7 +634,8 @@ const submitPhysicalOr = () =>
                                     </template>
                                 </p>
                                 <p class="mt-2 text-sm text-csc-ink-muted">
-                                    Paid by {{ payment.method }} on {{ payment.payment_date }}
+                                    <template v-if="payment.is_note">Signed on {{ payment.payment_date }}</template>
+                                    <template v-else>Paid by {{ payment.method }} on {{ payment.payment_date }}</template>
                                 </p>
                                 <p v-if="payment.reference_number" class="text-sm text-csc-ink-subtle">
                                     Ref {{ payment.reference_number }}
@@ -635,7 +643,7 @@ const submitPhysicalOr = () =>
                             </div>
                             <div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end">
                                 <p class="text-xl font-bold text-csc-blue">₱{{ money(payment.amount) }}</p>
-                                <AppBadge :status="payment.status" :label="payment.status_label" />
+                                <AppBadge :status="payment.is_note ? 'pending' : payment.status" :label="payment.status_label" />
                             </div>
                         </div>
 

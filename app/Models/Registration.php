@@ -206,6 +206,40 @@ class Registration extends Model
     }
 
     /**
+     * Fees it is the participant's move to pay.
+     *
+     * Only a registration still holding a slot owes anything. An accepted
+     * promissory note leaves the fee owed; a proof under review, or one
+     * returned for correction, already has its own row to act on.
+     */
+    public function scopeAwaitingPayment(Builder $query): Builder
+    {
+        return $query
+            ->whereIn('status', RegistrationStatus::occupying())
+            ->whereHas('training', fn (Builder $training) => $training->where('payment_required', true))
+            ->whereDoesntHave('payments', fn (Builder $payment) => $payment
+                ->whereNot('status', PaymentStatus::Voided)
+                ->whereNot(fn (Builder $note) => $note
+                    ->where('status', PaymentStatus::Verified)
+                    ->where('payment_method', PaymentMethod::Promissory)
+                )
+            );
+    }
+
+    /**
+     * What is still to be paid: the training's fee, or the discounted figure
+     * the office already granted on an accepted note.
+     */
+    public function amountOwed(): string
+    {
+        $discounted = $this->payments->first(
+            fn (Payment $payment) => $payment->status === PaymentStatus::Verified && $payment->prime_hrm_discount
+        );
+
+        return $discounted->amount ?? $this->training->payment_amount;
+    }
+
+    /**
      * Whether the participant may see the training's join link.
      *
      * The fee must be settled, by payment or by an accepted promissory note:
