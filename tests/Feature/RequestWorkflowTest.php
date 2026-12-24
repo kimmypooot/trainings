@@ -98,6 +98,36 @@ class RequestWorkflowTest extends TestCase
         CancellationRequestService::open($registration->fresh(), 'Second reason.');
     }
 
+    public function test_a_training_that_has_ended_cannot_be_withdrawn_from(): void
+    {
+        $participant = $this->participant();
+        $training = Training::factory()->paid()->create();
+        $registration = RegistrationService::register($participant, $training);
+
+        // Under way is still a withdrawal: somebody can fall ill on day one.
+        $training->update(['starts_at' => now()->subDay(), 'ends_at' => now()->addDay()]);
+        $this->assertWithdrawalOffered(true, $participant, $training);
+
+        $training->update(['starts_at' => now()->subDays(3), 'ends_at' => now()->subDay()]);
+        $this->assertWithdrawalOffered(false, $participant, $training);
+
+        $this->actingAs($participant)
+            ->delete("/my/registrations/{$registration->id}", ['reason' => 'I did not attend after all.'])
+            ->assertSessionHasErrors('registration');
+
+        $this->assertSame(0, CancellationRequest::count());
+    }
+
+    /** Both screens that offer it, which must agree with each other. */
+    private function assertWithdrawalOffered(bool $offered, User $participant, Training $training): void
+    {
+        $this->actingAs($participant)->get('/my/registrations')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('registrations.0.can_withdraw', $offered));
+
+        $this->actingAs($participant)->get(route('trainings.show', $training->slug))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('registration.can_withdraw', $offered));
+    }
+
     public function test_approving_a_withdrawal_frees_the_slot(): void
     {
         $participant = $this->participant();

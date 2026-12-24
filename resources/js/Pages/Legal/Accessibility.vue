@@ -12,7 +12,7 @@ const office = computed(() => page.props.office ?? {});
 <template>
     <Head title="Accessibility" />
 
-    <LegalLayout title="Accessibility Statement" updated="21 August 2026">
+    <LegalLayout title="Accessibility Statement" updated="24 December 2026">
         <section>
             <h2 id="section-1">1. Our commitment</h2>
             <p>
@@ -45,7 +45,10 @@ const office = computed(() => page.props.office ?? {});
                     Status is never carried by colour alone — every status badge pairs its colour with an icon and
                     a written label.
                 </li>
-                <li>Every page can be operated by keyboard, and a "Skip to content" link opens each page.</li>
+                <li>
+                    Every page can be operated by keyboard, and a "Skip to content" link opens every page that has a
+                    navigation menu.
+                </li>
                 <li>Form fields carry visible labels, and errors are announced, not just coloured red.</li>
                 <li>Animation is reduced automatically for visitors whose system requests reduced motion.</li>
                 <li>Pages are readable at 200% zoom and reflow to a single column on small screens.</li>
@@ -60,8 +63,8 @@ const office = computed(() => page.props.office ?? {});
             </p>
             <ul class="mt-3 list-disc space-y-2 ps-5">
                 <li>
-                    <strong>Uploaded documents.</strong> Certificates and payment records are issued as PDFs. Some
-                    older documents were produced before we began tagging them for screen readers.
+                    <strong>PDF certificates.</strong> Certificates are issued as PDFs that are not yet tagged for
+                    screen readers. The main details of a certificate can also be read on its verification page.
                 </li>
                 <li>
                     <strong>QR check-in.</strong> Scanning at an event assumes a working camera. Any participant

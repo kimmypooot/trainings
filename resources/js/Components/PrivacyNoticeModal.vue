@@ -23,7 +23,7 @@ const focusables = () =>
           )
         : [];
 
-// Consent has no decline path, so Escape must not dismiss it — only Tab is trapped.
+// The notice needs an answer, so Escape must not dismiss it — only Tab is trapped.
 const onKeydown = (event) => {
     if (!visible.value || event.key !== 'Tab') return;
 
@@ -42,11 +42,14 @@ const onKeydown = (event) => {
     }
 };
 
-const accept = () => {
-    sessionStorage.setItem(STORAGE_KEY, '1');
-    // Consent is the gate for analytics — start it now rather than waiting for
-    // the next page load. It is a no-op when no measurement id is configured.
-    window.__enableCscAnalytics?.();
+// Offered only where there is something to decline: the site has no analytics
+// until a measurement id is configured.
+const hasAnalytics = Boolean(document.body.dataset.gaMeasurementId);
+
+const close = (allowAnalytics) => {
+    // Only '1' starts analytics (see analytics.js); any answer closes the notice.
+    sessionStorage.setItem(STORAGE_KEY, allowAnalytics ? '1' : 'no-analytics');
+    if (allowAnalytics) window.__enableCscAnalytics?.();
     visible.value = false;
     document.body.style.overflow = '';
     lastFocused?.focus?.();
@@ -214,7 +217,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <!-- Footer -->
-                <footer class="flex shrink-0 items-center justify-between border-t border-csc-line bg-csc-blue-tint px-6 py-4">
+                <footer class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-csc-line bg-csc-blue-tint px-6 py-4">
                     <button
                         v-if="step === 2"
                         type="button"
@@ -225,8 +228,17 @@ onBeforeUnmount(() => {
                     </button>
                     <p v-else class="text-xs text-csc-ink-subtle">1 of 2 — Data Privacy Notice</p>
 
-                    <div class="flex items-center gap-3">
+                    <div class="flex flex-wrap items-center justify-end gap-3">
                         <p v-if="step === 2" class="text-xs text-csc-ink-subtle">2 of 2</p>
+
+                        <button
+                            v-if="step === 2 && hasAnalytics"
+                            type="button"
+                            class="rounded-lg border border-csc-blue bg-white px-5 py-2 text-sm font-semibold text-csc-blue transition-colors duration-150 hover:bg-csc-blue-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                            @click="close(false)"
+                        >
+                            Continue without analytics
+                        </button>
 
                         <button
                             v-if="step === 1"
@@ -243,7 +255,7 @@ onBeforeUnmount(() => {
                             ref="acceptRef"
                             type="button"
                             class="rounded-lg bg-csc-blue px-5 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-csc-red-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                            @click="accept"
+                            @click="close(true)"
                         >
                             I Understand &amp; Accept
                         </button>

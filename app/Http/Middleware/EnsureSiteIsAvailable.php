@@ -60,7 +60,8 @@ class EnsureSiteIsAvailable
 
         // Public certificate verification, used at venue entrances to check a
         // printed document is genuine while a training is actually running.
-        'certificates.verify',
+        // By QR code, by typing the code in, or from an older OTRS certificate.
+        'certificates.verify', 'certificates.verify-form', 'certificates.lookup', 'certificates.verify-legacy',
 
         // The public attendance station — venue door work, and a station may
         // have been synced long before the maintenance switch went on.

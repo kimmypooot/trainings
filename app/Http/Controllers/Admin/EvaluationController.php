@@ -35,7 +35,6 @@ class EvaluationController extends Controller
             ->where('starts_at', '<=', now())
             ->withCount([
                 'subjectMatterExperts',
-                'dayEvaluations',
                 'registrations as expected_count' => fn ($query) => $query
                     ->whereIn('status', RegistrationStatus::occupying()),
             ])
@@ -43,8 +42,10 @@ class EvaluationController extends Controller
             ->limit(100)
             ->get();
 
+        $answered = SmeEvaluationService::answeredByDay($trainings->modelKeys());
+
         return Inertia::render('Admin/Evaluations/Index', [
-            'trainings' => $trainings->map(function (Training $training) {
+            'trainings' => $trainings->map(function (Training $training) use ($answered) {
                 /*
                  * Denominator: one evaluation per slot-holder per *evaluated*
                  * day, which is not the same as per training day. A session
@@ -53,8 +54,16 @@ class EvaluationController extends Controller
                  * dividing by duration_days would report half the response
                  * rate the run actually earned.
                  */
-                $evaluationDays = count($training->evaluationDays());
+                $days = $training->evaluationDays();
+                $evaluationDays = count($days);
                 $possible = $training->expected_count * $evaluationDays;
+
+                // Only the days asked about now: narrowing an expert's days
+                // leaves the forms already sent for the others behind.
+                $submissions = array_sum(array_intersect_key(
+                    $answered[$training->getKey()] ?? [],
+                    array_flip($days)
+                ));
 
                 return [
                     'id' => $training->id,
@@ -65,10 +74,10 @@ class EvaluationController extends Controller
                     'evaluation_days' => $evaluationDays,
                     'status_label' => $training->status->label(),
                     'experts' => $training->subject_matter_experts_count,
-                    'submissions' => $training->day_evaluations_count,
+                    'submissions' => $submissions,
                     'possible' => $possible,
                     'response_rate' => $possible > 0
-                        ? round($training->day_evaluations_count / $possible * 100)
+                        ? round($submissions / $possible * 100)
                         : null,
                     'url' => route('admin.trainings.evaluations', $training),
                 ];

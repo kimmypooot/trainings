@@ -125,7 +125,7 @@ const sections = [
             },
             {
                 heading: 'If you can no longer attend',
-                body: 'Use "Request withdrawal" on the registration. It is a request rather than an immediate cancellation, because CSC caters and prints against a confirmed head count — your slot is held until staff review it.',
+                body: 'Use "Request withdrawal" on the registration. It is a request rather than an immediate cancellation, because CSC caters and prints against a confirmed head count — your slot is held until staff review it. It is no longer offered once the training has ended.',
             },
         ],
         statuses: true,

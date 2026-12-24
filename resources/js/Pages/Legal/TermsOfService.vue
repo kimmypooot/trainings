@@ -6,7 +6,7 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
 <template>
     <Head title="Terms of Service" />
 
-    <LegalLayout title="Terms of Service" updated="8 September 2026">
+    <LegalLayout title="Terms of Service" updated="24 December 2026">
         <section>
             <h2 id="section-1">1. Acceptance of Terms</h2>
             <p>
@@ -74,8 +74,9 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
         <section>
             <h2 id="section-7">7. Intellectual Property</h2>
             <p>
-                All content, seals, and marks displayed on this site are the property of the Civil Service Commission or
-                the Republic of the Philippines and may not be reproduced without authorisation.
+                Content on this site is in the public domain unless otherwise stated. The seals, logos, and marks
+                displayed on it are the property of the Civil Service Commission or the Republic of the Philippines and
+                may not be reproduced without authorisation.
             </p>
         </section>
 

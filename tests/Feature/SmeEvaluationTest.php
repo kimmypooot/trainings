@@ -523,6 +523,38 @@ class SmeEvaluationTest extends TestCase
             );
     }
 
+    /**
+     * Narrowing an expert's days, or cancelling somebody who had answered,
+     * leaves their submissions behind. Counted against what is asked for now,
+     * they reported a response rate above 100%.
+     */
+    public function test_the_response_rate_counts_only_forms_that_are_still_asked_for(): void
+    {
+        // The expert was there on both days when these were sent; now only day 2 is rated.
+        [, $training, $registration] = $this->scenario(2);
+        $cancelled = Registration::factory()->create([
+            'training_id' => $training->getKey(),
+            'status' => RegistrationStatus::Cancelled,
+        ]);
+
+        foreach ([[$registration, 1], [$registration, 2], [$cancelled, 2]] as [$from, $day]) {
+            TrainingDayEvaluation::create([
+                'training_id' => $training->getKey(),
+                'registration_id' => $from->getKey(),
+                'day_number' => $day,
+                'submitted_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($this->staff())
+            ->get('/admin/evaluations')
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('trainings.0.submissions', 1)
+                ->where('trainings.0.possible', 1)
+                ->where('trainings.0.response_rate', 100)
+            );
+    }
+
     public function test_the_end_of_day_command_invites_todays_participants_once(): void
     {
         Notification::fake();

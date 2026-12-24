@@ -336,6 +336,30 @@ class SmeEvaluationService
     }
 
     /**
+     * Forms received per day, from people still holding a slot.
+     *
+     * The numerator of every response rate, and limited to the same people as
+     * its denominator: somebody who answered and was then cancelled is no
+     * longer expected, and counting them reported rates above 100%.
+     *
+     * @param  array<int, int>  $trainingIds
+     * @return array<int, array<int, int>> training id => day number => forms
+     */
+    public static function answeredByDay(array $trainingIds): array
+    {
+        return DB::table('training_day_evaluations')
+            ->join('registrations', 'registrations.id', '=', 'training_day_evaluations.registration_id')
+            ->whereIn('training_day_evaluations.training_id', $trainingIds)
+            ->whereIn('registrations.status', RegistrationStatus::occupying())
+            ->groupBy('training_day_evaluations.training_id', 'training_day_evaluations.day_number')
+            ->selectRaw('training_day_evaluations.training_id, training_day_evaluations.day_number, count(*) as total')
+            ->get()
+            ->groupBy('training_id')
+            ->map(fn (Collection $days) => $days->pluck('total', 'day_number')->map(intval(...))->all())
+            ->all();
+    }
+
+    /**
      * Every day of a run, and what a code for it would be worth.
      *
      * Built for the admin panel and the printable sheet, which must agree — one
@@ -358,13 +382,7 @@ class SmeEvaluationService
         $training->loadMissing('subjectMatterExperts');
 
         // One query for the whole run rather than one per day.
-        $submitted = TrainingDayEvaluation::query()
-            ->where('training_id', $training->getKey())
-            ->toBase()
-            ->selectRaw('day_number, count(*) as total')
-            ->groupBy('day_number')
-            ->pluck('total', 'day_number')
-            ->all();
+        $submitted = self::answeredByDay([$training->getKey()])[$training->getKey()] ?? [];
 
         // The same denominator resultsFor() uses: everyone holding a slot.
         $expected = $training->registrations()
@@ -642,6 +660,7 @@ class SmeEvaluationService
                 '=',
                 'sme_evaluations.training_day_evaluation_id'
             )
+            ->join('registrations', 'registrations.id', '=', 'training_day_evaluations.registration_id')
             ->where('training_day_evaluations.training_id', $training->getKey())
             ->groupBy('sme_evaluations.subject_matter_expert_id', 'training_day_evaluations.day_number')
             ->select([
@@ -653,6 +672,12 @@ class SmeEvaluationService
                     $criteria
                 ),
             ])
+            // Every rating counts toward the average; only a current slot
+            // holder's counts toward the rate. See answeredByDay().
+            ->selectRaw(
+                'SUM(registrations.status IN (?, ?, ?)) as expected_responses',
+                array_column(RegistrationStatus::occupying(), 'value')
+            )
             ->get();
 
         // Slots held on the run, which is the denominator a coordinator means
@@ -669,7 +694,7 @@ class SmeEvaluationService
             $days = $expertRows->map(fn ($row) => [
                 'day' => (int) $row->day,
                 'responses' => (int) $row->responses,
-                'response_rate' => $expected > 0 ? round($row->responses / $expected * 100) : null,
+                'response_rate' => $expected > 0 ? round($row->expected_responses / $expected * 100) : null,
                 'criteria' => collect($criteria)
                     ->mapWithKeys(fn (string $column) => [$column => round((float) $row->{$column}, 2)])
                     ->all(),

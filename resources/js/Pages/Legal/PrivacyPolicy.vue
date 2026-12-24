@@ -6,7 +6,7 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
 <template>
     <Head title="Privacy Policy" />
 
-    <LegalLayout title="Privacy Policy" updated="8 September 2026">
+    <LegalLayout title="Privacy Policy" updated="24 December 2026">
         <section>
             <h2 id="section-1">1. Scope</h2>
             <p>
@@ -43,7 +43,8 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
                 <li>
                     <strong>Payment and refund data:</strong> proof of payment you upload for a training fee (such as a
                     deposit slip or GCash confirmation), and, for a refund, the payee's bank account number — which is
-                    encrypted and never displayed in full to staff — account name, and bank name.
+                    encrypted and shown in full only to the staff who process payments and refunds — account name, and
+                    bank name.
                 </li>
                 <li>
                     <strong>Physical receipt delivery data:</strong> if you request a printed official receipt be
@@ -124,8 +125,8 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
                 TRAINS uses cookies that are strictly necessary to keep you signed in and to protect the site against
                 forgery — these cannot be switched off. Separately, and only once you accept the cookie notice shown on
                 your first visit, we load anonymised usage analytics (Google Analytics) to understand how the site is
-                used. Declining or dismissing the notice keeps analytics off; it does not affect your ability to use
-                TRAINS.
+                used. Choosing “Continue without analytics” on the notice keeps analytics off; it does not affect your
+                ability to use TRAINS.
             </p>
         </section>
 

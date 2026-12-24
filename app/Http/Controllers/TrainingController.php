@@ -206,6 +206,8 @@ class TrainingController extends Controller
                 // Lets the page name the one thing still standing between the
                 // participant and the link, rather than a blanket "not yet".
                 'fee_settled' => $registration->hasSettledFee(),
+                'can_withdraw' => $registration->canBeWithdrawn(),
+                'withdrawal_pending' => $registration->hasPendingCancellation(),
             ] : null,
             'eligibility' => self::eligibility($training, $request->user()),
             'chargeOptions' => ChargeTo::options(),

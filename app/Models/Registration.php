@@ -227,6 +227,18 @@ class Registration extends Model
         return $reviewed && $this->hasSettledFee();
     }
 
+    /**
+     * Whether the participant may still ask to withdraw. Once the training is
+     * over there is no seat to give back, and approving would rewrite the
+     * record of who was on it.
+     */
+    public function canBeWithdrawn(): bool
+    {
+        return $this->status->isCancellable()
+            && $this->training->ends_at->isFuture()
+            && ! $this->hasPendingCancellation();
+    }
+
     /** A withdrawal already awaiting review — the slot is still held. */
     public function hasPendingCancellation(): bool
     {

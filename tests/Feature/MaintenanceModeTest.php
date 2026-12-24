@@ -107,6 +107,13 @@ class MaintenanceModeTest extends TestCase
         $certificate = Certificate::factory()->released()->create();
 
         $this->get("/verify/{$certificate->verification_code}")->assertOk();
+
+        // Typing the code in, and the address printed on OTRS certificates, are
+        // the same promise: the notice says verification still works.
+        $this->get('/verify')->assertOk();
+        $this->post('/verify', ['code' => $certificate->verification_code])
+            ->assertRedirect("/verify/{$certificate->verification_code}");
+        $this->assertNotSame(503, $this->get('/verify-certificate.php?token=unknown')->status());
     }
 
     public function test_the_attendance_station_stays_open(): void

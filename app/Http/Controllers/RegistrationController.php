@@ -71,8 +71,7 @@ class RegistrationController extends Controller
                 'id' => $registration->id,
                 'status' => $registration->status->value,
                 'registered_at' => $registration->registered_at->format('d M Y'),
-                'can_withdraw' => $registration->status->isCancellable()
-                    && ! $registration->hasPendingCancellation(),
+                'can_withdraw' => $registration->canBeWithdrawn(),
                 'withdrawal_pending' => $registration->hasPendingCancellation(),
                 // Lets the dialog name the one thing still standing between the
                 // participant and the join link, rather than a blanket "not yet".

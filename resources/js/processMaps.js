@@ -411,7 +411,7 @@ export function processMaps(office = {}) {
             nodes: {
                 p1: { c: 0, l: 0, n: 1, lines: ['Asks to withdraw;', 'gives a reason'], status: 'Pending Review',
                     what: 'On My Registrations, asks to withdraw from the training and says why.',
-                    control: 'Only Pending, Approved or Waitlisted registrations. One open request at a time.' },
+                    control: 'Only Pending, Approved or Waitlisted registrations, until the training ends. One open request at a time.' },
                 t1: { c: 1, l: 1, kind: 'system', n: 2, lines: ['Holds the slot;', 'queues request'],
                     what: 'The request appears on the Requests screen of the participant’s Field Office and of HRD. The slot stays held meanwhile.',
                     control: 'A Field Office sees only its own jurisdiction’s requests.' },

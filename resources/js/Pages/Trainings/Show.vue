@@ -8,6 +8,7 @@ import AppBadge from '@/Components/AppBadge.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppDateTile from '@/Components/AppDateTile.vue';
 import AppIcon from '@/Components/AppIcon.vue';
+import AppPromptModal from '@/Components/AppPromptModal.vue';
 import TrainingDetailSections from '@/Components/TrainingDetailSections.vue';
 import TrainingRegistrationForm from '@/Components/TrainingRegistrationForm.vue';
 import { formatDateRange } from '@/dateRange';
@@ -23,7 +24,7 @@ const page = usePage();
 const error = computed(() => page.props.errors?.registration);
 
 const working = ref(false);
-const confirmingCancel = ref(false);
+const withdrawing = ref(false);
 
 const isActive = computed(
     () => props.registration && ['pending', 'approved', 'completed'].includes(props.registration.status)
@@ -79,12 +80,14 @@ const facts = computed(() =>
     ].filter(Boolean)
 );
 
-const cancel = () => {
+const submitWithdrawal = (reason) => {
     working.value = true;
     router.delete(`/my/registrations/${props.registration.id}`, {
+        data: { reason },
+        preserveScroll: true,
         onFinish: () => {
             working.value = false;
-            confirmingCancel.value = false;
+            withdrawing.value = false;
         },
     });
 };
@@ -186,7 +189,7 @@ const cancel = () => {
 
                     <!-- Registered: offer withdrawal -->
                     <div v-if="isActive && ['pending', 'approved'].includes(registration.status)">
-                        <div v-if="!confirmingCancel" class="space-y-3">
+                        <div class="space-y-3">
                             <p
                                 class="text-sm"
                                 :class="registration.status === 'pending' ? 'text-warning' : 'text-success'"
@@ -211,25 +214,18 @@ const cancel = () => {
                                     Approved. You registered on {{ registration.registered_at }}.
                                 </template>
                             </p>
-                            <AppButton variant="ghost" size="sm" @click="confirmingCancel = true">
-                                Cancel Registration
+                            <p v-if="registration.withdrawal_pending" class="text-sm text-csc-ink-muted">
+                                Withdrawal requested. Your slot is held until CSC reviews it.
+                            </p>
+                            <AppButton
+                                v-else-if="registration.can_withdraw"
+                                variant="ghost"
+                                size="sm"
+                                @click="withdrawing = true"
+                            >
+                                Request withdrawal
                             </AppButton>
                         </div>
-
-                        <AppAlert v-else tone="warning" title="Cancel your registration?">
-                            Your slot will be released to another participant. You can register again later if
-                            slots remain.
-                            <template #action>
-                                <div class="flex gap-2">
-                                    <AppButton size="sm" variant="ghost" @click="confirmingCancel = false">
-                                        Keep It
-                                    </AppButton>
-                                    <AppButton size="sm" variant="accent" :loading="working" icon="close" @click="cancel">
-                                        Cancel
-                                    </AppButton>
-                                </div>
-                            </template>
-                        </AppAlert>
                     </div>
 
                     <p v-else-if="isActive" class="text-sm font-medium text-success">
@@ -264,5 +260,18 @@ const cancel = () => {
                 </AppCard>
             </div>
         </div>
+
+        <AppPromptModal
+            :open="withdrawing"
+            title="Request withdrawal"
+            :description="`“${training.title}” — your slot is held until CSC reviews this.`"
+            label="Why are you withdrawing?"
+            hint="CSC caters and prints against a confirmed head count, so every withdrawal is reviewed."
+            confirm-label="Send request"
+            :min-length="10"
+            :processing="working"
+            @confirm="submitWithdrawal"
+            @close="withdrawing = false"
+        />
     </AuthenticatedLayout>
 </template>

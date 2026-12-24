@@ -28,6 +28,12 @@ class CancellationRequestService
                 ]);
             }
 
+            if ($registration->training->ends_at->isPast()) {
+                throw ValidationException::withMessages([
+                    'registration' => 'This training has ended, so it can no longer be withdrawn from. Contact the office if your record is wrong.',
+                ]);
+            }
+
             $open = CancellationRequest::where('registration_id', $registration->getKey())
                 ->pending()
                 ->lockForUpdate()
