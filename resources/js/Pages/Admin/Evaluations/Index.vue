@@ -10,7 +10,11 @@ import { Head, Link } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
+import AppBadge from '@/Components/AppBadge.vue';
+import AppButton from '@/Components/AppButton.vue';
+import AppDateTile from '@/Components/AppDateTile.vue';
 import AppStatTile from '@/Components/AppStatTile.vue';
+import { dateParts } from '@/dateRange';
 
 const props = defineProps({
     trainings: { type: Array, required: true },
@@ -42,6 +46,8 @@ const summary = computed(() => {
         silent: props.trainings.filter((run) => run.submissions === 0).length,
     };
 });
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 </script>
 
 <template>
@@ -62,9 +68,8 @@ const summary = computed(() => {
                 />
             </AppCard>
 
-            <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <AppStatTile label="Runs Evaluated" :value="summary.runs" icon="calendar" />
-                <AppStatTile label="Submissions" :value="summary.submissions" icon="clipboard" />
                 <!--
                     The bands are about whether the averages on the next screen
                     can be trusted, which is what this page exists to tell you:
@@ -94,66 +99,71 @@ const summary = computed(() => {
                 />
             </div>
 
-            <div v-if="trainings.length" class="overflow-x-auto rounded-xl border border-csc-line bg-white">
-                <table class="data-table w-full min-w-3xl text-left text-sm">
-                    <thead class="border-b border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
-                        <tr>
-                            <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Training</th>
-                            <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Experts</th>
-                            <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
-                                Submissions
-                            </th>
-                            <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">
-                                Response rate
-                            </th>
-                            <th scope="col" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">
-                                Actions
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-csc-line">
-                        <tr v-for="training in trainings" :key="training.id">
-                            <td class="px-5 py-3.5">
-                                <Link :href="training.url" class="font-medium text-csc-blue hover:underline">
-                                    {{ training.title }}
-                                </Link>
-                                <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                                    {{ training.training_code }} · {{ training.starts_at }} ·
-                                    {{ training.duration_days }}
-                                    day{{ training.duration_days === 1 ? '' : 's' }} ·
-                                    <!--
-                                        Only worth spelling out where the two
-                                        differ, which is exactly where somebody
-                                        would otherwise read the denominator as
-                                        wrong: a session carried across days is
-                                        rated once, at its end.
-                                    -->
-                                    <template v-if="training.evaluation_days !== training.duration_days">
-                                        {{ training.evaluation_days }} evaluated ·
-                                    </template>
-                                    {{ training.status_label }}
-                                </p>
-                            </td>
-                            <td class="px-5 py-3.5 text-csc-ink-muted">{{ training.experts }}</td>
-                            <td class="px-5 py-3.5 text-csc-ink-muted">
-                                {{ training.submissions }}
-                                <span class="text-xs text-csc-ink-subtle">/ {{ training.possible }}</span>
-                            </td>
-                            <td class="px-5 py-3.5 text-csc-ink">
-                                {{ training.response_rate === null ? '—' : `${training.response_rate}%` }}
-                            </td>
-                            <td class="px-5 py-3.5 text-right whitespace-nowrap">
+            <template v-if="trainings.length">
+                <h2 class="sr-only">Runs</h2>
+                <ul class="divide-y divide-csc-line rounded-xl border border-csc-line bg-white shadow-sm">
+                    <li
+                        v-for="training in trainings"
+                        :key="training.id"
+                        class="grid gap-4 p-4 transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl hover:bg-csc-blue-tint/40 sm:px-5 lg:grid-cols-[minmax(0,1fr)_15rem_auto] lg:items-center lg:gap-6"
+                    >
+                        <div class="flex min-w-0 gap-4">
+                            <AppDateTile v-bind="dateParts(training.starts_at)" />
+                            <div class="min-w-0 text-xs text-csc-ink-subtle">
                                 <Link
                                     :href="training.url"
-                                    class="text-xs font-semibold text-csc-blue hover:underline"
+                                    class="rounded text-sm font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                                 >
-                                    View results
+                                    {{ training.title }}
                                 </Link>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                                <p class="mt-0.5">{{ training.training_code }}, {{ training.starts_at }}, {{ training.status_label.toLowerCase() }}</p>
+                                <!--
+                                    The evaluated days are only worth spelling out
+                                    where they differ from the run, which is exactly
+                                    where somebody would otherwise read the
+                                    denominator as wrong: a session carried across
+                                    days is rated once, at its end.
+                                -->
+                                <p class="mt-0.5">
+                                    {{ plural(training.experts, 'expert') }}, {{ plural(training.duration_days, 'day')
+                                    }}<template v-if="training.evaluation_days !== training.duration_days">
+                                        ({{ training.evaluation_days }} evaluated)</template>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="text-xs text-csc-ink-subtle">
+                            <AppBadge v-if="training.submissions === 0" status="pending" label="No replies yet" />
+                            <template v-else>
+                                <p class="flex items-baseline justify-between gap-3">
+                                    <span class="text-base font-semibold text-csc-ink tabular-nums">
+                                        {{ training.response_rate === null ? '—' : `${training.response_rate}%` }}
+                                    </span>
+                                    <span class="tabular-nums">{{ training.submissions }} of {{ plural(training.possible, 'form') }}</span>
+                                </p>
+                                <!-- Restates the figure above it, so it is drawn for the eye only. -->
+                                <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-csc-line" aria-hidden="true">
+                                    <div
+                                        class="h-full rounded-full bg-csc-blue"
+                                        :style="{ width: `${Math.min(training.response_rate ?? 0, 100)}%` }"
+                                    />
+                                </div>
+                            </template>
+                        </div>
+
+                        <AppButton
+                            :href="training.url"
+                            size="sm"
+                            variant="ghost"
+                            icon="eye"
+                            class="justify-self-start"
+                            :aria-label="`View results for ${training.title}`"
+                        >
+                            View results
+                        </AppButton>
+                    </li>
+                </ul>
+            </template>
         </div>
     </AuthenticatedLayout>
 </template>

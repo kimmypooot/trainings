@@ -52,13 +52,17 @@ const totals = computed(() => ({
             </AppButton>
         </template>
 
-        <div class="overflow-x-auto">
-            <table class="data-table w-full text-left text-sm">
-                <thead class="border-b border-csc-line text-xs uppercase">
-                    <tr>
-                        <th scope="col" class="py-2 pr-4 font-semibold text-csc-ink-muted">Training Pillar</th>
-                        <th scope="col" class="py-2 pr-4 text-right font-semibold text-csc-ink-muted">Trainings</th>
-                        <th scope="col" class="py-2 pr-4 text-right font-semibold text-csc-ink-muted">Completions</th>
+        <!--
+            Four exact columns people copy from, so it stays a table and fits a
+            phone by shortening its padding and wrapping its headings.
+        -->
+        <div>
+            <table class="data-table w-full text-left text-sm [&_:where(td,th):not(:first-child)]:max-sm:text-xs">
+                <thead class="border-b border-csc-line text-xs">
+                    <tr class="align-bottom">
+                        <th scope="col" class="py-2 pr-3 font-semibold text-csc-ink-muted sm:pr-4">Training Pillar</th>
+                        <th scope="col" class="py-2 pr-3 text-right font-semibold text-csc-ink-muted sm:pr-4">Trainings</th>
+                        <th scope="col" class="py-2 pr-3 text-right font-semibold text-csc-ink-muted sm:pr-4">Completions</th>
                         <th scope="col" class="py-2 text-right font-semibold text-csc-ink-muted">Civil Servants Trained</th>
                     </tr>
                 </thead>

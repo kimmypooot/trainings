@@ -2,7 +2,10 @@
 import { computed, ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import RequestQueueItem from '@/Components/RequestQueueItem.vue';
 import AppCard from '@/Components/AppCard.vue';
+import AppIcon from '@/Components/AppIcon.vue';
+import AppTabs from '@/Components/AppTabs.vue';
 import AppAlert from '@/Components/AppAlert.vue';
 import AppBadge from '@/Components/AppBadge.vue';
 import AppButton from '@/Components/AppButton.vue';
@@ -32,6 +35,27 @@ const tabs = computed(() => [
 ]);
 
 const active = ref('cancellations');
+
+/*
+ * The server sends pending first, so splitting keeps its order. What is
+ * waiting gets a card to decide on; what is settled is a line to look back at.
+ */
+const items = computed(() => props[active.value]);
+const waiting = computed(() => items.value.filter((item) => item.status === 'pending'));
+const decided = computed(() => items.value.filter((item) => item.status !== 'pending'));
+
+const empty = {
+    cancellations: {
+        title: 'No withdrawal requests',
+        description: 'Participants asking to give up a slot appear here.',
+        icon: 'close',
+    },
+    outputs: {
+        title: 'No outputs submitted',
+        description: 'Post-training deliverables appear here for review.',
+        icon: 'upload',
+    },
+};
 
 /**
  * What a capped list is not showing, or null when it is showing everything.
@@ -148,7 +172,6 @@ const returnOutput = (item) => {
             post(`/admin/requests/outputs/${item.id}`, { decision: 'rejected', remarks }),
     });
 };
-
 </script>
 
 <template>
@@ -160,126 +183,136 @@ const returnOutput = (item) => {
                 Showing requests from <strong>{{ scopedTo }}</strong> only.
             </AppAlert>
 
-            <div class="flex flex-wrap gap-2" role="tablist">
-                <button
-                    v-for="tab in tabs"
-                    :key="tab.key"
-                    type="button"
-                    role="tab"
-                    :aria-selected="active === tab.key"
-                    class="rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                    :class="
-                        active === tab.key
-                            ? 'bg-csc-blue text-white'
-                            : 'bg-white text-csc-ink-muted ring-1 ring-csc-line hover:text-csc-blue'
-                    "
-                    @click="active = tab.key"
-                >
-                    {{ tab.label }}
-                    <span
-                        v-if="tab.count"
-                        class="ml-1.5 rounded-full px-1.5 py-0.5 text-xs font-semibold"
-                        :class="active === tab.key ? 'bg-white/20' : 'bg-csc-blue-tint text-csc-blue'"
-                    >
-                        {{ tab.count }}
-                    </span>
-                </button>
+            <!-- Wrapped: the strip's own negative margin would cancel the gap below it. -->
+            <div>
+                <AppTabs v-model="active" :tabs="tabs" variant="underline" aria-label="Request queues" />
             </div>
 
-            <!-- Withdrawals -->
-            <AppCard v-if="active === 'cancellations'" title="Withdrawal Requests" :padded="cancellations.length > 0">
-                <AppEmptyState
-                    v-if="!cancellations.length"
-                    title="No withdrawal requests"
-                    description="Participants asking to give up a slot appear here."
-                    icon="close"
-                />
+            <AppCard v-if="!items.length" :title="active === 'cancellations' ? 'Withdrawal Requests' : 'Submitted Outputs'" :padded="false">
+                <AppEmptyState v-bind="empty[active]" />
+            </AppCard>
 
-                <ul v-else class="space-y-3">
-                    <li
-                        v-for="item in cancellations"
-                        :key="item.id"
-                        class="rounded-lg border border-csc-line p-4"
+            <template v-else>
+                <section aria-labelledby="waiting-heading" class="space-y-3">
+                    <h2 id="waiting-heading" class="text-base font-semibold text-csc-blue sm:text-lg">
+                        Waiting for a decision
+                    </h2>
+
+                    <p
+                        v-if="!waiting.length"
+                        class="flex items-center gap-2 rounded-xl border border-csc-line bg-white px-5 py-4 text-sm text-csc-ink-muted shadow-sm"
                     >
-                        <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="font-semibold text-csc-ink">{{ item.participant }}</p>
-                                <p class="mt-0.5 text-sm text-csc-ink-subtle">{{ item.training }}</p>
-                            </div>
-                            <AppBadge :status="item.status" />
-                        </div>
+                        <AppIcon name="check-circle" size="sm" class="shrink-0 text-success" />
+                        Nothing is waiting. Everything below has been decided.
+                    </p>
 
-                        <p class="mt-3 text-sm text-csc-ink-muted">{{ item.reason }}</p>
-                        <p v-if="item.review_remarks" class="mt-1.5 text-xs text-csc-ink-subtle">
-                            Remarks: {{ item.review_remarks }}
-                        </p>
-
-                        <div v-if="item.status === 'pending'" class="mt-4 flex flex-wrap gap-2">
-                            <AppButton size="sm" icon="check" @click="approveCancellation(item)">
-                                Approve &amp; Release Slot
-                            </AppButton>
-                            <AppButton size="sm" variant="ghost" icon="close" @click="rejectCancellation(item)">
-                                Decline
-                            </AppButton>
-                        </div>
-                    </li>
-                </ul>
-
-                <p v-if="hiddenNotice('cancellations')" class="mt-4 text-sm text-csc-ink-subtle">
-                    {{ hiddenNotice('cancellations') }}
-                </p>
-            </AppCard>
-
-            <!-- Outputs -->
-            <AppCard v-if="active === 'outputs'" title="Submitted Outputs" :padded="outputs.length > 0">
-                <AppEmptyState
-                    v-if="!outputs.length"
-                    title="No outputs submitted"
-                    description="Post-training deliverables appear here for review."
-                    icon="upload"
-                />
-
-                <ul v-else class="space-y-3">
-                    <li v-for="item in outputs" :key="item.id" class="rounded-lg border border-csc-line p-4">
-                        <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="font-semibold text-csc-ink">{{ item.title }}</p>
-                                <p class="mt-0.5 text-sm text-csc-ink-subtle">
-                                    {{ item.participant }} · {{ item.training }}
-                                </p>
-                            </div>
-                            <AppBadge :status="item.status" />
-                        </div>
-
-                        <p v-if="item.description" class="mt-3 text-sm text-csc-ink-muted">
-                            {{ item.description }}
-                        </p>
-
-                        <div class="mt-3 flex flex-wrap items-center gap-3">
-                            <a
-                                :href="item.download_url"
-                                class="rounded text-sm font-medium text-csc-blue underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                    <ul v-else class="space-y-4">
+                        <template v-if="active === 'cancellations'">
+                            <RequestQueueItem
+                                v-for="item in waiting"
+                                :key="item.id"
+                                :title="item.participant"
+                                :subtitle="item.training"
+                                :status="item.status"
+                                :status-label="item.status_label"
                             >
-                                {{ item.filename }}
-                            </a>
-                            <span class="text-xs text-csc-ink-subtle">{{ item.size }}</span>
-                        </div>
+                                <template #meta>Sent {{ item.submitted_at }}</template>
 
-                        <div v-if="item.status === 'pending'" class="mt-4 flex flex-wrap gap-2">
-                            <AppButton size="sm" icon="check" @click="acceptOutput(item)">
-                                Accept
-                            </AppButton>
-                            <AppButton size="sm" variant="ghost" icon="arrow-left" @click="returnOutput(item)">
-                                Return for Revision
-                            </AppButton>
-                        </div>
-                    </li>
-                </ul>
+                                <p class="mt-4 text-xs text-csc-ink-subtle">Reason for withdrawing</p>
+                                <p class="mt-0.5 text-sm leading-relaxed whitespace-pre-line text-csc-ink">{{ item.reason }}</p>
 
-                <p v-if="hiddenNotice('outputs')" class="mt-4 text-sm text-csc-ink-subtle">
-                    {{ hiddenNotice('outputs') }}
-                </p>
-            </AppCard>
+                                <template #aside>
+                                    <p class="text-csc-ink-muted">
+                                        Approving gives the slot to the next person. Declining keeps it.
+                                    </p>
+                                </template>
+                                <template #actions>
+                                    <AppButton size="sm" icon="check" @click="approveCancellation(item)">
+                                        Approve &amp; Release Slot
+                                    </AppButton>
+                                    <AppButton size="sm" variant="ghost" icon="close" @click="rejectCancellation(item)">
+                                        Decline
+                                    </AppButton>
+                                </template>
+                            </RequestQueueItem>
+                        </template>
+
+                        <template v-else>
+                            <RequestQueueItem
+                                v-for="item in waiting"
+                                :key="item.id"
+                                :title="item.title"
+                                :subtitle="item.participant"
+                                :status="item.status"
+                                :status-label="item.status_label"
+                            >
+                                <template #meta>{{ item.training }}, sent {{ item.submitted_at }}</template>
+
+                                <p v-if="item.description" class="mt-4 text-sm leading-relaxed whitespace-pre-line text-csc-ink">
+                                    {{ item.description }}
+                                </p>
+
+                                <template #aside>
+                                    <!-- The file is what is being judged, so it sits above the decision. -->
+                                    <a
+                                        :href="item.download_url"
+                                        class="flex items-start gap-2 rounded font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                    >
+                                        <AppIcon name="download" size="sm" class="mt-0.5 shrink-0" />
+                                        <span>
+                                            {{ item.filename }}
+                                            <span class="block text-xs font-normal text-csc-ink-subtle">{{ item.size }}</span>
+                                        </span>
+                                    </a>
+                                </template>
+                                <template #actions>
+                                    <AppButton size="sm" icon="check" @click="acceptOutput(item)">Accept</AppButton>
+                                    <AppButton size="sm" variant="ghost" icon="arrow-left" @click="returnOutput(item)">
+                                        Return for Revision
+                                    </AppButton>
+                                </template>
+                            </RequestQueueItem>
+                        </template>
+                    </ul>
+                </section>
+
+                <section v-if="decided.length" aria-labelledby="decided-heading" class="space-y-3">
+                    <h2 id="decided-heading" class="text-base font-semibold text-csc-blue sm:text-lg">Decided</h2>
+
+                    <ul class="divide-y divide-csc-line rounded-xl border border-csc-line bg-white shadow-sm">
+                        <li
+                            v-for="item in decided"
+                            :key="item.id"
+                            class="flex flex-col items-start gap-2 p-4 sm:flex-row sm:justify-between sm:gap-5 sm:px-5"
+                        >
+                            <div class="min-w-0 text-sm wrap-anywhere">
+                                <p class="font-semibold text-csc-ink">{{ item.title ?? item.participant }}</p>
+                                <p class="mt-0.5 text-xs text-csc-ink-subtle">
+                                    <template v-if="item.title">{{ item.participant }}, </template>{{ item.training }}, sent
+                                    {{ item.submitted_at }}
+                                </p>
+                                <p v-if="item.reason ?? item.description" class="mt-1.5 text-csc-ink-muted">
+                                    {{ item.reason ?? item.description }}
+                                </p>
+                                <p v-if="item.review_remarks" class="mt-1 text-csc-ink-muted">
+                                    <span class="font-medium text-csc-ink">Our reply:</span> {{ item.review_remarks }}
+                                </p>
+                                <a
+                                    v-if="item.download_url"
+                                    :href="item.download_url"
+                                    class="mt-1.5 inline-flex items-start gap-1.5 rounded text-xs font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                >
+                                    <AppIcon name="download" size="sm" class="shrink-0" />
+                                    {{ item.filename }} ({{ item.size }})
+                                </a>
+                            </div>
+                            <AppBadge :status="item.status" :label="item.status_label" class="shrink-0" />
+                        </li>
+                    </ul>
+                </section>
+
+                <p v-if="hiddenNotice(active)" class="text-sm text-csc-ink-subtle">{{ hiddenNotice(active) }}</p>
+            </template>
         </div>
 
         <AppPromptModal

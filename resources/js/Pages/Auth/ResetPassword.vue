@@ -50,9 +50,9 @@ const submit = () => {
         tagline="Choose a strong password, then sign in with it. Your account keeps every training, certificate, and event QR in one place."
         :benefits="['Reserve a slot in CSC programs', 'Keep every certificate in one place', 'Check in to events with a personal QR code']"
     >
-        <h2 class="text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">
+        <h1 class="text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">
             Choose a new password
-        </h2>
+        </h1>
         <p class="mt-2 text-sm text-csc-ink-muted">
             The reset link works once, so pick something you'll remember and confirm it below.
         </p>

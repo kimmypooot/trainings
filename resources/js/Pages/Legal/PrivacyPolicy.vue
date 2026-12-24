@@ -8,7 +8,7 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
 
     <LegalLayout title="Privacy Policy" updated="8 September 2026">
         <section>
-            <h2 class="mb-2 text-lg font-semibold text-csc-blue">1. Scope</h2>
+            <h2 id="section-1">1. Scope</h2>
             <p>
                 This Privacy Policy governs the Training Information System (TRAINS) operated by the Civil
                 Service Commission. It applies to all users of this site, including agency coordinators, nominated
@@ -18,8 +18,8 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
         </section>
 
         <section>
-            <h2 class="mb-2 text-lg font-semibold text-csc-blue">2. Information We Collect</h2>
-            <ul class="list-inside list-disc space-y-1 text-csc-ink-muted">
+            <h2 id="section-2">2. Information We Collect</h2>
+            <ul class="list-disc space-y-2 ps-5">
                 <li>
                     <strong>Account data:</strong> name, official email address, agency, position, role in TRAINS, and,
                     if you choose to add one, a profile photo.
@@ -61,13 +61,13 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
                 <li>
                     <strong>Technical data:</strong> session cookies, server logs, and security logs (such as sign-in
                     activity) needed to operate and protect the service. With your consent to the cookie notice on this
-                    site, we also collect anonymised usage analytics — see Section 8.
+                    site, we also collect anonymised usage analytics — see <a href="#section-8">Section 8</a>.
                 </li>
             </ul>
         </section>
 
         <section>
-            <h2 class="mb-2 text-lg font-semibold text-csc-blue">3. How We Use Information</h2>
+            <h2 id="section-3">3. How We Use Information</h2>
             <p>
                 Personal data is processed to authenticate users, process training nominations and registrations,
                 verify attendance, process payments and refunds, arrange courier delivery of a requested physical
@@ -78,7 +78,7 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
         </section>
 
         <section>
-            <h2 class="mb-2 text-lg font-semibold text-csc-blue">4. Legal Basis</h2>
+            <h2 id="section-4">4. Legal Basis</h2>
             <p>
                 Processing is carried out under the Data Privacy Act of 2012 (RA 10173), principally on the basis of the
                 Commission's mandate as a government body and, where applicable, your consent.
@@ -86,7 +86,7 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
         </section>
 
         <section>
-            <h2 class="mb-2 text-lg font-semibold text-csc-blue">5. Disclosure</h2>
+            <h2 id="section-5">5. Disclosure</h2>
             <p>
                 Data may be shared with CSC regional, field, and satellite offices and with your nominating agency for
                 the purposes described above. Where you have requested a physical receipt be couriered to you, the
@@ -98,7 +98,7 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
         </section>
 
         <section>
-            <h2 class="mb-2 text-lg font-semibold text-csc-blue">6. Retention and Security</h2>
+            <h2 id="section-6">6. Retention and Security</h2>
             <p>
                 Records are retained in line with CSC records retention policies and then securely disposed of or
                 anonymised. Access to your records — including certificates, payment proofs, and other supporting
@@ -110,7 +110,7 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
         </section>
 
         <section>
-            <h2 class="mb-2 text-lg font-semibold text-csc-blue">7. Your Rights</h2>
+            <h2 id="section-7">7. Your Rights</h2>
             <p>
                 You have the right to be informed, to access, to object, to rectify, to erase or block, to data
                 portability, to damages, and to lodge a complaint with the National Privacy Commission. To exercise any
@@ -119,7 +119,7 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
         </section>
 
         <section>
-            <h2 class="mb-2 text-lg font-semibold text-csc-blue">8. Cookies and Analytics</h2>
+            <h2 id="section-8">8. Cookies and Analytics</h2>
             <p>
                 TRAINS uses cookies that are strictly necessary to keep you signed in and to protect the site against
                 forgery — these cannot be switched off. Separately, and only once you accept the cookie notice shown on
@@ -130,19 +130,19 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
         </section>
 
         <section>
-            <h2 class="mb-2 text-lg font-semibold text-csc-blue">9. Contact</h2>
+            <h2 id="section-9">9. Contact</h2>
             <div class="rounded-lg border border-csc-line bg-csc-blue-tint p-4">
                 <p class="text-xs font-semibold tracking-wide text-csc-ink uppercase">Data Protection Officer</p>
                 <p class="mt-1 text-sm">
                     Email:
-                    <a href="mailto:dpo@csc.gov.ph" class="font-medium text-csc-blue hover:underline">dpo@csc.gov.ph</a>
+                    <a href="mailto:dpo@csc.gov.ph">dpo@csc.gov.ph</a>
                 </p>
             </div>
         </section>
 
         <p class="border-t border-csc-line pt-6 text-xs text-csc-ink-subtle">
             See also our
-            <Link href="/terms-of-service" class="font-medium text-csc-blue hover:underline">Terms of Service</Link>.
+            <Link href="/terms-of-service">Terms of Service</Link>.
         </p>
     </LegalLayout>
 </template>

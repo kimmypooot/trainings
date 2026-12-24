@@ -458,24 +458,28 @@ const contacts = computed(() =>
                         <div
                             v-for="contact in contacts"
                             :key="contact.label"
-                            class="flex items-start gap-3 rounded-lg border border-csc-line bg-csc-mist/40 p-3"
+                            class="relative rounded-lg border border-csc-line bg-csc-mist/40 py-3 pr-3 pl-14"
                         >
-                            <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-csc-blue">
-                                <AppIcon :name="contact.icon" size="sm" />
-                            </span>
-                            <div class="min-w-0">
-                                <dt class="text-xs text-csc-ink-subtle">{{ contact.label }}</dt>
-                                <dd class="mt-0.5 text-sm font-medium break-words text-csc-ink">
-                                    <a
-                                        v-if="contact.href"
-                                        :href="contact.href"
-                                        class="rounded hover:text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                    >
-                                        {{ contact.value }}
-                                    </a>
-                                    <template v-else>{{ contact.value }}</template>
-                                </dd>
-                            </div>
+                            <!-- The icon sits in the term: a dl group may hold nothing but dt and dd. -->
+                            <dt class="text-xs text-csc-ink-subtle">
+                                <span
+                                    class="absolute top-3 left-3 inline-flex size-8 items-center justify-center rounded-lg bg-white text-csc-blue"
+                                    aria-hidden="true"
+                                >
+                                    <AppIcon :name="contact.icon" size="sm" />
+                                </span>
+                                {{ contact.label }}
+                            </dt>
+                            <dd class="mt-0.5 text-sm font-medium break-words text-csc-ink">
+                                <a
+                                    v-if="contact.href"
+                                    :href="contact.href"
+                                    class="rounded text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                >
+                                    {{ contact.value }}
+                                </a>
+                                <template v-else>{{ contact.value }}</template>
+                            </dd>
                         </div>
                     </dl>
 

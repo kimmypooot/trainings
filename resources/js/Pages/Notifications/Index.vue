@@ -11,11 +11,8 @@
  *
  * It borrows the feed's vocabulary rather than inventing a second one — the
  * semantic icon tile per kind (activityTone.ts) and the day bands — so the two
- * screens read as one thing seen at two lengths. It borrows the feed's grid
- * too now, once there is more than a handful of rows: a fifty-row history at
- * full width on a desktop was a single column of white space either side of
- * it, the one screen in the app that had no filter, no tiles, and nothing to
- * break up a plain vertical scroll.
+ * screens read as one thing seen at two lengths. One
+ * card per day band with a rule between rows, like every other list in the app.
  */
 import { computed, onMounted, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
@@ -130,19 +127,6 @@ const groups = computed(() => {
 // Said only when the list is actually full. "Showing the latest 50" above six
 // rows is a caveat about a limit nobody has reached.
 const truncated = computed(() => props.notifications.length >= props.limit);
-
-/*
- * The tone map gives a background/foreground pair for the icon chip
- * (`node`), tuned to sit on a white card. The row's left accent reuses the
- * same colour rather than a second map someone has to remember to update
- * alongside the first — the `text-*` class inside `node` is already that
- * colour, so this just aims a border utility at it.
- */
-const accent = (kind) => {
-    const textClass = tone(kind).node.split(' ').find((cls) => cls.startsWith('text-'));
-
-    return textClass ? textClass.replace('text-', 'border-') : 'border-csc-line';
-};
 </script>
 
 <template>
@@ -150,25 +134,14 @@ const accent = (kind) => {
 
     <AuthenticatedLayout title="Notifications" current="notifications">
         <div class="mx-auto max-w-7xl space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex flex-wrap items-center gap-3">
-                    <p class="text-sm leading-relaxed text-csc-ink-muted">
-                        <template v-if="unread">
-                            <span class="font-semibold text-csc-ink">{{ unread }}</span>
-                            unread {{ unread === 1 ? 'notification' : 'notifications' }}.
-                        </template>
-                        <template v-else-if="notifications.length">You are up to date.</template>
-                    </p>
-
-                    <AppFilterChips
-                        v-if="notifications.length"
-                        v-model="filter"
-                        :options="filterOptions"
-                        aria-label="Filter notifications"
-                        allow-all
-                        :all-count="notifications.length"
-                    />
-                </div>
+            <div v-if="notifications.length" class="flex flex-wrap items-center justify-between gap-3">
+                <AppFilterChips
+                    v-model="filter"
+                    :options="filterOptions"
+                    aria-label="Filter notifications"
+                    allow-all
+                    :all-count="notifications.length"
+                />
 
                 <AppButton v-if="unread > 0" variant="ghost" size="sm" icon="check" @click="markAllRead">
                     Mark All as Read
@@ -176,6 +149,7 @@ const accent = (kind) => {
             </div>
 
             <AppCard v-if="!notifications.length" :padded="false">
+                <h2 class="sr-only">Your notifications</h2>
                 <AppEmptyState
                     title="No notifications"
                     description="Updates about your registrations, trainings, and certificates will appear here."
@@ -184,6 +158,7 @@ const accent = (kind) => {
             </AppCard>
 
             <AppCard v-else-if="!filtered.length" :padded="false">
+                <h2 class="sr-only">Your notifications</h2>
                 <AppEmptyState
                     title="No unread notifications"
                     description="You are caught up. Switch back to All to see your full history."
@@ -195,126 +170,109 @@ const accent = (kind) => {
                 </AppEmptyState>
             </AppCard>
 
-            <div v-else class="space-y-8">
+            <div v-else class="space-y-5">
                 <section v-for="group in groups" :key="group.label">
-                    <h2 class="mb-3 text-2xs font-semibold tracking-wider text-csc-ink-subtle uppercase">
-                        {{ group.label }}
-                    </h2>
+                    <h2 class="mb-2 text-sm font-semibold text-csc-ink-muted">{{ group.label }}</h2>
 
-                    <ul class="grid gap-3">
+                    <ul class="divide-y divide-csc-line overflow-hidden rounded-xl border border-csc-line bg-white shadow-sm">
                         <!--
-                            A dynamic tag rather than a bare card with a "View"
-                            link tucked in the corner: this is the entire
-                            row's job, so the whole card is the control, on
-                            the same convention the dashboard's feed and the
-                            header bell's popover both already use. A
-                            notification with no target — one that only ever
-                            announced something — renders as a plain,
-                            unclickable card instead of an inert link.
+                            The whole row is the control, on the same convention
+                            as the dashboard's feed and the header bell's
+                            popover. A notification with no target — one that
+                            only ever announced something — renders as a plain
+                            row instead of an inert link.
                         -->
-                        <li
-                            v-for="notification in group.entries"
-                            :key="notification.id"
-                            class="h-full"
-                        >
+                        <li v-for="notification in group.entries" :key="notification.id">
+                            <!--
+                                Both halves of the tint live in the conditional:
+                                a static background beside a conditional one is
+                                settled by the cascade, not by the template.
+                            -->
                             <component
                                 :is="notification.url ? Link : 'div'"
                                 v-bind="notification.url ? { href: notification.url } : {}"
-                                class="flex h-full items-start gap-4 rounded-xl border border-l-4 p-4 transition-colors duration-150 sm:p-5"
+                                class="group flex items-start gap-3 p-4 transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-csc-blue sm:gap-4 sm:px-5"
                                 :class="[
-                                    accent(notification.kind),
-                                    notification.read ? 'border-csc-line bg-white' : 'border-csc-blue/30 bg-info-soft',
-                                    notification.url ? 'hover:border-csc-blue/50 hover:bg-csc-blue-tint' : '',
+                                    notification.read ? 'bg-white' : 'bg-info-soft',
+                                    notification.url ? 'hover:bg-csc-blue-tint' : '',
                                 ]"
                                 @click="notification.url && markRead(notification)"
                             >
                                 <!--
                                     The same chip the dashboard feed draws, from
-                                    the same map. Decorative: the title beside
-                                    it is the content, and an unread row is
-                                    announced by the visually-hidden label at
-                                    the end of the row rather than by a colour.
-
-                                    The inset ring is what the feed does not
-                                    need. There, every card is white and each
-                                    chip's own tint is its edge; here an unread
-                                    row is itself tinted, and the two blue kinds
-                                    — `registered` on csc-blue-tint, `approved`
-                                    and `payment` on info-soft — are close
-                                    enough to that tint to dissolve into it. The
-                                    glyph stayed legible, the chip stopped
-                                    reading as a chip, and it happened only on
-                                    unread rows, which are the ones being
-                                    scanned. A ring in the chip's own colour
-                                    restores the edge without touching the tone.
+                                    the same map. The inset ring is what the feed
+                                    does not need: an unread row is itself tinted,
+                                    and the blue kinds are close enough to that
+                                    tint to dissolve into it without an edge.
                                 -->
                                 <span
-                                    class="inline-flex size-11 shrink-0 items-center justify-center rounded-lg ring-1 ring-current/10 ring-inset"
+                                    class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg ring-1 ring-current/10 ring-inset"
                                     :class="tone(notification.kind).node"
                                     aria-hidden="true"
                                 >
                                     <AppIcon :name="tone(notification.kind).icon" />
                                 </span>
 
-                                <div class="min-w-0 flex-1">
-                                    <h3 class="flex items-start gap-2 text-sm leading-5 font-semibold text-csc-blue">
-                                        <span class="min-w-0">{{ notification.title }}</span>
-                                        <!--
-                                            The unread dot sits with the title
-                                            rather than out at the row's leading
-                                            edge, where it was competing with
-                                            nothing and read as a bullet.
-                                        -->
-                                        <span
-                                            v-if="!notification.read"
-                                            class="mt-1.5 size-2 shrink-0 rounded-full bg-csc-blue"
-                                            aria-hidden="true"
-                                        />
-                                    </h3>
-
-                                    <p
-                                        v-if="notification.body"
-                                        class="mt-1 text-sm leading-relaxed text-csc-ink-muted"
-                                    >
-                                        {{ notification.body }}
-                                    </p>
-                                </div>
-
                                 <!--
-                                    Relative inside the week and absolute
-                                    beyond it, with the other form in the
-                                    tooltip — the house rule, from the same
-                                    FeedMoment that formats the dashboard.
-                                    Sits in its own column on the row's
-                                    trailing edge, centered against the row's
-                                    full height rather than stacked under the
-                                    body text.
+                                    The time goes under the text on a phone. As a
+                                    column of its own it left the message about
+                                    half the row, broken over eight lines.
                                 -->
-                                <time
-                                    v-if="notification.at"
-                                    :datetime="notification.at"
-                                    :title="notification.at_exact"
-                                    class="shrink-0 self-center text-right text-xs leading-4 whitespace-nowrap text-csc-ink-subtle"
-                                >
-                                    {{ notification.at_label }}
-                                </time>
+                                <div class="min-w-0 flex-1 sm:flex sm:items-start sm:justify-between sm:gap-6">
+                                    <div class="min-w-0">
+                                        <h3
+                                            class="flex items-start gap-2 text-sm leading-snug text-csc-blue"
+                                            :class="[
+                                                notification.read ? 'font-medium' : 'font-semibold',
+                                                notification.url ? 'group-hover:underline' : '',
+                                            ]"
+                                        >
+                                            <span class="min-w-0">{{ notification.title }}</span>
+                                            <template v-if="!notification.read">
+                                                <span
+                                                    class="mt-1.5 size-2 shrink-0 rounded-full bg-csc-blue"
+                                                    aria-hidden="true"
+                                                />
+                                                <span class="sr-only">Unread</span>
+                                            </template>
+                                        </h3>
+
+                                        <p v-if="notification.body" class="mt-1 text-sm leading-relaxed text-csc-ink-muted">
+                                            {{ notification.body }}
+                                        </p>
+                                    </div>
+
+                                    <!--
+                                        Relative inside the week and absolute
+                                        beyond it, with the other form in the
+                                        tooltip — the house rule, from the same
+                                        FeedMoment that formats the dashboard.
+                                    -->
+                                    <time
+                                        v-if="notification.at"
+                                        :datetime="notification.at"
+                                        :title="notification.at_exact"
+                                        class="mt-1.5 block shrink-0 text-xs text-csc-ink-subtle sm:mt-0.5 sm:whitespace-nowrap"
+                                    >
+                                        {{ notification.at_label }}
+                                    </time>
+                                </div>
 
                                 <AppIcon
                                     v-if="notification.url"
                                     name="chevron-right"
                                     size="sm"
-                                    class="shrink-0 self-center text-csc-ink-subtle"
+                                    class="mt-0.5 shrink-0 text-csc-ink-subtle"
                                     aria-hidden="true"
                                 />
-
-                                <span v-if="!notification.read" class="sr-only">Unread</span>
                             </component>
                         </li>
                     </ul>
                 </section>
 
+                <!-- The older unread ones are named, or the bell's count looks wrong beside this list. -->
                 <p v-if="truncated && filter === null" class="text-center text-xs text-csc-ink-subtle">
-                    Showing your {{ limit }} most recent notifications.
+                    Showing your {{ limit }} most recent notifications<template v-if="unread > unreadCount">, with {{ unread - unreadCount }} older ones still unread</template>.
                 </p>
             </div>
         </div>

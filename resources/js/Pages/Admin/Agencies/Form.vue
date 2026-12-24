@@ -1,10 +1,11 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import AppCard from '@/Components/AppCard.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppConfirmModal from '@/Components/AppConfirmModal.vue';
+import AppFormSection from '@/Components/AppFormSection.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import AppInput from '@/Components/AppInput.vue';
 import AppSelect from '@/Components/AppSelect.vue';
 
@@ -110,8 +111,16 @@ const title = computed(() => (editing.value ? `Edit ${props.agency.name}` : 'Add
     <Head :title="title" />
 
     <AuthenticatedLayout :title="title" current="admin-agencies">
-        <div class="mx-auto max-w-3xl space-y-5">
-            <p class="text-sm leading-relaxed text-csc-ink-muted">
+        <div class="mx-auto max-w-6xl space-y-5">
+            <Link
+                href="/admin/agencies"
+                class="inline-flex items-center gap-1.5 text-sm font-medium text-csc-blue hover:text-csc-blue-deep"
+            >
+                <AppIcon name="chevron-left" size="sm" />
+                Agencies
+            </Link>
+
+            <p class="max-w-3xl text-sm leading-relaxed text-csc-ink-muted">
                 <template v-if="prefillName">
                     “{{ prefillName }}” was typed in by participants who could not find it on the
                     list. Give it its proper name, sector and field office — the
@@ -129,9 +138,9 @@ const title = computed(() => (editing.value ? `Edit ${props.agency.name}` : 'Add
                 </template>
             </p>
 
-            <form @submit.prevent="submit">
-                <AppCard :title="editing ? 'Agency details' : 'New agency'">
-                    <div class="space-y-4">
+            <form class="space-y-5" @submit.prevent="submit">
+                <AppFormSection title="Name" description="How participants find the agency in the picker.">
+                    <div class="grid gap-5">
                         <AppInput
                             v-model="form.name"
                             label="Agency name"
@@ -153,13 +162,20 @@ const title = computed(() => (editing.value ? `Edit ${props.agency.name}` : 'Add
                             hint="Optional. Participants often search by acronym, so adding it makes the agency easier to find."
                         />
 
+                    </div>
+                </AppFormSection>
+
+                <AppFormSection
+                    title="Sector and field office"
+                    description="Copied onto the profile of anyone who picks this agency."
+                >
+                    <div class="grid gap-5">
                         <AppSelect
                             v-model="form.sector"
                             label="Sector"
                             :options="sectors"
                             placeholder="Select a sector…"
                             :error="form.errors.sector"
-                            hint="Filled in automatically on the profile of anyone who picks this agency."
                             required
                         />
 
@@ -188,11 +204,15 @@ const title = computed(() => (editing.value ? `Edit ${props.agency.name}` : 'Add
                             current office's lists and exports.
                         </p>
 
+                    </div>
+                </AppFormSection>
+
+                <AppFormSection title="Availability">
                         <label class="flex items-start gap-2.5 text-sm">
                             <input
                                 v-model="form.is_active"
                                 type="checkbox"
-                                class="mt-0.5 size-4 rounded border-csc-line text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                class="mt-0.5 size-4 shrink-0 rounded border-csc-line text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                             />
                             <span>
                                 <span class="font-medium text-csc-ink">Offer this agency on the profile form</span>
@@ -202,17 +222,16 @@ const title = computed(() => (editing.value ? `Edit ${props.agency.name}` : 'Add
                                 </span>
                             </span>
                         </label>
-                    </div>
+                </AppFormSection>
 
-                    <template #footer>
-                        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                            <AppButton href="/admin/agencies" variant="secondary">Cancel</AppButton>
-                            <AppButton type="submit" :loading="form.processing">
-                                {{ editing ? 'Save changes' : 'Add agency' }}
-                            </AppButton>
-                        </div>
-                    </template>
-                </AppCard>
+                <div
+                    class="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-(--z-tabbar) flex justify-end gap-3 rounded-xl border border-csc-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6 md:bottom-3"
+                >
+                    <AppButton href="/admin/agencies" variant="ghost">Cancel</AppButton>
+                    <AppButton type="submit" :loading="form.processing">
+                        {{ editing ? 'Save changes' : 'Add agency' }}
+                    </AppButton>
+                </div>
             </form>
         </div>
 

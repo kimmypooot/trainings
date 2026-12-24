@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import AppBadge from '@/Components/AppBadge.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppConfirmModal from '@/Components/AppConfirmModal.vue';
@@ -42,7 +43,11 @@ const summary = computed(() => ({
  */
 const byParticipants = computed(() =>
     [...props.offices]
-        .map((office) => ({ label: office.name, count: office.participants }))
+        // Without the words every office starts with, which on a phone were all that fitted.
+        .map((office) => ({
+            label: office.name.replace(/^CSC (Field|Satellite) Office - /, ''),
+            count: office.participants,
+        }))
         .sort((a, b) => b.count - a.count)
 );
 
@@ -155,11 +160,11 @@ const confirm = () => {
     <AuthenticatedLayout title="Field Offices" current="admin-field-offices">
         <div class="mx-auto max-w-7xl space-y-5">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p class="text-sm leading-relaxed text-csc-ink-muted">
+                <p class="max-w-3xl text-sm leading-relaxed text-csc-ink-muted">
                     Offices participants select on their profile. Deactivate rather than delete — existing
                     profiles point at these records.
                 </p>
-                        <AppButton href="/admin/field-offices/create" icon="plus">New Office</AppButton>
+                <AppButton href="/admin/field-offices/create" icon="plus">New Office</AppButton>
             </div>
 
             <!--
@@ -173,7 +178,7 @@ const confirm = () => {
                     label="Active"
                     :value="summary.active"
                     icon="check-circle"
-                    tone="success"
+                    :tone="summary.active > 0 ? 'success' : 'brand'"
                     :caption="
                         summary.offices - summary.active > 0
                             ? `${summary.offices - summary.active} deactivated`
@@ -191,7 +196,7 @@ const confirm = () => {
                 collapsible
                 remember-as="field-offices-distribution"
             >
-                <AppBarList :rows="byParticipants" label-width="14rem" />
+                <AppBarList :rows="byParticipants" label-width="min(16rem, 45%)" />
             </AppCard>
 
             <AppCard v-if="!offices.length" :padded="false">
@@ -201,76 +206,55 @@ const confirm = () => {
                     icon="building"
                 >
                     <template #action>
-                <AppButton href="/admin/field-offices/create" icon="plus">New Office</AppButton>
+                        <AppButton href="/admin/field-offices/create" icon="plus">New Office</AppButton>
                     </template>
                 </AppEmptyState>
             </AppCard>
 
             <template v-else>
-                <div class="hidden overflow-hidden rounded-xl border border-csc-line bg-white md:block">
-                    <table class="data-table w-full text-left text-sm">
-                        <thead class="border-b border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
-                            <tr>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Office</th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Jurisdiction</th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Head</th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Participants</th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Staff</th>
-                                <th scope="col" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-csc-line">
-                            <tr v-for="office in offices" :key="office.id" :class="office.is_active ? '' : 'opacity-60'">
-                                <td class="px-5 py-3.5">
-                                    <Link :href="office.view_url" class="font-medium text-csc-blue hover:underline">
-                                        {{ office.name }}
-                                    </Link>
-                                    <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                                        {{ office.code.toUpperCase() }} · {{ office.type_label }}
-                                        <span v-if="!office.is_active" class="ml-1 font-semibold text-danger">
-                                            · Inactive
-                                        </span>
-                                    </p>
-                                    <p v-if="office.email" class="mt-0.5 text-xs text-csc-ink-subtle">{{ office.email }}</p>
-                                </td>
-                                <td class="px-5 py-3.5 text-xs text-csc-ink-muted">
-                                    {{ office.jurisdiction.join(', ') || office.province }}
-                                </td>
-                                <td class="px-5 py-3.5 text-csc-ink-muted">
-                                    {{ office.head_name ?? '—' }}
-                                    <p v-if="office.head_position" class="mt-0.5 text-xs text-csc-ink-subtle">
-                                        {{ office.head_position }}
-                                    </p>
-                                </td>
-                                <td class="px-5 py-3.5 text-csc-ink-muted">{{ office.participants }}</td>
-                                <td class="px-5 py-3.5 text-csc-ink-muted">{{ office.staff }}</td>
-                                <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                    <AppRowActions :actions="actionsFor(office)" />
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <ul class="space-y-3 md:hidden">
+                <h2 class="sr-only">Offices</h2>
+                <ul class="divide-y divide-csc-line rounded-xl border border-csc-line bg-white shadow-sm">
                     <li
                         v-for="office in offices"
                         :key="office.id"
-                        class="rounded-xl border border-csc-line bg-white p-4"
-                        :class="office.is_active ? '' : 'opacity-60'"
+                        class="grid gap-3 p-4 transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl hover:bg-csc-blue-tint/40 sm:px-5 md:grid-cols-2 xl:items-center xl:gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,1fr)_7.5rem_auto]"
+                        :class="office.is_active ? '' : 'bg-csc-mist'"
                     >
-                        <p class="text-sm font-semibold text-csc-ink">{{ office.name }}</p>
-                        <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                            {{ office.code.toUpperCase() }} · {{ office.type_label }}
-                            <span v-if="!office.is_active" class="ml-1 font-semibold text-danger">· Inactive</span>
-                        </p>
-                        <p class="mt-2 text-xs text-csc-ink-muted">{{ office.head_name ?? '—' }}</p>
-                        <div class="mt-3 space-y-2 border-t border-csc-line pt-3">
-                            <p class="text-xs text-csc-ink-subtle">
-                                {{ office.participants }} participants · {{ office.staff }} staff
-                            </p>
-                            <AppRowActions :actions="actionsFor(office)" layout="card" />
+                        <div class="min-w-0 text-xs wrap-anywhere text-csc-ink-subtle">
+                            <Link :href="office.view_url" class="rounded text-sm font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue">{{ office.name }}</Link>
+                            <p class="mt-0.5">{{ office.code.toUpperCase() }}, {{ office.type_label }}</p>
+                            <p v-if="office.email" class="mt-0.5">{{ office.email }}</p>
+                            <AppBadge v-if="!office.is_active" status="cancelled" label="Inactive" class="mt-1.5" />
                         </div>
+
+                        <p class="min-w-0 text-xs leading-relaxed text-csc-ink-muted">
+                            <span class="font-medium text-csc-ink">Covers</span>
+                            {{ office.jurisdiction.join(', ') || office.province }}
+                        </p>
+
+                        <div class="min-w-0 text-xs text-csc-ink-subtle">
+                            <p class="text-sm" :class="office.head_name ? 'text-csc-ink' : ''">
+                                {{ office.head_name ?? 'No head recorded' }}
+                            </p>
+                            <p v-if="office.head_position" class="mt-0.5">{{ office.head_position }}</p>
+                        </div>
+
+                        <div class="flex gap-4 text-xs text-csc-ink-subtle xl:block">
+                            <p>
+                                <span class="text-sm font-semibold text-csc-ink tabular-nums">{{ office.participants }}</span>
+                                participant{{ office.participants === 1 ? '' : 's' }}
+                            </p>
+                            <p>
+                                <span class="text-sm font-semibold text-csc-ink tabular-nums">{{ office.staff }}</span> staff
+                            </p>
+                        </div>
+
+                        <AppRowActions :actions="actionsFor(office)" class="hidden! xl:flex!" />
+                        <AppRowActions
+                            :actions="actionsFor(office)"
+                            layout="card"
+                            class="border-t border-csc-line pt-3 md:col-span-2 xl:hidden!"
+                        />
                     </li>
                 </ul>
             </template>

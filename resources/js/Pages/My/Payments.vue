@@ -893,7 +893,7 @@ const submitPhysicalOr = () =>
 
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="ghost" @click="closeRefund">Cancel</AppButton>
-                    <AppButton type="submit" :processing="refundForm.processing">
+                    <AppButton type="submit" :loading="refundForm.processing">
                         Send request
                     </AppButton>
                 </div>
@@ -984,7 +984,7 @@ const submitPhysicalOr = () =>
 
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="ghost" @click="closePhysicalOr">Cancel</AppButton>
-                    <AppButton type="submit" icon="check" :processing="orForm.processing">
+                    <AppButton type="submit" icon="check" :loading="orForm.processing">
                         Submit request
                     </AppButton>
                 </div>

@@ -30,6 +30,10 @@ class EnsureSiteIsAvailable
         // anyway meets the notice on the other side of it.
         'login', 'login.store', 'logout',
 
+        // Arriving from the IMIS portal: the only way in for staff, who have no
+        // password. Closed, nobody signed out could switch maintenance back off.
+        'sso', 'sso.store',
+
         // IMIS signing someone out of TRAINS: a server-to-server call that has to
         // work however the site is set.
         'sso.logout',

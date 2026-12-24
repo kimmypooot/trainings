@@ -17,7 +17,7 @@ import { Head, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppAlert from '@/Components/AppAlert.vue';
 import AppButton from '@/Components/AppButton.vue';
-import AppCard from '@/Components/AppCard.vue';
+import AppFormSection from '@/Components/AppFormSection.vue';
 import AppInput from '@/Components/AppInput.vue';
 import AppSelect from '@/Components/AppSelect.vue';
 
@@ -54,7 +54,7 @@ const submit = () => form.post('/admin/office', { preserveScroll: true });
     <Head title="Office Details" />
 
     <AuthenticatedLayout title="Office Details" current="admin-office">
-        <div class="mx-auto max-w-3xl space-y-5">
+        <div class="mx-auto max-w-6xl space-y-5">
             <AppAlert tone="info" title="This is how the system introduces itself">
                 These details appear in the site footer, in every email sent from here, on the
                 maintenance notice, and on issued certificates. A certificate is created once and
@@ -62,8 +62,13 @@ const submit = () => form.post('/admin/office', { preserveScroll: true });
                 releasing any.
             </AppAlert>
 
-            <form @submit.prevent="submit">
-                <AppCard title="Name and contact">
+            <p class="text-sm text-csc-ink-subtle">
+                <template v-if="updated?.by">Last changed by {{ updated.by }} on {{ updated.at }}.</template>
+                <template v-else>Not changed yet — these are the details the system was installed with.</template>
+            </p>
+
+            <form class="space-y-5" @submit.prevent="submit">
+                <AppFormSection title="Name and contact">
                     <div class="space-y-4">
                         <AppInput
                             v-model="form.name"
@@ -111,9 +116,9 @@ const submit = () => form.post('/admin/office', { preserveScroll: true });
                             />
                         </div>
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="What this office covers" class="mt-5">
+                <AppFormSection title="What this office covers">
                     <AppSelect
                         v-model="form.psgc_region"
                         label="Region served"
@@ -129,9 +134,9 @@ const submit = () => form.post('/admin/office', { preserveScroll: true });
                         outside it may ask for their official receipt to be posted to them; those
                         inside are expected to collect it. Existing requests are unaffected.
                     </AppAlert>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Certificate numbering" class="mt-5">
+                <AppFormSection title="Certificate numbering">
                     <AppInput
                         v-model="form.certificate_prefix"
                         label="Certificate number prefix"
@@ -150,15 +155,12 @@ const submit = () => form.post('/admin/office', { preserveScroll: true });
                         leave a permanent break in the numbering, and numbers already given out
                         have to keep matching the printed copies.
                     </AppAlert>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Certificate signatory" class="mt-5">
-                    <p class="mb-4 text-sm text-csc-ink-muted">
-                        Who signs a certificate when the training itself does not name someone —
-                        set on an individual training's own form, which always wins over this.
-                        Left blank, a certificate prints "Authorized Signatory" instead of a name.
-                    </p>
-
+                <AppFormSection
+                    title="Certificate signatory"
+                    description="Who signs when the training itself does not name someone; a name on the training's own form always wins. Left blank, a certificate prints “Authorized Signatory”."
+                >
                     <div class="grid gap-4 sm:grid-cols-2">
                         <AppInput
                             v-model="form.default_signatory_name"
@@ -174,17 +176,12 @@ const submit = () => form.post('/admin/office', { preserveScroll: true });
                             :error="form.errors.default_signatory_title"
                         />
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
-                    <p v-if="updated?.by" class="text-sm text-csc-ink-subtle">
-                        Last changed by {{ updated.by }} on {{ updated.at }}.
-                    </p>
-                    <p v-else class="text-sm text-csc-ink-subtle">
-                        Not changed yet — these are the details the system was installed with.
-                    </p>
-
-                    <AppButton type="submit" icon="check" :disabled="form.processing">
+                <div
+                    class="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-(--z-tabbar) flex justify-end gap-3 rounded-xl border border-csc-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6 md:bottom-3"
+                >
+                    <AppButton type="submit" icon="check" :loading="form.processing" class="shrink-0">
                         Save office details
                     </AppButton>
                 </div>

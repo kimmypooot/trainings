@@ -160,7 +160,7 @@ watch(
             is sized against what actually sticks, and that is now the
             navigation bar alone.
         -->
-        <div class="bg-csc-blue-deep">
+        <section aria-label="Philippine government" class="bg-csc-blue-deep print:hidden">
             <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1 sm:px-6 lg:px-8">
                 <!--
                     A link, not a label. The GOVPH pattern makes the
@@ -180,7 +180,7 @@ watch(
                     Civil Service Commission
                 </p>
             </div>
-        </div>
+        </section>
 
         <header class="sticky top-0 z-(--z-header)">
             <!-- Frosted glass once content scrolls under the navigation bar -->

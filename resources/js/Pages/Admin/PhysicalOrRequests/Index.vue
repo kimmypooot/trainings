@@ -3,12 +3,12 @@ import { computed, ref, watch } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppCard from '@/Components/AppCard.vue';
-import AppBadge from '@/Components/AppBadge.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import AppInput from '@/Components/AppInput.vue';
 import AppTextarea from '@/Components/AppTextarea.vue';
-import AppStatTile from '@/Components/AppStatTile.vue';
+
+import RequestQueueItem from '@/Components/RequestQueueItem.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
 import AppFilterChips from '@/Components/AppFilterChips.vue';
 import AppModal from '@/Components/AppModal.vue';
@@ -33,7 +33,9 @@ const money = (value) =>
     });
 
 const search = ref(props.filters.search ?? '');
-const statusFilter = ref(props.filters.status ?? 'payment_verification_pending');
+// `||`, not `??`: with no filter the server sends an empty string and shows this
+// stage, and the strip used to light nothing at all on arrival.
+const statusFilter = ref(props.filters.status || 'payment_verification_pending');
 
 // `counts` drives the stage chips and counts the whole queue, so it is not
 // reloaded; `settings` and `pipeline` are reference data.
@@ -57,27 +59,10 @@ const stageChips = computed(() =>
     props.statuses.map((status) => ({ ...status, count: props.counts[status.value] ?? 0 }))
 );
 
-const openTotal = computed(() =>
-    Object.entries(props.counts)
-        .filter(([key]) => !['delivered', 'rejected'].includes(key))
-        .reduce((sum, [, value]) => sum + value, 0)
-);
+const stagesOf = (request) => {
+    const position = props.pipeline.findIndex((stage) => stage.value === request.status);
 
-// A request's position along the pipeline, or -1 for a declined one.
-const pipelinePosition = (status) => props.pipeline.findIndex((stage) => stage.value === status);
-
-const stageState = (request, index) => {
-    if (request.status === 'rejected') {
-        return 'muted';
-    }
-
-    const current = pipelinePosition(request.status);
-
-    if (index < current) {
-        return 'done';
-    }
-
-    return index === current ? 'current' : 'upcoming';
+    return props.pipeline.map((stage, index) => ({ label: stage.label, reached: index <= position }));
 };
 
 // Advancing is a confirm, declining needs a reason — same split as the refund
@@ -211,33 +196,16 @@ const submitSettings = () =>
 
     <AuthenticatedLayout title="Physical OR Requests" current="admin-physical-or">
         <div class="mx-auto max-w-7xl space-y-5">
-            <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                <AppStatTile
-                    :value="counts.payment_verification_pending ?? 0"
-                    label="Awaiting Fee Verification"
-                    icon="clock"
-                    :tone="(counts.payment_verification_pending ?? 0) > 0 ? 'warning' : 'success'"
-                />
-                <AppStatTile :value="openTotal" label="Open Requests" icon="document" />
-                <AppStatTile :value="counts.shipped ?? 0" label="In Transit" icon="arrow-forward" />
-                <AppStatTile
-                    :value="counts.delivered ?? 0"
-                    label="Delivered"
-                    icon="check-circle"
-                    tone="success"
-                />
-            </div>
-
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <AppInput
                     v-model="search"
                     label=""
                     type="search"
-                    placeholder="Find by name, OR or request code…"
+                    placeholder="Name, OR number, tracking number or request code"
                     aria-label="Find physical OR requests"
-                    class="sm:max-w-xs"
+                    class="min-w-0 sm:max-w-md sm:flex-1"
                 />
-                <AppButton size="sm" icon="settings" class="sm:ml-auto" @click="openSettings">
+                <AppButton variant="ghost" icon="settings" class="sm:ml-auto" @click="openSettings">
                     GCash &amp; delivery settings
                 </AppButton>
             </div>
@@ -255,115 +223,105 @@ const submitSettings = () =>
                  they have been redrawn.
             -->
             <div :class="filteringClass(filtering)" :aria-busy="filtering" class="space-y-5">
-                <AppCard title="Physical OR Requests" :padded="requests.data.length > 0">
+                <AppCard v-if="!requests.data.length" title="Physical OR Requests" :padded="false">
                     <AppEmptyState
-                        v-if="!requests.data.length"
-                        title="Nothing here"
-                        description="Requests filed by participants appear here, awaiting their next move."
+                        :title="search ? 'No match at this stage' : 'Nothing at this stage'"
+                        :description="
+                            search
+                                ? 'The search looks inside the stage selected above. Try another stage.'
+                                : 'Requests filed by participants appear here, awaiting their next move.'
+                        "
                         icon="document"
                     />
+                </AppCard>
 
-                    <ul v-else class="space-y-3">
-                        <li v-for="request in requests.data" :key="request.id" class="rounded-lg border border-csc-line p-4">
-                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                <div class="min-w-0">
-                                    <p class="font-semibold text-csc-ink">
-                                        {{ request.participant }}
-                                        <span class="ml-1 font-mono text-xs font-normal text-csc-ink-subtle">
-                                            {{ request.request_code }}
-                                        </span>
-                                    </p>
-                                    <p class="mt-0.5 text-sm text-csc-ink-subtle">{{ request.training }}</p>
-                                    <p class="mt-1 text-sm text-csc-ink">
-                                        OR <span class="font-mono">{{ request.or_number }}</span> ·
-                                        Courier fee ₱{{ money(request.courier_fee) }}
-                                    </p>
-                                </div>
-                                <AppBadge :status="request.status" />
-                            </div>
+                <template v-else>
+                    <h2 class="sr-only">Requests</h2>
+                    <ul class="space-y-4">
+                        <RequestQueueItem
+                            v-for="request in requests.data"
+                            :key="request.id"
+                            :title="request.participant"
+                            :subtitle="request.training"
+                            :status="request.status"
+                            :status-label="request.status_label"
+                            :stages="request.status === 'rejected' ? null : stagesOf(request)"
+                        >
+                            <template #meta>
+                                <span class="font-mono">{{ request.request_code }}</span>, sent {{ request.submitted_at }}
+                            </template>
 
-                            <p v-if="request.notes" class="mt-2 text-sm text-csc-ink-muted">{{ request.notes }}</p>
-                            <p v-if="request.rejection_reason" class="mt-2 text-sm text-danger">
-                                Declined: {{ request.rejection_reason }}
+                            <p v-if="request.notes" class="mt-4 text-sm leading-relaxed whitespace-pre-line text-csc-ink">
+                                {{ request.notes }}
                             </p>
 
-                            <ol v-if="request.status !== 'rejected'" class="mt-4 flex flex-wrap items-center gap-1.5" aria-label="Physical OR pipeline">
-                                <li v-for="(stage, index) in pipeline" :key="stage.value" class="flex items-center gap-1.5">
-                                    <span
-                                        class="size-2.5 rounded-full"
-                                        :class="{
-                                            'bg-success': stageState(request, index) === 'done',
-                                            'bg-csc-blue': stageState(request, index) === 'current',
-                                            'bg-csc-line': stageState(request, index) === 'upcoming',
-                                        }"
-                                    ></span>
-                                    <span
-                                        class="text-xs"
-                                        :class="stageState(request, index) === 'upcoming' ? 'text-csc-ink-subtle' : 'font-medium text-csc-ink'"
+                            <p v-if="request.status === 'rejected'" class="mt-4 rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger">
+                                Declined<template v-if="request.rejection_reason">: {{ request.rejection_reason }}</template>
+                            </p>
+
+                            <template #after>
+                                <details v-if="request.trail.length > 1" class="mt-4">
+                                    <summary
+                                        class="w-fit cursor-pointer rounded py-1 text-xs font-medium text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                                     >
-                                        {{ stage.label }}
-                                    </span>
-                                    <span v-if="index < pipeline.length - 1" class="h-px w-4 bg-csc-line"></span>
-                                </li>
-                            </ol>
-                            <p v-else class="mt-3 text-xs font-semibold uppercase tracking-wide text-danger">Declined</p>
+                                        History ({{ request.trail.length }})
+                                    </summary>
+                                    <ol class="mt-2 space-y-1.5 border-l-2 border-csc-line pl-3">
+                                        <li v-for="(entry, index) in request.trail" :key="index" class="text-xs">
+                                            <span class="font-medium text-csc-ink">{{ entry.to }}</span>
+                                            <span class="text-csc-ink-subtle"> · {{ entry.actor }} · {{ entry.at }}</span>
+                                            <p v-if="entry.notes" class="text-csc-ink-muted">{{ entry.notes }}</p>
+                                        </li>
+                                    </ol>
+                                </details>
+                            </template>
 
-                            <div v-if="request.courier_name" class="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                                <p class="flex gap-2">
-                                    <span class="text-csc-ink-subtle">Courier</span>
-                                    <span class="text-csc-ink">{{ request.courier_name }}</span>
-                                </p>
-                                <p class="flex gap-2">
-                                    <span class="text-csc-ink-subtle">Tracking</span>
-                                    <span class="font-mono text-csc-ink">{{ request.tracking_number || '—' }}</span>
-                                </p>
-                                <p v-if="request.verified_by" class="flex gap-2">
-                                    <span class="text-csc-ink-subtle">Fee verified by</span>
-                                    <span class="text-csc-ink">{{ request.verified_by }}</span>
-                                </p>
-                            </div>
-
-                            <details v-if="request.trail.length > 1" class="mt-3">
-                                <summary
-                                    class="cursor-pointer rounded text-xs font-medium text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                >
-                                    History ({{ request.trail.length }})
-                                </summary>
-                                <ol class="mt-2 space-y-1.5 border-l-2 border-csc-line pl-3">
-                                    <li v-for="(entry, index) in request.trail" :key="index" class="text-xs">
-                                        <span class="font-medium text-csc-ink">{{ entry.to }}</span>
-                                        <span class="text-csc-ink-subtle"> · {{ entry.actor }} · {{ entry.at }}</span>
-                                        <p v-if="entry.notes" class="text-csc-ink-muted">{{ entry.notes }}</p>
-                                    </li>
-                                </ol>
-                            </details>
-
-                            <div v-if="request.can_act" class="mt-4 flex flex-wrap gap-2">
+                            <!-- What the officer checks the parcel against, then the next move. -->
+                            <template #aside>
+                                <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-1">
+                                    <div>
+                                        <dt class="text-xs text-csc-ink-subtle">OR number</dt>
+                                        <dd class="mt-0.5 font-mono font-medium text-csc-ink">{{ request.or_number || '—' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-csc-ink-subtle">Courier fee</dt>
+                                        <dd class="mt-0.5 font-medium text-csc-ink">₱{{ money(request.courier_fee) }}</dd>
+                                    </div>
+                                    <div v-if="request.verified_by">
+                                        <dt class="text-xs text-csc-ink-subtle">Fee verified by</dt>
+                                        <dd class="mt-0.5 text-csc-ink">{{ request.verified_by }}</dd>
+                                    </div>
+                                    <div v-if="request.courier_name">
+                                        <dt class="text-xs text-csc-ink-subtle">Courier</dt>
+                                        <dd class="mt-0.5 text-csc-ink">{{ request.courier_name }}</dd>
+                                    </div>
+                                    <div v-if="request.courier_name">
+                                        <dt class="text-xs text-csc-ink-subtle">Tracking number</dt>
+                                        <dd class="mt-0.5 font-mono text-csc-ink">{{ request.tracking_number || '—' }}</dd>
+                                    </div>
+                                </dl>
                                 <a
-                                    v-if="request.proof_url"
+                                    v-if="request.can_act && request.proof_url"
                                     :href="request.proof_url"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    class="inline-flex items-center gap-1.5 rounded text-xs font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                    class="inline-flex w-fit items-center gap-1.5 rounded font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                                 >
                                     <AppIcon name="eye" size="sm" />
-                                    Fee proof
+                                    View fee proof
                                 </a>
-                                <AppButton
-                                    v-if="request.next_stage"
-                                    size="sm"
-                                    icon="check"
-                                    @click="advanceRequest(request)"
-                                >
+                            </template>
+                            <template v-if="request.can_act" #actions>
+                                <AppButton v-if="request.next_stage" size="sm" icon="check" @click="advanceRequest(request)">
                                     {{ request.next_stage.value === 'shipped' ? 'Ship' : `Move to ${request.next_stage.label}` }}
                                 </AppButton>
                                 <AppButton size="sm" variant="ghost" icon="close" @click="rejectRequest(request)">
                                     Decline
                                 </AppButton>
-                            </div>
-                        </li>
+                            </template>
+                        </RequestQueueItem>
                     </ul>
-                </AppCard>
+                </template>
 
                 <AppPagination :pagination="requests" label="physical OR requests" class="pt-1" />
             </div>
@@ -420,7 +378,7 @@ const submitSettings = () =>
 
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="ghost" @click="shipping = null">Cancel</AppButton>
-                    <AppButton type="submit" icon="check" :processing="shipForm.processing">
+                    <AppButton type="submit" icon="check" :loading="shipForm.processing">
                         Mark shipped
                     </AppButton>
                 </div>
@@ -465,7 +423,7 @@ const submitSettings = () =>
 
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="ghost" @click="editingSettings = false">Cancel</AppButton>
-                    <AppButton type="submit" icon="check" :processing="settingsForm.processing">
+                    <AppButton type="submit" icon="check" :loading="settingsForm.processing">
                         Save settings
                     </AppButton>
                 </div>

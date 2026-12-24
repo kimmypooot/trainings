@@ -1,39 +1,41 @@
 <script setup>
 import { computed } from 'vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import AppCard from '@/Components/AppCard.vue';
+
 import AppAlert from '@/Components/AppAlert.vue';
 import AppButton from '@/Components/AppButton.vue';
+import AppFormSection from '@/Components/AppFormSection.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import AppInput from '@/Components/AppInput.vue';
 import AppSelect from '@/Components/AppSelect.vue';
 import AppTextarea from '@/Components/AppTextarea.vue';
 
 const props = defineProps({
-    office: { type: Object, default: null },
+    fieldOffice: { type: Object, default: null },
     types: { type: Array, required: true },
 });
 
-const isEdit = computed(() => props.office !== null);
+const isEdit = computed(() => props.fieldOffice !== null);
 
 const form = useForm({
-    code: props.office?.code ?? '',
-    name: props.office?.name ?? '',
-    type: props.office?.type ?? 'field_office',
-    province: props.office?.province ?? '',
-    jurisdiction: props.office?.jurisdiction ?? '',
-    address: props.office?.address ?? '',
-    contact_number: props.office?.contact_number ?? '',
-    email: props.office?.email ?? '',
-    head_name: props.office?.head_name ?? '',
-    head_position: props.office?.head_position ?? '',
-    is_active: props.office?.is_active ?? true,
-    remarks: props.office?.remarks ?? '',
+    code: props.fieldOffice?.code ?? '',
+    name: props.fieldOffice?.name ?? '',
+    type: props.fieldOffice?.type ?? 'field_office',
+    province: props.fieldOffice?.province ?? '',
+    jurisdiction: props.fieldOffice?.jurisdiction ?? '',
+    address: props.fieldOffice?.address ?? '',
+    contact_number: props.fieldOffice?.contact_number ?? '',
+    email: props.fieldOffice?.email ?? '',
+    head_name: props.fieldOffice?.head_name ?? '',
+    head_position: props.fieldOffice?.head_position ?? '',
+    is_active: props.fieldOffice?.is_active ?? true,
+    remarks: props.fieldOffice?.remarks ?? '',
 });
 
 const submit = () => {
     if (isEdit.value) {
-        form.put(`/admin/field-offices/${props.office.id}`);
+        form.put(`/admin/field-offices/${props.fieldOffice.id}`);
 
         return;
     }
@@ -49,13 +51,21 @@ const submit = () => {
         :title="isEdit ? 'Edit Field Office' : 'New Field Office'"
         current="admin-field-offices"
     >
-        <div class="mx-auto max-w-4xl space-y-5">
+        <div class="mx-auto max-w-6xl space-y-5">
+            <Link
+                href="/admin/field-offices"
+                class="inline-flex items-center gap-1.5 text-sm font-medium text-csc-blue hover:text-csc-blue-deep"
+            >
+                <AppIcon name="chevron-left" size="sm" />
+                Field Offices
+            </Link>
+
             <AppAlert v-if="Object.keys(form.errors).length" tone="danger">
                 Please review the highlighted fields below.
             </AppAlert>
 
             <form class="space-y-5" novalidate @submit.prevent="submit">
-                <AppCard title="Office Details">
+                <AppFormSection title="Office Details">
                     <div class="grid gap-5 sm:grid-cols-2">
                         <AppInput
                             v-model="form.code"
@@ -89,9 +99,9 @@ const submit = () => {
                             :error="form.errors.jurisdiction"
                         />
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Contact">
+                <AppFormSection title="Contact">
                     <div class="grid gap-5 sm:grid-cols-2">
                         <AppInput v-model="form.email" label="Email" type="email" :error="form.errors.email" />
                         <AppInput
@@ -109,9 +119,9 @@ const submit = () => {
                             :error="form.errors.head_position"
                         />
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Status">
+                <AppFormSection title="Status">
                     <label class="flex items-start gap-3 text-sm text-csc-ink">
                         <input
                             v-model="form.is_active"
@@ -123,9 +133,9 @@ const submit = () => {
                             on existing records but cannot be newly chosen.
                         </span>
                     </label>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Remarks">
+                <AppFormSection title="Remarks">
                     <AppTextarea
                         v-model="form.remarks"
                         label="Remarks"
@@ -133,11 +143,13 @@ const submit = () => {
                         :error="form.errors.remarks"
                         maxlength="1000"
                     />
-                </AppCard>
+                </AppFormSection>
 
-                <div class="flex flex-col gap-3 sm:flex-row sm:justify-end">
-                    <AppButton href="/admin/field-offices" variant="ghost" size="lg">Cancel</AppButton>
-                    <AppButton type="submit" size="lg" :loading="form.processing" icon="check">
+                <div
+                    class="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-(--z-tabbar) flex justify-end gap-3 rounded-xl border border-csc-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6 md:bottom-3"
+                >
+                    <AppButton href="/admin/field-offices" variant="ghost">Cancel</AppButton>
+                    <AppButton type="submit" :loading="form.processing" icon="check">
                         {{ isEdit ? 'Save Changes' : 'Add Office' }}
                     </AppButton>
                 </div>

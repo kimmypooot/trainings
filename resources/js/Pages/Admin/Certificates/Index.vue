@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import AppBadge from '@/Components/AppBadge.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppAlert from '@/Components/AppAlert.vue';
 import AppButton from '@/Components/AppButton.vue';
@@ -51,6 +52,17 @@ const { filtering } = useFilters({
         year: year.value || undefined,
     }),
 });
+
+const filtered = computed(() => Boolean(search.value || training.value || emailed.value || year.value));
+
+const clearFilters = () => {
+    for (const filter of [search, training, emailed, year]) filter.value = '';
+};
+
+// The tile narrows the list to the certificates it counts; pressing it again lets go.
+const toggleNotEmailed = () => {
+    emailed.value = emailed.value === '0' ? '' : '0';
+};
 
 const { downloading, start } = useDownload();
 
@@ -147,7 +159,7 @@ const actionsFor = (certificate) => [
                 Showing certificates for participants of <strong>{{ scopedTo }}</strong> only.
             </AppAlert>
 
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <AppStatTile label="Issued" :value="stats.total" icon="certificate" />
                 <AppStatTile label="Issued This Year" :value="stats.this_year" icon="calendar" />
                 <!--
@@ -161,6 +173,10 @@ const actionsFor = (certificate) => [
                     icon="envelope"
                     :tone="stats.not_emailed > 0 ? 'warning' : 'success'"
                     :caption="stats.not_emailed > 0 ? 'Waiting to be sent' : 'Every certificate delivered'"
+                    action
+                    :aria-pressed="emailed === '0'"
+                    :class="emailed === '0' ? 'border-csc-blue! ring-1 ring-csc-blue' : ''"
+                    @click="toggleNotEmailed"
                 />
                 <AppStatTile
                     label="Public Verifications"
@@ -170,50 +186,55 @@ const actionsFor = (certificate) => [
                 />
             </div>
 
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-                <AppInput
-                    v-model="search"
-                    label=""
-                    type="search"
-                    placeholder="Search by number, participant, or training…"
-                    aria-label="Search certificates"
-                    class="xl:col-span-2"
-                />
-                <AppSelect
-                    v-model="training"
-                    label=""
-                    aria-label="Filter by training"
-                    placeholder="All trainings"
-                    :options="trainings"
-                />
-                <AppSelect
-                    v-model="emailed"
-                    label=""
-                    aria-label="Filter by delivery"
-                    placeholder="Emailed or not"
-                    :options="[{ value: '1', label: 'Emailed' }, { value: '0', label: 'Not yet emailed' }]"
-                />
-                <AppSelect
-                    v-model="year"
-                    label=""
-                    aria-label="Filter by issue year"
-                    placeholder="All years"
-                    :options="years"
-                />
-            </div>
-
-            <div class="flex justify-end">
-                <AppButton
-                    :href="exportUrl"
-                    external
-                    variant="ghost"
-                    icon="download"
-                    class="shrink-0"
-                    :loading="downloading === exportUrl"
-                    @click.prevent="start(exportUrl)"
-                >
-                    Export
-                </AppButton>
+            <div class="space-y-3 rounded-xl border border-csc-line bg-white p-4 shadow-sm sm:p-5">
+                <div class="flex flex-col gap-3 sm:flex-row">
+                    <AppInput
+                        v-model="search"
+                        label=""
+                        type="search"
+                        placeholder="Search by number, participant, or training…"
+                        aria-label="Search certificates"
+                        class="min-w-0 flex-1"
+                    />
+                    <div class="flex gap-2">
+                        <AppButton v-if="filtered" variant="ghost" icon="close" @click="clearFilters">
+                            Clear filters
+                        </AppButton>
+                        <AppButton
+                            :href="exportUrl"
+                            external
+                            variant="ghost"
+                            icon="download"
+                            :loading="downloading === exportUrl"
+                            @click.prevent="start(exportUrl)"
+                        >
+                            Export
+                        </AppButton>
+                    </div>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-3">
+                    <AppSelect
+                        v-model="training"
+                        label=""
+                        aria-label="Filter by training"
+                        placeholder="All trainings"
+                        :options="trainings"
+                    />
+                    <AppSelect
+                        v-model="emailed"
+                        label=""
+                        aria-label="Filter by delivery"
+                        placeholder="Emailed or not"
+                        :options="[{ value: '1', label: 'Emailed' }, { value: '0', label: 'Not yet emailed' }]"
+                    />
+                    <AppSelect
+                        v-model="year"
+                        label=""
+                        aria-label="Filter by issue year"
+                        placeholder="All years"
+                        :options="years"
+                    />
+                </div>
             </div>
 
             <!--
@@ -223,92 +244,82 @@ const actionsFor = (certificate) => [
                  they have been redrawn.
             -->
             <div :class="filteringClass(filtering)" :aria-busy="filtering" class="space-y-5">
+                <h2 class="sr-only">Certificates</h2>
+
                 <AppCard v-if="!certificates.data.length" :padded="false">
                     <AppEmptyState
-                        title="No certificates found"
-                        description="Certificates appear here once they are issued from a training's roster."
+                        :title="filtered ? 'No certificates match' : 'No certificates issued yet'"
+                        :description="
+                            filtered
+                                ? 'Clear the filters to see the whole register.'
+                                : 'Certificates appear here once they are issued from a training\'s roster.'
+                        "
                         icon="certificate"
-                    />
+                    >
+                        <template v-if="filtered" #action>
+                            <AppButton variant="ghost" size="sm" @click="clearFilters">Clear filters</AppButton>
+                        </template>
+                    </AppEmptyState>
                 </AppCard>
 
                 <template v-else>
-                    <div class="hidden overflow-x-auto rounded-xl border border-csc-line bg-white lg:block">
-                        <table class="data-table w-full text-left text-sm">
-                            <thead class="border-b border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
-                                <tr>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Certificate</th>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Participant</th>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Training</th>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Delivery</th>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Activity</th>
-                                    <th scope="col" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-csc-line">
-                                <tr v-for="certificate in certificates.data" :key="certificate.id">
-                                    <td class="px-5 py-3.5">
-                                        <Link
-                                            :href="`/admin/certificates/${certificate.id}`"
-                                            class="font-mono text-xs font-semibold text-csc-blue hover:underline"
-                                        >
-                                            {{ certificate.number }}
-                                        </Link>
-                                        <p class="mt-0.5 text-xs text-csc-ink-subtle">Issued {{ certificate.issued_at }}</p>
-                                        <p v-if="certificate.revoked" class="mt-0.5 text-xs font-semibold text-danger">Revoked</p>
-                                    </td>
-                                    <td class="px-5 py-3.5">
-                                        <p class="font-medium text-csc-ink">{{ certificate.participant }}</p>
-                                        <p class="mt-0.5 text-xs text-csc-ink-subtle">{{ certificate.email }}</p>
-                                    </td>
-                                    <td class="px-5 py-3.5 text-csc-ink-muted">{{ certificate.training }}</td>
-                                    <td class="px-5 py-3.5 text-xs">
-                                        <span v-if="certificate.email_sent_at" class="text-csc-ink-muted">
-                                            Emailed {{ certificate.email_sent_at }}
-                                        </span>
-                                        <span v-else class="font-medium text-warning">Not yet emailed</span>
-                                    </td>
-                                    <td class="px-5 py-3.5 text-xs text-csc-ink-muted">
-                                        {{ certificate.verifications }} verification{{
-                                            certificate.verifications === 1 ? '' : 's'
-                                        }}
-                                        <p class="mt-0.5 text-csc-ink-subtle">{{ certificate.downloads }} download(s)</p>
-                                        <p v-if="certificate.last_verified_at" class="mt-0.5 text-csc-ink-subtle">
-                                            Last {{ certificate.last_verified_at }}
-                                        </p>
-                                    </td>
-                                    <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                        <AppRowActions :actions="actionsFor(certificate)" />
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <ul class="space-y-3 lg:hidden">
+                    <!--
+                        One list at every width, the actions excepted: icons with
+                        tooltips where there is a pointer, labelled buttons where
+                        there is not, from the same array.
+                    -->
+                    <ul class="divide-y divide-csc-line rounded-xl border border-csc-line bg-white shadow-sm">
                         <li
                             v-for="certificate in certificates.data"
                             :key="certificate.id"
-                            class="rounded-xl border border-csc-line bg-white p-4"
+                            class="grid gap-3 p-4 transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl hover:bg-csc-blue-tint/40 sm:px-5 md:grid-cols-2 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] xl:items-center xl:gap-5"
+                            :class="certificate.revoked ? 'bg-csc-mist' : ''"
                         >
-                            <Link
-                                :href="`/admin/certificates/${certificate.id}`"
-                                class="font-mono text-xs font-semibold text-csc-blue"
-                            >
-                                {{ certificate.number }}
-                            </Link>
-                            <p class="mt-1 text-sm font-medium text-csc-ink">{{ certificate.participant }}</p>
-                            <p class="mt-0.5 text-xs text-csc-ink-subtle">{{ certificate.training }}</p>
-                            <p class="mt-2 text-xs text-csc-ink-subtle">
-                                Issued {{ certificate.issued_at }} ·
-                                {{ certificate.verifications }} verification(s)
-                            </p>
-                            <p v-if="!certificate.email_sent_at" class="mt-1 text-xs font-medium text-warning">
-                                Not yet emailed
-                            </p>
-
-                            <div class="mt-3 border-t border-csc-line pt-3">
-                                <AppRowActions :actions="actionsFor(certificate)" layout="card" />
+                            <div class="min-w-0 text-xs wrap-anywhere">
+                                <Link
+                                    :href="`/admin/certificates/${certificate.id}`"
+                                    class="rounded text-sm font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                >
+                                    {{ certificate.participant }}
+                                </Link>
+                                <p class="mt-0.5 text-csc-ink-subtle">{{ certificate.email }}</p>
+                                <!-- Emailed and valid is nearly every row, so only the exceptions are flagged. -->
+                                <div
+                                    v-if="certificate.revoked || !certificate.email_sent_at"
+                                    class="mt-1.5 flex flex-wrap gap-1.5"
+                                >
+                                    <AppBadge v-if="certificate.revoked" status="cancelled" label="Revoked" />
+                                    <AppBadge v-if="!certificate.email_sent_at" status="pending" label="Not yet emailed" />
+                                </div>
                             </div>
+
+                            <div class="min-w-0 text-xs wrap-anywhere text-csc-ink-subtle">
+                                <p class="text-sm text-csc-ink">{{ certificate.training }}</p>
+                                <p class="mt-0.5">
+                                    <span class="font-mono text-csc-ink-muted">{{ certificate.number }}</span>, issued
+                                    {{ certificate.issued_at }}
+                                </p>
+                                <p v-if="certificate.email_sent_at" class="mt-0.5">Emailed {{ certificate.email_sent_at }}</p>
+                            </div>
+
+                            <div class="min-w-0 text-xs text-csc-ink-subtle">
+                                <p>
+                                    <span class="text-sm font-semibold text-csc-ink tabular-nums">{{ certificate.verifications }}</span>
+                                    verification{{ certificate.verifications === 1 ? '' : 's' }}<template v-if="certificate.last_verified_at">, last
+                                    {{ certificate.last_verified_at }}</template>
+                                </p>
+                                <p class="mt-0.5">
+                                    <span class="text-sm font-semibold text-csc-ink tabular-nums">{{ certificate.downloads }}</span>
+                                    download{{ certificate.downloads === 1 ? '' : 's' }}
+                                </p>
+                            </div>
+
+                            <AppRowActions :actions="actionsFor(certificate)" class="hidden! xl:flex!" />
+                            <AppRowActions
+                                :actions="actionsFor(certificate)"
+                                layout="card"
+                                class="border-t border-csc-line pt-3 md:col-span-2 xl:hidden!"
+                            />
                         </li>
                     </ul>
 

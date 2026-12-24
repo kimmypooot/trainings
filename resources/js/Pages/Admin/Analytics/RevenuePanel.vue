@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppButton from '@/Components/AppButton.vue';
-import AppStatTile from '@/Components/AppStatTile.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import AppTrendChart from '@/Components/AppTrendChart.vue';
 import { formatMoney, formatMoneyCompact } from '@/charts';
 import { useDownload } from '@/useDownload';
@@ -14,10 +14,9 @@ import { useDownload } from '@/useDownload';
  * so it is counted apart. The PRIME-HRM discount gets its own line — the whole
  * point of the report is that assessed and collected never blur.
  *
- * The four headline figures are tiles rather than a chart on purpose: they are
- * four different quantities on one scale, and a bar chart of them would invite
- * a comparison ("collected is two thirds of assessed") that the discount and
- * the promissory line already explain properly in words.
+ * The money is a short statement rather than a chart or a row of tiles: the
+ * fees assessed, less the discount, is what was collected, and written as a sum
+ * it can be checked. The three figures beside it are outside that sum.
  */
 const props = defineProps({
     revenue: { type: Object, required: true },
@@ -33,6 +32,33 @@ const props = defineProps({
 const { downloading, start } = useDownload();
 
 const money = formatMoney;
+
+// Not part of the sum. Each takes its tone only when there is something to act on.
+const outside = computed(() => {
+    const { promissory = 0, promissory_count = 0, pending_count = 0, rejected_count = 0 } = props.revenue;
+    const flag = (on, tone, icon) => (on ? { tone, icon } : { tone: 'text-csc-ink', icon: null });
+
+    return [
+        {
+            label: 'On promissory note',
+            note: promissory_count ? `${promissory_count} outstanding, no money yet` : 'None outstanding',
+            value: money(promissory),
+            ...flag(promissory_count > 0, 'text-warning', 'clock'),
+        },
+        {
+            label: 'Awaiting verification',
+            note: 'Claims, not yet money',
+            value: pending_count,
+            ...flag(pending_count > 0, 'text-warning', 'clock'),
+        },
+        {
+            label: 'Rejected',
+            note: 'Sent back to the participant',
+            value: rejected_count,
+            ...flag(rejected_count > 0, 'text-danger', 'close'),
+        },
+    ];
+});
 
 const trendRows = computed(() =>
     (props.trend ?? []).map((row) => ({ label: row.label, value: row.collected }))
@@ -58,50 +84,45 @@ const trendRows = computed(() =>
             </AppButton>
         </template>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <AppStatTile
-                label="Assessed"
-                :value="money(revenue.gross ?? 0)"
-                caption="What the fees came to"
-                icon="document"
-                tone="brand"
-            />
-            <AppStatTile
-                label="PRIME-HRM Discount"
-                :value="`− ${money(revenue.discount ?? 0)}`"
-                caption="Granted, not collected"
-                icon="tag"
-                tone="warning"
-            />
-            <AppStatTile
-                label="Collected"
-                :value="money(revenue.collected ?? 0)"
-                caption="Money that arrived"
-                icon="card"
-                tone="success"
-            />
-            <AppStatTile
-                label="On Promissory Note"
-                :value="money(revenue.promissory ?? 0)"
-                :caption="
-                    revenue.promissory_count
-                        ? `${revenue.promissory_count} outstanding`
-                        : 'Verified, but no money yet'
-                "
-                icon="clock"
-                tone="warning"
-            />
-        </div>
+        <div class="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-8">
+            <dl class="rounded-xl bg-csc-blue-tint/50 p-4 text-sm sm:p-5">
+                <div class="flex items-baseline justify-between gap-4 pb-3">
+                    <dt class="text-csc-ink-muted">Assessed</dt>
+                    <dd class="font-semibold text-csc-ink tabular-nums">{{ money(revenue.gross ?? 0) }}</dd>
+                </div>
+                <div class="flex items-baseline justify-between gap-4 pb-3">
+                    <dt class="text-csc-ink-muted">Less PRIME-HRM discount</dt>
+                    <dd class="font-semibold text-csc-ink tabular-nums">− {{ money(revenue.discount ?? 0) }}</dd>
+                </div>
+                <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t-2 border-csc-blue/20 pt-3">
+                    <dt class="font-semibold text-csc-ink">
+                        Collected
+                        <span class="block text-xs font-normal text-csc-ink-subtle">Money that arrived</span>
+                    </dt>
+                    <dd
+                        class="text-2xl font-bold tabular-nums sm:text-3xl"
+                        :class="revenue.collected > 0 ? 'text-success' : 'text-csc-ink'"
+                    >
+                        {{ money(revenue.collected ?? 0) }}
+                    </dd>
+                </div>
+            </dl>
 
-        <div class="mt-4 grid grid-cols-2 gap-4 border-t border-csc-line pt-4 sm:grid-cols-4">
-            <div>
-                <p class="text-xs text-csc-ink-subtle">Awaiting verification</p>
-                <p class="mt-0.5 text-lg font-semibold text-warning">{{ revenue.pending_count }}</p>
-            </div>
-            <div>
-                <p class="text-xs text-csc-ink-subtle">Rejected</p>
-                <p class="mt-0.5 text-lg font-semibold text-danger">{{ revenue.rejected_count }}</p>
-            </div>
+            <dl class="divide-y divide-csc-line text-sm">
+                <div v-for="line in outside" :key="line.label" class="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                    <dt class="text-csc-ink-muted">
+                        {{ line.label }}
+                        <span class="block text-xs text-csc-ink-subtle">{{ line.note }}</span>
+                    </dt>
+                    <dd
+                        class="flex items-center gap-1.5 text-base font-semibold whitespace-nowrap tabular-nums"
+                        :class="line.tone"
+                    >
+                        <AppIcon v-if="line.icon" :name="line.icon" size="sm" class="shrink-0" />
+                        {{ line.value }}
+                    </dd>
+                </div>
+            </dl>
         </div>
 
         <!--
@@ -111,7 +132,8 @@ const trendRows = computed(() =>
             and this answers "what does the year look like", which is the
             question an annual report is actually asked.
         -->
-        <div v-if="trendRows.length" class="mt-5 border-t border-csc-line pt-5">
+        <!-- One month is one dot, and the statement above has already given its figure. -->
+        <div v-if="trendRows.length > 1" class="mt-5 border-t border-csc-line pt-5">
             <p class="mb-3 text-sm font-semibold text-csc-ink">Collected by month</p>
             <AppTrendChart
                 :rows="trendRows"
@@ -126,30 +148,24 @@ const trendRows = computed(() =>
         <!-- Which participants, by name — the question the office asks. -->
         <div v-if="revenue.discounted?.length" class="mt-5 border-t border-csc-line pt-4">
             <p class="text-xs font-semibold text-csc-ink">
-                PRIME-HRM discount granted to {{ revenue.discounted_count }} participant(s)
+                PRIME-HRM discount granted to {{ revenue.discounted_count }} participant{{ revenue.discounted_count === 1 ? '' : 's' }}
             </p>
-            <div class="mt-2 overflow-x-auto">
-                <table class="data-table w-full text-left text-sm">
-                    <thead class="border-b border-csc-line text-xs uppercase">
-                        <tr>
-                            <th scope="col" class="py-2 pr-4 font-semibold text-csc-ink-muted">Participant</th>
-                            <th scope="col" class="py-2 pr-4 font-semibold text-csc-ink-muted">OR No.</th>
-                            <th scope="col" class="py-2 pr-4 text-right font-semibold text-csc-ink-muted">Full Fee</th>
-                            <th scope="col" class="py-2 pr-4 text-right font-semibold text-csc-ink-muted">Discount</th>
-                            <th scope="col" class="py-2 text-right font-semibold text-csc-ink-muted">Paid</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-csc-line">
-                        <tr v-for="row in revenue.discounted" :key="row.id">
-                            <td class="py-2.5 pr-4 text-csc-ink-muted">{{ row.participant }}</td>
-                            <td class="py-2.5 pr-4 font-mono text-xs text-csc-ink-subtle">{{ row.or_number ?? '—' }}</td>
-                            <td class="py-2.5 pr-4 text-right text-csc-ink-muted tabular-nums">{{ money(row.gross) }}</td>
-                            <td class="py-2.5 pr-4 text-right font-medium text-warning tabular-nums">− {{ money(row.discount) }}</td>
-                            <td class="py-2.5 text-right font-medium text-csc-ink tabular-nums">{{ money(row.net) }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <ul class="mt-2 divide-y divide-csc-line text-sm">
+                <li
+                    v-for="row in revenue.discounted"
+                    :key="row.id"
+                    class="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
+                >
+                    <p class="min-w-0 text-csc-ink">
+                        {{ row.participant }}
+                        <span class="block font-mono text-xs text-csc-ink-subtle">OR {{ row.or_number ?? '—' }}</span>
+                    </p>
+                    <p class="shrink-0 text-csc-ink-muted tabular-nums sm:text-right">
+                        {{ money(row.gross) }} − {{ money(row.discount) }} =
+                        <span class="font-semibold text-csc-ink">{{ money(row.net) }}</span>
+                    </p>
+                </li>
+            </ul>
         </div>
     </AppCard>
 </template>

@@ -3,7 +3,9 @@ import { computed, ref } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppCard from '@/Components/AppCard.vue';
-import AppBadge from '@/Components/AppBadge.vue';
+import AppDateTile from '@/Components/AppDateTile.vue';
+import AppIcon from '@/Components/AppIcon.vue';
+import RequestQueueItem from '@/Components/RequestQueueItem.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppFileField from '@/Components/AppFileField.vue';
 import AppInput from '@/Components/AppInput.vue';
@@ -13,6 +15,7 @@ import AppEmptyState from '@/Components/AppEmptyState.vue';
 import AppFilterChips from '@/Components/AppFilterChips.vue';
 import AppPagination from '@/Components/AppPagination.vue';
 import { useFilters, filteringClass } from '@/useFilters';
+import { dateParts, formatDateRange } from '@/dateRange';
 
 const props = defineProps({
     requests: { type: Object, required: true },
@@ -54,6 +57,15 @@ const { filtering, apply } = useFilters({
 const setFilter = (filter) => {
     activeFilter.value = filter;
     apply({ immediate: true });
+};
+
+const startOf = (request) => request.confirmed_start ?? request.proposed_start;
+
+const emptyText = {
+    ours: { title: 'Nothing is waiting on HRD', description: 'New agency requests land here first.' },
+    theirs: { title: 'No agency owes us a reply', description: 'Requests move here once their requirements are sent.' },
+    open: { title: 'No open requests', description: 'Agency requests appear here as they are filed.' },
+    all: { title: 'No requests yet', description: 'Agency requests appear here as they are filed.' },
 };
 
 // Assign and notify-ord carry no payload; the server decides everything.
@@ -148,110 +160,162 @@ const submitReject = () =>
                  they have been redrawn.
             -->
             <div :class="filteringClass(filtering)" :aria-busy="filtering" class="space-y-5">
-                <AppCard :padded="requests.data.length > 0">
-                    <AppEmptyState
-                        v-if="!requests.data.length"
-                        title="Nothing here"
-                        description="Agency requests appear here as they are filed."
-                        icon="document"
-                    />
+                <AppCard v-if="!requests.data.length" title="Agency Requests" :padded="false">
+                    <AppEmptyState v-bind="emptyText[filters.filter] ?? emptyText.all" icon="document" />
+                </AppCard>
 
-                    <ul v-else class="space-y-4">
-                        <li
+                <template v-else>
+                    <h2 class="sr-only">Requests</h2>
+                    <ul class="space-y-4">
+                        <RequestQueueItem
                             v-for="request in requests.data"
                             :key="request.id"
-                            class="rounded-lg border border-csc-line p-4"
+                            :title="request.training_title"
+                            :subtitle="request.agency_name"
+                            :status="request.status"
+                            :status-label="request.status_label"
+                            :stages="request.is_open || request.status === 'completed' ? request.stages : null"
                         >
-                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                <div class="min-w-0">
-                                    <p class="font-semibold text-csc-ink">
-                                        {{ request.training_title }}
-                                        <span class="ml-1 font-mono text-xs font-normal text-csc-ink-subtle">
-                                            {{ request.request_code }}
-                                        </span>
-                                    </p>
-                                    <p class="mt-0.5 text-sm text-csc-ink-subtle">
-                                        {{ request.agency_name }} · {{ request.requester }}
-                                        <span class="text-csc-ink-subtle">&lt;{{ request.requester_email }}&gt;</span>
-                                    </p>
-                                    <p class="mt-1 text-sm text-csc-ink-muted">
-                                        {{ request.confirmed_start ?? request.proposed_start }} –
-                                        {{ request.confirmed_end ?? request.proposed_end }}
-                                        · {{ request.confirmed_venue ?? request.proposed_venue }}
-                                        <span v-if="request.confirmed_start" class="text-csc-ink-subtle">(confirmed)</span>
-                                        <span v-if="request.expected_participants" class="text-csc-ink-subtle">
-                                            · ~{{ request.expected_participants }} participants
-                                        </span>
-                                    </p>
+                            <template #lead>
+                                <AppDateTile v-bind="dateParts(startOf(request))" />
+                            </template>
+                            <template #meta>
+                                <span class="font-mono">{{ request.request_code }}</span>, filed {{ request.submitted_at }}
+                            </template>
+
+                            <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+                                <div>
+                                    <dt class="text-xs text-csc-ink-subtle">
+                                        {{ request.confirmed_start ? 'Confirmed dates' : 'Proposed dates' }}
+                                    </dt>
+                                    <dd class="mt-0.5 text-csc-ink">
+                                        {{
+                                            formatDateRange(
+                                                startOf(request),
+                                                request.confirmed_end ?? request.proposed_end,
+                                            )
+                                        }}
+                                    </dd>
                                 </div>
-                                <AppBadge :status="request.status" :label="request.status_label" />
-                            </div>
+                                <div>
+                                    <dt class="text-xs text-csc-ink-subtle">
+                                        {{ request.confirmed_venue ? 'Confirmed venue' : 'Proposed venue' }}
+                                    </dt>
+                                    <dd class="mt-0.5 text-csc-ink">
+                                        {{ request.confirmed_venue ?? request.proposed_venue }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-csc-ink-subtle">Requested by</dt>
+                                    <dd class="mt-0.5 text-csc-ink wrap-anywhere">
+                                        {{ request.requester }}
+                                        <a
+                                            v-if="request.requester_email"
+                                            :href="`mailto:${request.requester_email}`"
+                                            class="block rounded text-xs text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                        >
+                                            {{ request.requester_email }}
+                                        </a>
+                                    </dd>
+                                </div>
+                                <div v-if="request.expected_participants">
+                                    <dt class="text-xs text-csc-ink-subtle">Expected participants</dt>
+                                    <dd class="mt-0.5 text-csc-ink">About {{ request.expected_participants }}</dd>
+                                </div>
+                            </dl>
 
-                            <p class="mt-2 text-xs text-csc-ink-subtle">
-                                Filed {{ request.submitted_at }}
-                                <template v-if="request.assigned_to"> · handled by {{ request.assigned_to }}</template>
-                                <template v-else> · unassigned</template>
-                                <template v-if="request.ord_notified"> · ORD notified</template>
-                            </p>
-
-                            <p v-if="request.rejection_reason" class="mt-2 text-sm text-danger">
+                            <p v-if="request.rejection_reason" class="mt-4 rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger">
                                 Declined: {{ request.rejection_reason }}
                             </p>
-                            <p v-if="request.cancellation_reason" class="mt-2 text-sm text-csc-ink-muted">
-                                Withdrawn: {{ request.cancellation_reason }}
+                            <p v-else-if="request.cancellation_reason" class="mt-4 rounded-lg bg-csc-mist px-3 py-2.5 text-sm text-csc-ink-muted">
+                                Withdrawn by the agency: {{ request.cancellation_reason }}
                             </p>
+                            <template #after>
+                                <div v-if="request.requirements_text" class="mt-5 border-l-2 border-csc-line pl-3 text-sm">
+                                    <p class="text-xs text-csc-ink-subtle">Requirements we sent</p>
+                                    <p class="mt-0.5 leading-relaxed whitespace-pre-line text-csc-ink-muted">
+                                        {{ request.requirements_text }}
+                                    </p>
+                                </div>
 
-                            <div
-                                v-if="request.requirements_text"
-                                class="mt-3 rounded-lg border border-csc-line bg-csc-mist/40 p-3"
-                            >
-                                <h3 class="mb-1 text-xs font-semibold tracking-wide text-csc-ink-muted uppercase">
-                                    Requirements sent
-                                </h3>
-                                <p class="text-sm whitespace-pre-line text-csc-ink-muted">
-                                    {{ request.requirements_text }}
-                                </p>
-                            </div>
+                                <div v-if="request.documents.length" class="mt-5">
+                                    <p class="text-xs text-csc-ink-subtle">Documents</p>
+                                    <ul class="mt-2 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                                        <li v-for="document in request.documents" :key="document.id" class="flex gap-2 text-sm">
+                                            <AppIcon name="document" size="sm" class="mt-0.5 shrink-0 text-csc-ink-subtle" />
+                                            <div class="min-w-0 wrap-anywhere">
+                                                <a
+                                                    :href="document.url"
+                                                    class="rounded font-medium text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                                >
+                                                    {{ document.kind_label }}
+                                                </a>
+                                                <p class="text-xs text-csc-ink-subtle">{{ document.filename }} ({{ document.size }})</p>
+                                                <p class="text-xs text-csc-ink-subtle">
+                                                    {{ document.uploaded_by ?? 'Unknown' }}, {{ document.uploaded_at }}
+                                                </p>
+                                            </div>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </template>
 
-                            <!-- Post-training state, which is what the payment turns on. -->
-                            <p v-if="request.completion_submitted" class="mt-2 text-sm text-csc-ink">
-                                Documents submitted
-                                <span v-if="request.payment_amount" class="text-csc-ink-subtle">
-                                    · ₱{{ request.payment_amount }} declared
-                                </span>
-                                <span v-if="request.payment_verified_at" class="text-csc-ink-subtle">
-                                    · verified {{ request.payment_verified_at }}
-                                </span>
-                            </p>
-                            <p v-if="request.missing_documents.length" class="mt-1 text-xs text-warning">
-                                Missing: {{ request.missing_documents.join(', ') }}
-                            </p>
+                            <template #aside>
+                                <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-1">
+                                    <div>
+                                        <dt class="text-xs text-csc-ink-subtle">Handled by</dt>
+                                        <dd class="mt-0.5 font-medium text-csc-ink">{{ request.assigned_to ?? 'No one yet' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-csc-ink-subtle">ORD</dt>
+                                        <dd class="mt-0.5 font-medium text-csc-ink">
+                                            {{ request.ord_notified ? 'Notified' : 'Not notified' }}
+                                        </dd>
+                                    </div>
+                                    <div v-if="request.completion_submitted">
+                                        <dt class="text-xs text-csc-ink-subtle">Payment declared</dt>
+                                        <dd class="mt-0.5 font-medium text-csc-ink">
+                                            {{ request.payment_amount ? `₱${request.payment_amount}` : 'No amount given' }}
+                                            <span v-if="request.payment_verified_at" class="block text-xs font-normal text-csc-ink-subtle">
+                                                Verified {{ request.payment_verified_at }}
+                                            </span>
+                                        </dd>
+                                    </div>
+                                </dl>
 
-                            <details v-if="request.documents.length" class="mt-3">
-                                <summary
-                                    class="cursor-pointer rounded text-xs font-medium text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                <!--
+                                    Only from confirmation on. The documents are asked for after the
+                                    training has run, so listing them against a request filed
+                                    yesterday flagged every row for something nobody owes yet.
+                                -->
+                                <div
+                                    v-if="request.missing_documents.length && (request.completion_submitted || request.status === 'confirmed')"
+                                    class="text-xs"
                                 >
-                                    Documents ({{ request.documents.length }})
-                                </summary>
-                                <ul class="mt-2 space-y-1.5">
-                                    <li
-                                        v-for="document in request.documents"
-                                        :key="document.id"
-                                        class="text-xs text-csc-ink-muted"
+                                    <p
+                                        class="flex items-center gap-1.5 font-semibold"
+                                        :class="request.completion_submitted ? 'text-warning' : 'text-csc-ink-muted'"
                                     >
-                                        <a
-                                            :href="document.url"
-                                            class="rounded font-medium text-csc-blue underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                        >
-                                            {{ document.kind_label }}
-                                        </a>
-                                        — {{ document.filename }} ({{ document.size }}),
-                                        {{ document.uploaded_by ?? 'unknown' }}, {{ document.uploaded_at }}
-                                    </li>
-                                </ul>
-                            </details>
+                                        <AppIcon :name="request.completion_submitted ? 'warning' : 'clock'" size="sm" class="shrink-0" />
+                                        {{ request.completion_submitted ? 'Missing documents' : 'Due after the training' }}
+                                    </p>
+                                    <ul class="mt-1 list-disc space-y-0.5 pl-5 text-csc-ink-muted">
+                                        <li v-for="kind in request.missing_documents" :key="kind">{{ kind }}</li>
+                                    </ul>
+                                </div>
+                            </template>
 
-                            <div class="mt-4 flex flex-wrap gap-2">
+                            <!-- The step that moves the request leads; the rest follow it. -->
+                            <template
+                                v-if="request.can_send_requirements || request.can_verify_payment || request.can_assign || request.can_notify_ord || request.can_reject"
+                                #actions
+                            >
+                                <AppButton v-if="request.can_verify_payment" size="sm" icon="check" @click="startVerifying(request)">
+                                    Verify Payment &amp; Complete
+                                </AppButton>
+                                <AppButton v-if="request.can_send_requirements" size="sm" icon="upload" @click="startSending(request)">
+                                    Send Requirements
+                                </AppButton>
                                 <AppButton
                                     v-if="request.can_assign"
                                     size="sm"
@@ -270,35 +334,13 @@ const submitReject = () =>
                                 >
                                     Mark ORD Notified
                                 </AppButton>
-                                <AppButton
-                                    v-if="request.can_send_requirements"
-                                    size="sm"
-                                    icon="upload"
-                                    @click="startSending(request)"
-                                >
-                                    Send Requirements
-                                </AppButton>
-                                <AppButton
-                                    v-if="request.can_verify_payment"
-                                    size="sm"
-                                    icon="check"
-                                    @click="startVerifying(request)"
-                                >
-                                    Verify Payment &amp; Complete
-                                </AppButton>
-                                <AppButton
-                                    v-if="request.can_reject"
-                                    size="sm"
-                                    variant="ghost"
-                                    icon="close"
-                                    @click="startRejecting(request)"
-                                >
+                                <AppButton v-if="request.can_reject" size="sm" variant="ghost" icon="close" @click="startRejecting(request)">
                                     Decline
                                 </AppButton>
-                            </div>
-                        </li>
+                            </template>
+                        </RequestQueueItem>
                     </ul>
-                </AppCard>
+                </template>
 
                 <AppPagination :pagination="requests" label="requests" class="pt-1" />
             </div>
@@ -345,7 +387,7 @@ const submitReject = () =>
 
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="ghost" @click="sending = null">Cancel</AppButton>
-                    <AppButton type="submit" :processing="requirementsForm.processing">
+                    <AppButton type="submit" :loading="requirementsForm.processing">
                         Send Requirements
                     </AppButton>
                 </div>
@@ -373,7 +415,7 @@ const submitReject = () =>
 
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="ghost" @click="verifying = null">Cancel</AppButton>
-                    <AppButton type="submit" icon="check" :processing="verifyForm.processing">
+                    <AppButton type="submit" icon="check" :loading="verifyForm.processing">
                         Verify and Complete
                     </AppButton>
                 </div>
@@ -407,7 +449,7 @@ const submitReject = () =>
 
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="ghost" @click="rejecting = null">Cancel</AppButton>
-                    <AppButton type="submit" variant="accent" :processing="rejectForm.processing">
+                    <AppButton type="submit" variant="accent" :loading="rejectForm.processing">
                         Decline Request
                     </AppButton>
                 </div>

@@ -129,67 +129,66 @@ const pillarExportUrl = computed(
 </script>
 
 <template>
-    <AppCard title="Report by Period" subtitle="All trainings conducted in the selected period.">
-        <div class="grid gap-4 sm:grid-cols-4">
-            <AppSelect
-                :model-value="periodType"
-                label="Period"
-                :options="periodTypes"
-                @update:model-value="(value) => { periodType = value; commit(); }"
-            />
-            <AppSelect
-                :model-value="year"
-                label="Year"
-                :options="years"
-                @update:model-value="(value) => { year = Number(value); commit(); }"
-            />
-            <AppSelect
-                v-if="periodType === 'monthly'"
-                :model-value="month"
-                label="Month"
-                :options="months"
-                @update:model-value="(value) => { month = Number(value); commit(); }"
-            />
-            <AppSelect
-                v-if="periodType === 'quarterly'"
-                :model-value="quarter"
-                label="Quarter"
-                :options="quarters"
-                @update:model-value="(value) => { quarter = Number(value); commit(); }"
-            />
-        </div>
+    <div class="space-y-5">
+        <AppCard title="Report by Period" subtitle="All trainings conducted in the selected period.">
+            <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                <AppSelect
+                    :model-value="periodType"
+                    label="Period"
+                    :options="periodTypes"
+                    @update:model-value="(value) => { periodType = value; commit(); }"
+                />
+                <AppSelect
+                    :model-value="year"
+                    label="Year"
+                    :options="years"
+                    @update:model-value="(value) => { year = Number(value); commit(); }"
+                />
+                <AppSelect
+                    v-if="periodType === 'monthly'"
+                    :model-value="month"
+                    label="Month"
+                    :options="months"
+                    @update:model-value="(value) => { month = Number(value); commit(); }"
+                />
+                <AppSelect
+                    v-if="periodType === 'quarterly'"
+                    :model-value="quarter"
+                    label="Quarter"
+                    :options="quarters"
+                    @update:model-value="(value) => { quarter = Number(value); commit(); }"
+                />
+            </div>
 
-        <div v-if="loading" class="mt-5">
-            <ReportSkeleton :tiles="4" label="Building report" />
-        </div>
+            <!--
+                The scope, stated as a heading rather than a line of grey metadata.
+                This strip is what a printed report is read from, so it names the
+                period and the two figures that qualify every number below it.
+            -->
+            <div
+                v-if="!loading"
+                class="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-csc-blue-tint px-4 py-3.5"
+            >
+                <p class="text-base font-semibold text-csc-blue">{{ periodReport.label }}</p>
+                <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
+                    <p class="text-sm text-csc-ink-muted">
+                        <span class="font-semibold text-csc-ink tabular-nums">{{ periodReport.conducted }}</span>
+                        training{{ periodReport.conducted === 1 ? '' : 's' }} conducted
+                    </p>
+                    <p class="text-sm text-csc-ink-muted">
+                        <span class="font-semibold text-csc-ink tabular-nums">{{ periodReport.participants }}</span>
+                        registration{{ periodReport.participants === 1 ? '' : 's' }}
+                    </p>
+                </div>
+            </div>
+        </AppCard>
+
+        <ReportSkeleton v-if="loading" :tiles="4" label="Building report" />
 
         <template v-else>
-        <!--
-            The scope, stated as a heading rather than a line of grey metadata.
-            This strip is what a printed report is read from, so it names the
-            period and the two figures that qualify every number below it.
-        -->
-        <div
-            class="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-csc-blue-tint px-4 py-3.5"
-        >
-            <p class="text-base font-semibold text-csc-blue">{{ periodReport.label }}</p>
-            <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
-                <p class="text-sm text-csc-ink-muted">
-                    <span class="font-semibold text-csc-ink tabular-nums">{{ periodReport.conducted }}</span>
-                    training(s) conducted
-                </p>
-                <p class="text-sm text-csc-ink-muted">
-                    <span class="font-semibold text-csc-ink tabular-nums">{{ periodReport.participants }}</span>
-                    registration(s)
-                </p>
-            </div>
-        </div>
-
-        <div class="mt-4">
+            <!-- Off the picker's card: a report inside it was a card inside a card. -->
             <AppTabs v-model="subtype" :tabs="subtypes" aria-label="Report form" size="sm" />
-        </div>
 
-        <div class="mt-4">
             <RevenuePanel
                 v-if="subtype === 'revenue'"
                 :revenue="periodReport.revenue"
@@ -202,12 +201,7 @@ const pillarExportUrl = computed(
                 :unique-trained="periodReport.byPillar.uniqueTrained"
                 :export-url="pillarExportUrl"
             />
-            <BreakdownPanel
-                v-else
-                :breakdown="periodReport.breakdown"
-                :export-url="breakdownExportUrl"
-            />
-        </div>
+            <BreakdownPanel v-else :breakdown="periodReport.breakdown" :export-url="breakdownExportUrl" />
         </template>
-    </AppCard>
+    </div>
 </template>

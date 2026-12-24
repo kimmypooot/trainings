@@ -116,9 +116,18 @@ const labelStep = computed(() => {
 });
 
 // The last label is always drawn: a time axis whose right edge is unlabelled
-// leaves the reader guessing what "now" is.
+// leaves the reader guessing what "now" is. The two end labels run inwards from
+// their points, so a regular one needs more room beside them or it prints over.
+const END_LABEL_ROOM = 86;
+
 function showsLabel(index) {
-    return index === props.rows.length - 1 || index % labelStep.value === 0;
+    if (index === 0 || index === props.rows.length - 1) return true;
+
+    return (
+        index % labelStep.value === 0 &&
+        xAt(index) - plotLeft >= END_LABEL_ROOM &&
+        plotRight.value - xAt(index) >= END_LABEL_ROOM
+    );
 }
 
 const activeRow = computed(() => (active.value === null ? null : props.rows[active.value]));

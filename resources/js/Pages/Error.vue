@@ -80,7 +80,7 @@ const reload = () => window.location.reload();
 <template>
     <Head :title="detail.title" />
 
-    <div class="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-white to-csc-blue-tint px-4 py-12">
+    <main class="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-white to-csc-blue-tint px-4 py-12">
         <div class="w-full max-w-md overflow-hidden rounded-2xl border border-csc-line bg-white text-center shadow-md">
             <!-- A quiet severity cue above the fold, never the only one — the
                  title below says the same thing in words. -->
@@ -110,5 +110,5 @@ const reload = () => window.location.reload();
                 </div>
             </div>
         </div>
-    </div>
+    </main>
 </template>

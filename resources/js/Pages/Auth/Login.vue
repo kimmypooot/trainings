@@ -117,9 +117,9 @@ const submit = () => {
         tagline="Register for training programs, download your certificates, and pull up your event QR code — all from one secure account."
         :benefits="['Reserve a slot in CSC programs', 'Keep every certificate in one place', 'Check in to events with a personal QR code']"
     >
-        <h2 class="text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">
+        <h1 class="text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">
             Sign in to your account
-        </h2>
+        </h1>
         <p class="mt-2 text-sm text-csc-ink-muted">
             Sign in to register for trainings and manage your records.
         </p>

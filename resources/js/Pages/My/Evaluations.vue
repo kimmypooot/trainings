@@ -11,24 +11,38 @@ import { Head } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppButton from '@/Components/AppButton.vue';
+import AppDateTile from '@/Components/AppDateTile.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 import AppStatTile from '@/Components/AppStatTile.vue';
+import { dateParts } from '@/dateRange';
 
 const props = defineProps({
     trainings: { type: Array, required: true },
     pending: { type: Number, default: 0 },
 });
 
-const heading = computed(() =>
-    props.pending === 0
-        ? 'Nothing is waiting on you.'
-        : `${props.pending} session${props.pending === 1 ? '' : 's'} still to evaluate.`
-);
+/*
+ * Trainings that still want an answer come first. The server lists them newest
+ * first, which puts a form missed last month under ones already filed.
+ */
+const waiting = (training) => training.days.some((day) => day.open && !day.submitted);
+
+const ordered = computed(() => [
+    ...props.trainings.filter(waiting),
+    ...props.trainings.filter((training) => !waiting(training)),
+]);
+
+/** "Thu, 10 Dec 2026" as the props of an AppDateTile. */
+const tile = (date) => {
+    const { day, month } = dateParts(date.split(', ')[1]);
+
+    return { day, month };
+};
 
 /*
- * The two figures the prose above already carries, given a shape the eye can
- * find without reading a paragraph.
+ * What is owed and what is done, in a shape the eye can find without reading a
+ * paragraph.
  *
  * Counted here rather than asked of the server: every day of every training is
  * already in `trainings`, so a prop for this would be a second source for a
@@ -49,9 +63,9 @@ const submitted = computed(() => days.value.filter((day) => day.submitted).lengt
     <AuthenticatedLayout title="Session Evaluations" current="evaluations">
         <div class="mx-auto max-w-7xl space-y-5">
             <p class="text-sm leading-relaxed text-csc-ink-muted">
-                {{ heading }} At the end of each training day you are asked to rate the subject
-                matter experts who delivered it. Evaluations stay open after the day ends, so a
-                session missed here can still be answered later.
+                At the end of each training day you are asked to rate the subject matter experts who
+                delivered it. The form stays open after the day ends, so you can still answer one you
+                missed.
             </p>
 
             <!--
@@ -69,7 +83,7 @@ const submitted = computed(() => days.value.filter((day) => day.submitted).lengt
                     :value="pending"
                     icon="clipboard"
                     :tone="pending > 0 ? 'warning' : 'brand'"
-                    :caption="pending > 0 ? 'Open now, and staying open' : 'Nothing waiting on you'"
+                    :caption="pending > 0 ? 'Open now' : 'Nothing waiting on you'"
                 />
                 <AppStatTile
                     label="Submitted"
@@ -81,6 +95,7 @@ const submitted = computed(() => days.value.filter((day) => day.submitted).lengt
             </div>
 
             <AppCard v-if="!trainings.length" :padded="false">
+                <h2 class="sr-only">Your sessions</h2>
                 <AppEmptyState
                     icon="clipboard"
                     title="No sessions to evaluate"
@@ -93,74 +108,80 @@ const submitted = computed(() => days.value.filter((day) => day.submitted).lengt
             </AppCard>
 
             <AppCard
-                v-for="training in trainings"
+                v-for="training in ordered"
                 :key="training.registration_id"
                 :title="training.title"
                 :subtitle="`${training.training_code} · ${training.venue}`"
             >
                 <ul class="divide-y divide-csc-line">
-                    <li
-                        v-for="day in training.days"
-                        :key="day.day"
-                        class="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                        <div class="min-w-0">
-                            <p class="text-sm font-medium text-csc-ink">
-                                Day {{ day.day }}
-                                <span class="font-normal text-csc-ink-muted">· {{ day.date }}</span>
-                            </p>
-                            <p
-                                v-if="day.experts.length || day.continuing.length"
-                                class="mt-0.5 text-xs text-csc-ink-subtle"
-                            >
-                                {{ [...day.experts, ...day.continuing].join(' · ') }}
-                            </p>
-                            <p
-                                v-if="!day.open && !day.submitted"
-                                class="mt-0.5 text-xs text-csc-ink-subtle"
-                            >
-                                {{ day.reason }}
-                            </p>
-                            <p v-if="day.submitted" class="mt-0.5 text-xs text-success">
-                                <AppIcon name="check" class="inline size-3.5" aria-hidden="true" />
-                                Submitted {{ day.submitted_at }}
-                            </p>
-                        </div>
+                    <li v-for="day in training.days" :key="day.day" class="flex gap-4 py-4 first:pt-0 last:pb-0">
+                        <AppDateTile v-bind="tile(day.date)" />
 
-                        <div class="shrink-0">
-                            <AppButton
-                                v-if="day.open && !day.submitted"
-                                :href="day.url"
-                                size="sm"
-                                icon="clipboard"
-                            >
-                                Evaluate
-                            </AppButton>
-                            <!--
-                                Ghost rather than a bare text link. It sat in
-                                the same slot as the Evaluate button and was a
-                                third of its height, so on a phone the row a
-                                participant had already answered was the one
-                                with nothing pressable in it.
-                            -->
-                            <AppButton
-                                v-else-if="day.submitted"
-                                :href="day.url"
-                                size="sm"
-                                variant="ghost"
-                                icon="pencil"
-                            >
-                                View or Amend
-                            </AppButton>
-                            <!--
-                                A day whose sessions all carry over never opens
-                                — it is not waiting, it is folded into a later
-                                day — so "Not yet open" would be a small lie the
-                                participant would keep coming back to check.
-                            -->
-                            <span v-else class="text-xs text-csc-ink-subtle">
-                                {{ !day.experts.length && day.continuing.length ? 'Continues' : 'Not yet open' }}
-                            </span>
+                        <div class="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+                            <div class="min-w-0">
+                                <h3 class="text-sm font-semibold text-csc-ink">
+                                    Day {{ day.day }}
+                                    <span class="font-normal text-csc-ink-muted">· {{ day.date }}</span>
+                                </h3>
+                                <ul
+                                    v-if="day.experts.length || day.continuing.length"
+                                    class="mt-1 space-y-1 text-sm leading-snug text-csc-ink-muted"
+                                >
+                                    <li v-for="expert in day.experts" :key="expert">{{ expert }}</li>
+                                    <!-- Listed beside the others they read as people this day's form asks about. -->
+                                    <li v-for="expert in day.continuing" :key="expert">
+                                        {{ expert }}
+                                        <span class="block text-xs text-csc-ink-subtle">Session continues, so rated on a later day</span>
+                                    </li>
+                                </ul>
+                                <p v-if="!day.open && !day.submitted" class="mt-1 text-xs text-csc-ink-subtle">
+                                    {{ day.reason }}
+                                </p>
+                                <p
+                                    v-if="day.submitted"
+                                    class="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-success"
+                                >
+                                    <AppIcon name="check" size="sm" class="shrink-0" />
+                                    Submitted {{ day.submitted_at }}
+                                </p>
+                            </div>
+
+                            <div class="shrink-0">
+                                <AppButton
+                                    v-if="day.open && !day.submitted"
+                                    :href="day.url"
+                                    size="sm"
+                                    icon="clipboard"
+                                    :aria-label="`Evaluate day ${day.day} of ${training.title}`"
+                                >
+                                    Evaluate
+                                </AppButton>
+                                <!--
+                                    Ghost rather than a bare text link, so an
+                                    answered row still has something pressable
+                                    in it on a phone.
+                                -->
+                                <AppButton
+                                    v-else-if="day.submitted"
+                                    :href="day.url"
+                                    size="sm"
+                                    variant="ghost"
+                                    icon="pencil"
+                                    :aria-label="`View or amend day ${day.day} of ${training.title}`"
+                                >
+                                    View or Amend
+                                </AppButton>
+                                <!--
+                                    A day whose sessions all carry over never opens
+                                    — it is not waiting, it is folded into a later
+                                    day — so "Not yet open" would be a small lie the
+                                    participant would keep coming back to check.
+                                -->
+                                <span v-else class="inline-flex items-center gap-1.5 text-sm text-csc-ink-subtle">
+                                    <AppIcon name="clock" size="sm" />
+                                    {{ !day.experts.length && day.continuing.length ? 'Continues' : 'Not yet open' }}
+                                </span>
+                            </div>
                         </div>
                     </li>
                 </ul>

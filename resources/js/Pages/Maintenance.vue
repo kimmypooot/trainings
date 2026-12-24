@@ -1,5 +1,6 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
+import AppBrandBackdrop from '@/Components/AppBrandBackdrop.vue';
 import AppIcon from '@/Components/AppIcon.vue';
 
 defineProps({
@@ -52,67 +53,11 @@ const stillAvailable = [
     <div class="relative flex min-h-screen flex-col overflow-hidden bg-csc-blue">
         <Head title="Under Maintenance" />
 
-        <!--
-            The facade photo, laid out like the Home hero: WebP first with a
-            JPEG fallback. The preload in app.blade.php already warms the WebP,
-            so this background costs no extra round-trip.
-        -->
-        <picture class="absolute inset-0" aria-hidden="true">
-            <source srcset="/images/cscbg_facade.webp" type="image/webp" />
-            <img
-                src="/images/cscbg_facade.jpeg"
-                alt=""
-                decoding="async"
-                class="absolute inset-0 size-full object-cover"
-            />
-        </picture>
-
-        <!-- Brand gradient keeps the facade readable behind the white card -->
-        <div
-            class="absolute inset-0"
-            style="
-                background: linear-gradient(
-                    160deg,
-                    color-mix(in srgb, var(--color-csc-blue-deep) 93%, transparent) 0%,
-                    color-mix(in srgb, var(--color-csc-blue) 87%, transparent) 55%,
-                    color-mix(in srgb, var(--color-csc-blue-deep) 95%, transparent) 100%
-                );
-            "
-            aria-hidden="true"
-        />
-
-        <!--
-            Instead of a repeating pattern, lift the card with a soft radial glow
-            behind it — it draws the eye to the notice instead of competing with
-            the photo. The bottom fade then grounds the page so it doesn't end
-            abruptly. Both use brand tokens via color-mix; no hardcoded hex.
-        -->
-        <div
-            class="absolute inset-0"
-            style="
-                background: radial-gradient(
-                    ellipse 62% 52% at 50% 50%,
-                    color-mix(in srgb, var(--color-csc-blue-tint) 26%, transparent) 0%,
-                    color-mix(in srgb, var(--color-csc-blue-tint) 0%, transparent) 70%
-                );
-            "
-            aria-hidden="true"
-        />
-        <div
-            class="absolute inset-0"
-            style="
-                background: linear-gradient(
-                    to bottom,
-                    transparent 55%,
-                    color-mix(in srgb, var(--color-csc-blue-deep) 88%, transparent) 100%
-                );
-            "
-            aria-hidden="true"
-        />
+        <AppBrandBackdrop priority />
 
         <main class="relative flex flex-1 items-center justify-center px-4 py-12 sm:px-6">
             <div class="w-full max-w-5xl overflow-hidden rounded-xl border border-white/10 bg-white shadow-xl">
-                <header class="flex items-center gap-3 border-b border-csc-line bg-csc-blue-tint/60 px-8 py-3 sm:px-10">
+                <header class="flex items-center gap-3 border-b border-csc-line bg-csc-blue-tint/60 px-6 py-3 sm:px-10">
                     <!--
                         The 256px rendition, like every other logo in the app —
                         not the 4499×4269 master. This masthead is 36px tall,
@@ -129,31 +74,28 @@ const stillAvailable = [
                     </div>
                 </header>
 
-                <!--
-                    Two columns so the whole notice fits a single viewport: the
-                    status copy on the left, what still works on the right.
-                -->
-                <div class="grid sm:min-h-[34rem] sm:grid-cols-2">
-                    <div class="flex flex-col px-8 py-8 sm:px-10">
-                        <div class="flex items-start gap-4">
+                <!-- What happened on the left, what still works on the right. -->
+                <div class="grid md:grid-cols-2">
+                    <div class="flex flex-col px-6 py-8 sm:px-10">
+                        <!-- The icon sits above the copy on a phone, where beside it would cost a third of the line. -->
+                        <div class="flex flex-col gap-4 sm:flex-row">
                             <span
-                                class="mt-0.5 flex size-14 shrink-0 items-center justify-center rounded-full bg-csc-blue-tint text-csc-blue"
+                                class="flex size-14 shrink-0 items-center justify-center rounded-full bg-csc-blue-tint text-csc-blue"
                             >
                                 <AppIcon name="clock" size="lg" />
                             </span>
                             <div class="min-w-0">
                                 <h1 class="text-2xl font-bold tracking-tight text-csc-ink">We'll be back shortly</h1>
-                                <p class="mt-2 text-base leading-relaxed text-csc-ink-muted">
-                                    {{
-                                        message
-                                            || 'The CSC TRAINS portal is temporarily unavailable while we carry out scheduled maintenance. Your records, registrations and certificates are safe.'
-                                    }}
-                                </p>
+                                <!-- pre-line: the message is typed in a textarea, line breaks and all. -->
+                                <p class="mt-2 text-base leading-relaxed whitespace-pre-line text-csc-ink-muted">{{
+                                    message
+                                        || 'The CSC TRAINS portal is temporarily unavailable while we carry out scheduled maintenance. Your records, registrations and certificates are safe.'
+                                }}</p>
                             </div>
                         </div>
 
-                        <div class="mt-auto pt-8">
-                            <p class="text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">Urgent concerns</p>
+                        <div v-if="office.email || office.phone" class="mt-auto pt-8">
+                            <h2 class="text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">Urgent concerns</h2>
                             <div class="mt-3 flex flex-col gap-2 text-base">
                                 <!--
                                     From config/office.php, passed explicitly by
@@ -169,8 +111,9 @@ const stillAvailable = [
                                     actually reads.
                                 -->
                                 <a
+                                    v-if="office.email"
                                     :href="`mailto:${office.email}`"
-                                    class="inline-flex items-center gap-2 font-medium text-csc-blue hover:underline"
+                                    class="inline-flex min-w-0 items-center gap-2 font-medium break-all text-csc-blue hover:underline"
                                 >
                                     <AppIcon name="envelope" class="shrink-0" />
                                     {{ office.email }}
@@ -179,7 +122,7 @@ const stillAvailable = [
                                 <a
                                     v-if="office.phone"
                                     :href="`tel:${office.phone.replace(/[^+\d]/g, '')}`"
-                                    class="inline-flex items-center gap-2 font-medium text-csc-blue hover:underline"
+                                    class="inline-flex min-w-0 items-center gap-2 font-medium break-all text-csc-blue hover:underline"
                                 >
                                     <AppIcon name="phone" class="shrink-0" />
                                     {{ office.phone }}
@@ -217,9 +160,9 @@ const stillAvailable = [
                     </div>
 
                     <aside
-                        class="flex flex-col border-t border-csc-line bg-csc-blue-tint/50 px-8 py-8 sm:border-t-0 sm:border-l sm:px-10"
+                        class="flex flex-col border-t border-csc-line bg-csc-blue-tint/50 px-6 py-8 sm:px-10 md:border-t-0 md:border-l"
                     >
-                        <p class="text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">Still available</p>
+                        <h2 class="text-xs font-semibold tracking-wide text-csc-ink-subtle uppercase">Still available</h2>
                         <ul class="mt-5 space-y-5">
                             <li v-for="item in stillAvailable" :key="item.label" class="flex gap-3">
                                 <span

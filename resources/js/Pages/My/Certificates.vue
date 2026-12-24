@@ -5,8 +5,10 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppBadge from '@/Components/AppBadge.vue';
 import AppButton from '@/Components/AppButton.vue';
+import AppDateTile from '@/Components/AppDateTile.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
 import AppIcon from '@/Components/AppIcon.vue';
+import { dateParts } from '@/dateRange';
 
 const props = defineProps({
     awaitingRelease: { type: Array, required: true },
@@ -20,14 +22,16 @@ const props = defineProps({
  * it, so the released ones are cards and the pending ones stay rows. The
  * contrast is the point: it is what makes "Earned" read as an achievement
  * rather than as a filter tab.
+ *
+ * A withdrawn one stays on the list but is not counted as earned.
  */
-const earnedLine = computed(() => {
-    const count = props.released.length;
+const earned = computed(() => props.released.filter((certificate) => !certificate.revoked).length);
 
-    if (!count) return null;
+const tile = (date) => {
+    const { day, month } = dateParts(date);
 
-    return `${count} ${count === 1 ? 'certificate' : 'certificates'} earned`;
-});
+    return { day, month };
+};
 </script>
 
 <template>
@@ -42,110 +46,91 @@ const earnedLine = computed(() => {
 
             <!-- Released -->
             <section v-if="released.length">
-                <h2 class="mb-3 text-sm font-semibold tracking-wide text-csc-ink-subtle uppercase">
-                    Earned
-                    <span class="ml-1 font-normal normal-case text-csc-ink-subtle">· {{ earnedLine }}</span>
+                <h2 class="mb-2 text-sm font-semibold text-csc-ink-muted">
+                    {{ earned }} {{ earned === 1 ? 'certificate' : 'certificates' }} earned
                 </h2>
 
                 <!--
                     Three across once there is room, rather than two very wide
-                    ones. The page shares the app's 7xl frame now, and a
-                    certificate card at half of that is ~590px carrying a title,
-                    two rows of a definition list and a button — the card grew
-                    without gaining anything to put in the space. Gridding up is
-                    how a list uses a wider frame; stretching is how it wastes
-                    one.
+                    ones: a certificate card has a title, a number and a button,
+                    and gridding up is how that uses a wider frame.
                 -->
                 <ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     <li
                         v-for="certificate in released"
                         :key="certificate.id"
-                        class="relative flex flex-col overflow-hidden rounded-2xl border border-csc-line bg-white shadow-sm"
+                        class="flex flex-col overflow-hidden rounded-xl border border-t-4 border-csc-line bg-white p-5 shadow-sm"
+                        :class="certificate.revoked ? 'border-t-csc-line' : 'border-t-csc-blue'"
                     >
-                        <!--
-                            The same gradient rule the catalogue card carries, so
-                            a participant meets one visual language across the
-                            public and signed-in sides of the app.
-                        -->
-                        <span
-                            class="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-csc-blue to-csc-blue-deep"
-                            aria-hidden="true"
-                        />
-
-                        <div class="flex flex-1 flex-col p-6">
+                        <div class="flex items-start gap-4">
                             <!--
                                 Green rather than brand blue: the dashboard feed
                                 already tiles a certificate event in the success
                                 tone, and a participant should meet one colour
-                                for "this is finished" wherever it appears.
+                                for "this is finished" wherever it appears. A
+                                withdrawn one is not good news and does not wear it.
                             -->
                             <span
-                                class="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-success-soft text-success"
+                                class="inline-flex size-12 shrink-0 items-center justify-center rounded-full"
+                                :class="certificate.revoked ? 'bg-csc-blue-tint text-csc-ink-subtle' : 'bg-success-soft text-success'"
+                                aria-hidden="true"
                             >
                                 <AppIcon name="certificate" size="lg" />
                             </span>
 
-                            <!--
-                                A Link: the training page is in-app, and a plain
-                                anchor here was a full document reload to move
-                                one screen sideways. The download below is
-                                rightly still an anchor — that one is a file.
-                            -->
-                            <h3 class="mt-4 text-base leading-snug font-semibold text-csc-blue">
-                                <Link
-                                    :href="certificate.training_url"
-                                    class="rounded hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                >
-                                    {{ certificate.title }}
-                                </Link>
-                            </h3>
-
-                            <!--
-                                The number is the part a participant is asked to
-                                quote to an HR office, so it gets its own line
-                                and tabular figures rather than being folded into
-                                a middot-separated meta string.
-                            -->
-                            <dl class="mt-4 space-y-2 text-sm">
-                                <div class="flex items-baseline justify-between gap-3">
-                                    <dt class="text-csc-ink-subtle">Certificate No.</dt>
-                                    <dd class="font-semibold tracking-wide text-csc-ink tabular-nums">
-                                        {{ certificate.number }}
-                                    </dd>
-                                </div>
-                                <div class="flex items-baseline justify-between gap-3">
-                                    <dt class="text-csc-ink-subtle">Issued</dt>
-                                    <dd class="font-medium text-csc-ink">{{ certificate.issued_at }}</dd>
-                                </div>
-                            </dl>
-
-                            <!-- mt-auto so the actions line up across a row of cards whose titles wrap to different heights -->
-                            <div class="mt-auto flex flex-col gap-3 pt-6">
-                                <p
-                                    v-if="certificate.revoked"
-                                    class="rounded-lg bg-danger-soft px-3 py-2 text-center text-sm font-medium text-danger"
-                                >
-                                    This certificate was withdrawn by the Human Resource Division and is no longer
-                                    valid. Contact the office if you have questions.
-                                </p>
-                                <AppButton v-else :href="certificate.url" external size="md" icon="download" block>
-                                    Download
-                                </AppButton>
-
-                                <!--
-                                    Verification is a genuine feature an employer
-                                    may be pointed at, but it is not what the
-                                    participant came here to do — it sits below
-                                    the download, quiet and still reachable.
-                                -->
-                                <a
-                                    :href="certificate.verify_url"
-                                    class="inline-flex items-center justify-center gap-1.5 rounded text-xs font-medium text-csc-ink-subtle transition-colors hover:text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                >
-                                    <AppIcon name="shield" size="sm" />
-                                    Public verification link
-                                </a>
+                            <div class="min-w-0">
+                                <h3 class="leading-snug font-semibold text-balance text-csc-blue">
+                                    <Link
+                                        :href="certificate.training_url"
+                                        class="rounded hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                    >
+                                        {{ certificate.title }}
+                                    </Link>
+                                </h3>
+                                <p class="mt-1 text-sm text-csc-ink-muted">Issued {{ certificate.issued_at }}</p>
+                                <AppBadge v-if="certificate.revoked" status="cancelled" label="Withdrawn" class="mt-2" />
                             </div>
+                        </div>
+
+                        <!--
+                            The number is the part a participant is asked to
+                            quote to an HR office, so it gets a line of its own
+                            and one tap selects the whole of it.
+                        -->
+                        <dl class="mt-4 rounded-lg bg-csc-blue-tint/60 px-4 py-3">
+                            <dt class="text-xs text-csc-ink-subtle">Certificate No.</dt>
+                            <dd class="mt-0.5 font-mono text-base font-semibold tracking-wide break-all text-csc-ink select-all">
+                                {{ certificate.number }}
+                            </dd>
+                        </dl>
+
+                        <!-- mt-auto so the actions line up across a row of cards whose titles wrap to different heights -->
+                        <div class="mt-auto flex flex-col gap-3 pt-5">
+                            <p
+                                v-if="certificate.revoked"
+                                class="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger"
+                            >
+                                This certificate was withdrawn by the Human Resource Division and is no longer valid.
+                                Contact the office if you have questions.
+                            </p>
+                            <!-- A plain anchor (external): this one is a file, not a page. -->
+                            <AppButton v-else :href="certificate.url" external icon="download" block>
+                                Download
+                            </AppButton>
+
+                            <!--
+                                Verification is a genuine feature an employer
+                                may be pointed at, but it is not what the
+                                participant came here to do — it sits below
+                                the download, quiet and still reachable.
+                            -->
+                            <a
+                                :href="certificate.verify_url"
+                                class="inline-flex items-center justify-center gap-1.5 rounded py-1 text-sm font-medium text-csc-ink-muted transition-colors hover:text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                            >
+                                <AppIcon name="shield" size="sm" />
+                                Public verification link
+                            </a>
                         </div>
                     </li>
                 </ul>
@@ -153,30 +138,36 @@ const earnedLine = computed(() => {
 
             <!-- Completed, not yet released -->
             <section v-if="awaitingRelease.length">
-                <h2 class="mb-3 text-sm font-semibold tracking-wide text-csc-ink-subtle uppercase">Being Processed</h2>
-                <ul class="space-y-3">
-                    <li
-                        v-for="item in awaitingRelease"
-                        :key="item.id"
-                        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-csc-line bg-white p-4 sm:p-5"
-                    >
-                        <div class="min-w-0">
-                            <h3 class="text-sm font-semibold text-csc-ink">
-                                <Link
-                                    :href="item.url"
-                                    class="rounded hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                >
-                                    {{ item.title }}
-                                </Link>
-                            </h3>
-                            <p class="mt-1 text-xs text-csc-ink-subtle">Completed {{ item.completed_at }}</p>
-                        </div>
-                        <AppBadge status="processing" label="Awaiting release" />
-                    </li>
-                </ul>
+                <h2 class="mb-2 text-sm font-semibold text-csc-ink-muted">Being processed</h2>
+                <div class="rounded-xl border border-csc-line bg-white shadow-sm">
+                    <ul class="divide-y divide-csc-line">
+                        <li v-for="item in awaitingRelease" :key="item.id" class="flex gap-4 p-4 sm:p-5">
+                            <AppDateTile v-bind="tile(item.completed_at)" />
+                            <div class="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                                <div class="min-w-0">
+                                    <h3 class="leading-snug font-semibold text-csc-blue">
+                                        <Link
+                                            :href="item.url"
+                                            class="rounded hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                        >
+                                            {{ item.title }}
+                                        </Link>
+                                    </h3>
+                                    <p class="mt-0.5 text-sm text-csc-ink-muted">Completed {{ item.completed_at }}</p>
+                                </div>
+                                <AppBadge status="processing" label="Awaiting release" />
+                            </div>
+                        </li>
+                    </ul>
+                    <p class="border-t border-csc-line px-4 py-3 text-sm text-csc-ink-muted sm:px-5">
+                        We will notify you when a certificate is released. If you gave a promissory note, the
+                        certificate is held until the fee is paid and verified.
+                    </p>
+                </div>
             </section>
 
             <AppCard v-if="!released.length && !awaitingRelease.length" :padded="false">
+                <h2 class="sr-only">Your certificates</h2>
                 <AppEmptyState
                     title="No certificates yet"
                     description="Complete a training and your certificate will appear here once the Commission releases it."

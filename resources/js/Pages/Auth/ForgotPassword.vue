@@ -25,9 +25,9 @@ const submit = () => {
         tagline="Enter the email on your CSC TRAINS account and we'll send a link to set a new password."
         :benefits="['Reserve a slot in CSC programs', 'Keep every certificate in one place', 'Check in to events with a personal QR code']"
     >
-        <h2 class="text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">
+        <h1 class="text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">
             Forgot your password?
-        </h2>
+        </h1>
         <p class="mt-2 text-sm text-csc-ink-muted">
             No problem. Tell us the address you registered with and we'll email you a reset link.
         </p>

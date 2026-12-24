@@ -1114,7 +1114,7 @@ const rejectRefund = (refund) => {
 
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="ghost" @click="closeSettings">Cancel</AppButton>
-                    <AppButton type="submit" :processing="settingsForm.processing">Save</AppButton>
+                    <AppButton type="submit" :loading="settingsForm.processing">Save</AppButton>
                 </div>
             </form>
         </AppModal>

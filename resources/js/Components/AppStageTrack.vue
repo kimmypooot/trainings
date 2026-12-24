@@ -10,8 +10,9 @@ import AppIcon from '@/Components/AppIcon.vue';
  * reached; the furthest one is where the claim is now, unless it is the last,
  * in which case there is nothing left to wait for and it counts as done.
  *
- * Down the page on a phone, across it from `sm`: five stage names do not fit
- * side by side at 320px.
+ * Down the page where the track is narrow, across it where it has room. Its own
+ * width decides, not the window's: a tablet with the sidebar open leaves less
+ * space than the window suggests, and the names printed over one another.
  */
 const props = defineProps({
     /** `[{ label, reached }]`, in pipeline order. */
@@ -35,38 +36,40 @@ const steps = computed(() => {
 </script>
 
 <template>
-    <ol class="flex flex-col sm:flex-row" :aria-label="ariaLabel">
-        <li
-            v-for="(step, index) in steps"
-            :key="step.label"
-            class="relative flex min-w-0 flex-1 items-start gap-2.5 pb-3 last:pb-0 sm:flex-col sm:gap-1.5 sm:pr-3 sm:pb-0"
-            :aria-current="step.state === 'current' ? 'step' : undefined"
-        >
-            <!-- The run to the next stage, filled once this one is behind it. -->
-            <span
-                v-if="index < steps.length - 1"
-                class="absolute top-5 bottom-0 left-2.5 w-0.5 -translate-x-1/2 sm:top-2.5 sm:right-0 sm:bottom-auto sm:left-5 sm:h-0.5 sm:w-auto sm:translate-x-0 sm:-translate-y-1/2"
-                :class="step.state === 'done' ? 'bg-success' : 'bg-csc-line'"
-                aria-hidden="true"
-            />
-            <span
-                class="relative grid size-5 shrink-0 place-items-center rounded-full"
-                :class="{
-                    'bg-success text-white': step.state === 'done',
-                    'border-[5px] border-csc-blue bg-white': step.state === 'current',
-                    'border-2 border-csc-line bg-white': step.state === 'upcoming',
-                }"
-                aria-hidden="true"
+    <div class="@container">
+        <ol class="flex flex-col @2xl:flex-row" :aria-label="ariaLabel">
+            <li
+                v-for="(step, index) in steps"
+                :key="step.label"
+                class="relative flex min-w-0 flex-1 items-start gap-2.5 pb-3 last:pb-0 @2xl:flex-col @2xl:gap-1.5 @2xl:pr-3 @2xl:pb-0"
+                :aria-current="step.state === 'current' ? 'step' : undefined"
             >
-                <AppIcon v-if="step.state === 'done'" name="check" class="size-3" />
-            </span>
-            <span
-                class="text-xs"
-                :class="step.state === 'upcoming' ? 'text-csc-ink-subtle' : 'font-semibold text-csc-ink'"
-            >
-                {{ step.label }}
-                <span v-if="step.state === 'done'" class="sr-only">(done)</span>
-            </span>
-        </li>
-    </ol>
+                <!-- The run to the next stage, filled once this one is behind it. -->
+                <span
+                    v-if="index < steps.length - 1"
+                    class="absolute top-5 bottom-0 left-2.5 w-0.5 -translate-x-1/2 @2xl:top-2.5 @2xl:right-0 @2xl:bottom-auto @2xl:left-5 @2xl:h-0.5 @2xl:w-auto @2xl:translate-x-0 @2xl:-translate-y-1/2"
+                    :class="step.state === 'done' ? 'bg-success' : 'bg-csc-line'"
+                    aria-hidden="true"
+                />
+                <span
+                    class="relative grid size-5 shrink-0 place-items-center rounded-full"
+                    :class="{
+                        'bg-success text-white': step.state === 'done',
+                        'border-[5px] border-csc-blue bg-white': step.state === 'current',
+                        'border-2 border-csc-line bg-white': step.state === 'upcoming',
+                    }"
+                    aria-hidden="true"
+                >
+                    <AppIcon v-if="step.state === 'done'" name="check" class="size-3" />
+                </span>
+                <span
+                    class="text-xs"
+                    :class="step.state === 'upcoming' ? 'text-csc-ink-subtle' : 'font-semibold text-csc-ink'"
+                >
+                    {{ step.label }}
+                    <span v-if="step.state === 'done'" class="sr-only">(done)</span>
+                </span>
+            </li>
+        </ol>
+    </div>
 </template>

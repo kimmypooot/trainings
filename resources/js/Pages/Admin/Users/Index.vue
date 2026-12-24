@@ -4,6 +4,7 @@ import { Head, router, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppAlert from '@/Components/AppAlert.vue';
+import AppBadge from '@/Components/AppBadge.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppConfirmModal from '@/Components/AppConfirmModal.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
@@ -43,6 +44,13 @@ const { filtering } = useFilters({
         role: role.value || undefined,
     }),
 });
+
+const filtered = computed(() => Boolean(search.value || role.value));
+
+const clearFilters = () => {
+    search.value = '';
+    role.value = '';
+};
 
 const confirming = ref(null);
 const processing = ref(false);
@@ -145,15 +153,15 @@ const confirm = () => {
                 />
             </div>
 
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div class="flex flex-1 flex-col gap-3 sm:flex-row">
+            <div class="rounded-xl border border-csc-line bg-white p-4 shadow-sm sm:p-5">
+                <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:flex-nowrap">
                     <AppInput
                         v-model="search"
                         label=""
                         type="search"
                         placeholder="Search by name or email…"
                         aria-label="Search staff accounts"
-                        class="sm:max-w-xs"
+                        class="min-w-0 flex-1 sm:min-w-56"
                     />
                     <AppSelect
                         v-model="role"
@@ -161,13 +169,17 @@ const confirm = () => {
                         aria-label="Filter by role"
                         placeholder="All roles"
                         :options="roles"
-                        class="sm:max-w-52"
+                        class="sm:w-52"
                     />
+                    <div class="flex flex-wrap gap-2">
+                        <AppButton v-if="filtered" variant="ghost" icon="close" @click="clearFilters">
+                            Clear filters
+                        </AppButton>
+                        <AppButton v-if="canManage" href="/admin/users/create" icon="plus">
+                            New Staff Account
+                        </AppButton>
+                    </div>
                 </div>
-
-                <AppButton v-if="canManage" href="/admin/users/create" icon="plus">
-                    New Staff Account
-                </AppButton>
             </div>
 
             <!--
@@ -177,98 +189,62 @@ const confirm = () => {
                  they have been redrawn.
             -->
             <div :class="filteringClass(filtering)" :aria-busy="filtering" class="space-y-5">
+                <h2 class="sr-only">Staff accounts</h2>
+
                 <AppCard v-if="!users.data.length" :padded="false">
                     <AppEmptyState
-                        title="No staff accounts found"
+                        :title="filtered ? 'No staff accounts match' : 'No staff accounts yet'"
                         :description="
-                            canManage
-                                ? 'Add an account, or clear the filters if you were searching.'
-                                : 'Clear the filters if you were searching.'
+                            filtered
+                                ? 'Clear the filters to see every account.'
+                                : 'Accounts appear here once an IMIS employee is added.'
                         "
                         icon="users"
                     >
-                        <template v-if="canManage" #action>
-                            <AppButton href="/admin/users/create" icon="plus">New Staff Account</AppButton>
+                        <template v-if="filtered || canManage" #action>
+                            <AppButton v-if="filtered" variant="ghost" size="sm" @click="clearFilters">
+                                Clear filters
+                            </AppButton>
+                            <AppButton v-else href="/admin/users/create" icon="plus">New Staff Account</AppButton>
                         </template>
                     </AppEmptyState>
                 </AppCard>
 
                 <template v-else>
-                    <div class="hidden overflow-hidden rounded-xl border border-csc-line bg-white md:block">
-                        <table class="data-table w-full text-left text-sm">
-                            <thead class="border-b border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
-                                <tr>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Name</th>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Role</th>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Field Office</th>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Status</th>
-                                    <th scope="col" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-csc-line">
-                                <tr v-for="user in users.data" :key="user.id" :class="user.is_active ? '' : 'opacity-60'">
-                                    <td class="px-5 py-3.5">
-                                        <p class="font-medium text-csc-ink">
-                                            {{ user.name ?? '—' }}
-                                            <span v-if="user.is_self" class="ml-1 text-xs font-normal text-csc-ink-subtle">
-                                                (you)
-                                            </span>
-                                        </p>
-                                        <p class="mt-0.5 text-xs text-csc-ink-subtle">{{ user.email }}</p>
-                                    </td>
-                                    <td class="px-5 py-3.5">
-                                        <span class="rounded-full bg-csc-blue-tint px-2.5 py-1 text-xs font-semibold text-csc-blue">
-                                            {{ user.role_label }}
-                                        </span>
-                                    </td>
-                                    <td class="px-5 py-3.5 text-xs text-csc-ink-muted">{{ user.field_office ?? '—' }}</td>
-                                    <td class="px-5 py-3.5">
-                                        <span
-                                            class="rounded-full px-2.5 py-1 text-xs font-semibold"
-                                            :class="user.is_active ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'"
-                                        >
-                                            {{ user.is_active ? 'Active' : 'Deactivated' }}
-                                        </span>
-                                        <p v-if="user.last_login_at" class="mt-1.5 text-2xs text-csc-ink-subtle">
-                                            Last sign-in {{ user.last_login_at }}
-                                        </p>
-                                    </td>
-                                    <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                        <span v-if="!canManage" class="text-xs text-csc-ink-subtle">—</span>
-                                        <AppRowActions v-else :actions="actionsFor(user)" />
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <ul class="space-y-3 md:hidden">
+                    <ul class="divide-y divide-csc-line rounded-xl border border-csc-line bg-white shadow-sm">
                         <li
                             v-for="user in users.data"
                             :key="user.id"
-                            class="rounded-xl border border-csc-line bg-white p-4"
-                            :class="user.is_active ? '' : 'opacity-60'"
+                            class="grid gap-3 p-4 transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl hover:bg-csc-blue-tint/40 sm:px-5 md:grid-cols-2 xl:items-center xl:gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,1fr)_5rem]"
+                            :class="user.is_active ? '' : 'bg-csc-mist'"
                         >
-                            <div class="flex items-start justify-between gap-3">
-                                <div class="min-w-0">
-                                    <p class="text-sm font-semibold text-csc-ink">{{ user.name ?? '—' }}</p>
-                                    <p class="mt-0.5 text-xs text-csc-ink-subtle">{{ user.email }}</p>
-                                    <p class="mt-1 text-xs text-csc-ink-muted">{{ user.role_label }}</p>
-                                </div>
-                                <span
-                                    class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold"
-                                    :class="user.is_active ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'"
-                                >
-                                    {{ user.is_active ? 'Active' : 'Off' }}
-                                </span>
+                            <div class="min-w-0 text-xs wrap-anywhere">
+                                <p class="text-sm font-semibold text-csc-ink">
+                                    {{ user.name ?? '—' }}
+                                    <span v-if="user.is_self" class="text-xs font-normal text-csc-ink-subtle">(you)</span>
+                                </p>
+                                <p class="mt-0.5 text-csc-ink-subtle">{{ user.email }}</p>
+                                <!-- An active account is the ordinary case, so only the others are flagged. -->
+                                <AppBadge v-if="!user.is_active" status="cancelled" label="Deactivated" class="mt-1.5" />
                             </div>
-                            <p v-if="user.last_login_at" class="mt-2 text-xs text-csc-ink-subtle">
-                                Last sign-in {{ user.last_login_at }}
+
+                            <div class="min-w-0 text-xs text-csc-ink-subtle">
+                                <p class="text-sm text-csc-ink">{{ user.role_label }}</p>
+                                <p class="mt-0.5">{{ user.field_office ?? (user.role === 'field-office' ? 'No office assigned' : 'The whole region') }}</p>
+                            </div>
+
+                            <p class="text-xs text-csc-ink-subtle">
+                                {{ user.last_login_at ? `Last sign-in ${user.last_login_at}` : 'Never signed in' }}
                             </p>
-                            <div class="mt-3 flex items-center justify-between border-t border-csc-line pt-3">
-                                <span class="text-xs text-csc-ink-subtle">{{ user.field_office ?? '—' }}</span>
-                                <AppRowActions v-if="canManage" :actions="actionsFor(user)" layout="card" />
-                            </div>
+
+                            <template v-if="canManage">
+                                <AppRowActions :actions="actionsFor(user)" class="hidden! xl:flex!" />
+                                <AppRowActions
+                                    :actions="actionsFor(user)"
+                                    layout="card"
+                                    class="border-t border-csc-line pt-3 md:col-span-2 xl:hidden!"
+                                />
+                            </template>
                         </li>
                     </ul>
 

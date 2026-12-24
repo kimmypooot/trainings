@@ -10,6 +10,7 @@
 import { computed, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import AppBadge from '@/Components/AppBadge.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppConfirmModal from '@/Components/AppConfirmModal.vue';
@@ -108,7 +109,7 @@ const confirm = () => {
 
 // A one-decimal mean reads as a rating; two decimals read as a measurement the
 // sample size does not support.
-const rating = (expert) => (expert.average === null ? '—' : expert.average.toFixed(1));
+const rating = (expert) => expert.average.toFixed(1);
 </script>
 
 <template>
@@ -117,7 +118,7 @@ const rating = (expert) => (expert.average === null ? '—' : expert.average.toF
     <AuthenticatedLayout title="Subject Matter Experts" current="admin-smes">
         <div class="mx-auto max-w-7xl space-y-5">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p class="text-sm leading-relaxed text-csc-ink-muted">
+                <p class="max-w-3xl text-sm leading-relaxed text-csc-ink-muted">
                     Resource persons who deliver training sessions. Assign them on a training's form;
                     participants rate them at the end of each training day. Deactivate rather than
                     delete — evaluations point at these records.
@@ -144,7 +145,7 @@ const rating = (expert) => (expert.average === null ? '—' : expert.average.toF
                         label="Available"
                         :value="summary.active"
                         icon="check-circle"
-                        tone="success"
+                        :tone="summary.active > 0 ? 'success' : 'brand'"
                         :caption="
                             summary.experts - summary.active > 0
                                 ? `${summary.experts - summary.active} deactivated`
@@ -177,99 +178,56 @@ const rating = (expert) => (expert.average === null ? '—' : expert.average.toF
                 <AppCard
                     v-if="byTrainings.length"
                     title="Assignments per Expert"
-                    subtitle="How the delivery load is spread. Ratings stay in the table, where each one sits beside the number of responses it rests on."
+                    subtitle="How the delivery load is spread. Ratings stay in the list, where each one sits beside the number of responses it rests on."
                     collapsible
                     remember-as="smes-assignments"
                 >
-                    <AppBarList :rows="byTrainings" label-width="14rem" :limit="10" />
+                    <AppBarList :rows="byTrainings" label-width="min(16rem, 45%)" :limit="10" />
                 </AppCard>
 
-                <div class="hidden overflow-hidden rounded-xl border border-csc-line bg-white md:block">
-                    <table class="data-table w-full text-left text-sm">
-                        <thead class="border-b border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
-                            <tr>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Expert</th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Expertise</th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Trainings</th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Rating</th>
-                                <th scope="col" class="px-5 py-3 text-right font-semibold text-csc-ink-muted">
-                                    Actions
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-csc-line">
-                            <tr
-                                v-for="expert in experts"
-                                :key="expert.id"
-                                :class="expert.is_active ? '' : 'opacity-60'"
-                            >
-                                <td class="px-5 py-3.5">
-                                    <Link
-                                        :href="expert.view_url"
-                                        class="font-medium text-csc-blue hover:underline"
-                                    >
-                                        {{ expert.name }}
-                                    </Link>
-                                    <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                                        {{ expert.position || '—' }}
-                                        <span v-if="!expert.is_active" class="ml-1 font-semibold text-danger">
-                                            · Inactive
-                                        </span>
-                                    </p>
-                                    <p v-if="expert.email" class="mt-0.5 text-xs text-csc-ink-subtle">
-                                        {{ expert.email }}
-                                    </p>
-                                </td>
-                                <td class="max-w-xs px-5 py-3.5 text-xs text-csc-ink-muted">
-                                    {{ expert.expertise || '—' }}
-                                </td>
-                                <td class="px-5 py-3.5 text-csc-ink-muted">{{ expert.trainings }}</td>
-                                <td class="px-5 py-3.5">
-                                    <span class="font-semibold text-csc-ink">{{ rating(expert) }}</span>
-                                    <span class="ml-1 text-xs text-csc-ink-subtle">
-                                        ({{ expert.responses }})
-                                    </span>
-                                </td>
-                                <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                    <AppRowActions :actions="actionsFor(expert)" />
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <!-- Card list for narrow screens; the table above is hidden there. -->
-                <div class="grid gap-3 md:hidden">
-                    <AppCard
+                <h2 class="sr-only">Experts</h2>
+                <ul class="divide-y divide-csc-line rounded-xl border border-csc-line bg-white shadow-sm">
+                    <li
                         v-for="expert in experts"
                         :key="expert.id"
-                        :class="expert.is_active ? '' : 'opacity-60'"
+                        class="grid gap-3 p-4 transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl hover:bg-csc-blue-tint/40 sm:px-5 md:grid-cols-2 xl:items-center xl:gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_11rem_auto]"
+                        :class="expert.is_active ? '' : 'bg-csc-mist'"
                     >
-                        <Link :href="expert.view_url" class="font-medium text-csc-blue hover:underline">
-                            {{ expert.name }}
-                        </Link>
-                        <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                            {{ expert.position || '—' }}
-                            <span v-if="!expert.is_active" class="font-semibold text-danger">· Inactive</span>
-                        </p>
-                        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
-                            <div>
-                                <dt class="text-xs text-csc-ink-subtle">Trainings</dt>
-                                <dd class="text-csc-ink">{{ expert.trainings }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs text-csc-ink-subtle">Rating</dt>
-                                <dd class="text-csc-ink">
-                                    {{ rating(expert) }}
-                                    <span class="text-xs text-csc-ink-subtle">({{ expert.responses }})</span>
-                                </dd>
-                            </div>
-                        </dl>
-                        <div class="mt-3">
-                            <AppRowActions :actions="actionsFor(expert)" layout="card" />
+                        <div class="min-w-0 text-xs wrap-anywhere text-csc-ink-subtle">
+                            <Link :href="expert.view_url" class="rounded text-sm font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue">{{ expert.name }}</Link>
+                            <p v-if="expert.position" class="mt-0.5 text-csc-ink-muted">{{ expert.position }}</p>
+                            <p v-if="expert.email" class="mt-0.5">{{ expert.email }}</p>
+                            <AppBadge v-if="!expert.is_active" status="cancelled" label="Inactive" class="mt-1.5" />
                         </div>
-                    </AppCard>
-                </div>
+
+                        <p
+                            class="min-w-0 text-xs leading-relaxed"
+                            :class="expert.expertise ? 'text-csc-ink-muted' : 'text-csc-ink-subtle'"
+                        >
+                            {{ expert.expertise || 'No areas of expertise recorded' }}
+                        </p>
+
+                        <div class="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-xs text-csc-ink-subtle xl:block">
+                            <!-- The rating always sits beside how many responses it rests on. -->
+                            <p v-if="expert.average !== null">
+                                <span class="text-base font-semibold text-csc-ink tabular-nums">{{ rating(expert) }}</span>
+                                from {{ expert.responses }} response{{ expert.responses === 1 ? '' : 's' }}
+                            </p>
+                            <p v-else>Not rated yet</p>
+                            <p>
+                                <span class="font-semibold text-csc-ink tabular-nums">{{ expert.trainings }}</span>
+                                training{{ expert.trainings === 1 ? '' : 's' }}
+                            </p>
+                        </div>
+
+                        <AppRowActions :actions="actionsFor(expert)" class="hidden! xl:flex!" />
+                        <AppRowActions
+                            :actions="actionsFor(expert)"
+                            layout="card"
+                            class="border-t border-csc-line pt-3 md:col-span-2 xl:hidden!"
+                        />
+                    </li>
+                </ul>
             </template>
         </div>
 

@@ -3,13 +3,14 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppCard from '@/Components/AppCard.vue';
-import AppAlert from '@/Components/AppAlert.vue';
+
 import AppButton from '@/Components/AppButton.vue';
 import AppInput from '@/Components/AppInput.vue';
 import AppModal from '@/Components/AppModal.vue';
 import AppSelect from '@/Components/AppSelect.vue';
 import AppTextarea from '@/Components/AppTextarea.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
+import AppBadge from '@/Components/AppBadge.vue';
 import AppPagination from '@/Components/AppPagination.vue';
 
 const props = defineProps({
@@ -182,11 +183,17 @@ const deleteTemplate = (template) =>
 
     <AuthenticatedLayout title="Emails" current="admin-emails">
         <div class="mx-auto max-w-7xl space-y-5">
-            <AppCard
-                title="Send an Announcement"
-                subtitle="Goes to the selected participants by email and as an in-app notification."
+            <p class="text-sm leading-relaxed text-csc-ink-muted">
+                Send an announcement to the participants of a training, by email and as an in-app notification.
+            </p>
+
+            <div
+                class="grid items-start gap-5"
+                :class="samples.length || templates.length ? 'xl:grid-cols-[minmax(0,1fr)_24rem]' : ''"
             >
-                <form class="grid gap-5" novalidate @submit.prevent="submit">
+            <form class="min-w-0 space-y-5" novalidate @submit.prevent="submit">
+                <AppCard title="Who receives it">
+                    <div class="grid gap-5">
                     <AppSelect
                         v-model="form.training_id"
                         label="Training"
@@ -207,7 +214,7 @@ const deleteTemplate = (template) =>
                                     v-model="form.statuses"
                                     type="checkbox"
                                     :value="audience.value"
-                                    class="size-4 rounded border-csc-line text-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
+                                    class="size-4 shrink-0 rounded border-csc-line text-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
                                 />
                                 {{ audience.label }}
                             </label>
@@ -237,7 +244,7 @@ const deleteTemplate = (template) =>
                                     v-model="form.payments"
                                     type="checkbox"
                                     :value="state.value"
-                                    class="size-4 rounded border-csc-line text-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
+                                    class="size-4 shrink-0 rounded border-csc-line text-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
                                 />
                                 {{ state.label }}
                             </label>
@@ -267,7 +274,7 @@ const deleteTemplate = (template) =>
                                         v-model="form.sectors"
                                         type="checkbox"
                                         :value="sector.value"
-                                        class="size-4 rounded border-csc-line text-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
+                                        class="size-4 shrink-0 rounded border-csc-line text-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
                                     />
                                     {{ sector.label }}
                                 </label>
@@ -288,7 +295,7 @@ const deleteTemplate = (template) =>
                                         v-model="form.regions"
                                         type="checkbox"
                                         :value="region.value"
-                                        class="size-4 rounded border-csc-line text-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
+                                        class="size-4 shrink-0 rounded border-csc-line text-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
                                     />
                                     {{ region.label }}
                                 </label>
@@ -296,22 +303,14 @@ const deleteTemplate = (template) =>
                         </fieldset>
                     </div>
 
-                    <!-- How many this actually reaches, straight from the send query. -->
-                    <AppAlert :tone="audienceCount === 0 ? 'warning' : 'info'">
-                        <span v-if="previewing">Counting recipients…</span>
-                        <span v-else-if="audienceCount === null">Adjust the filters to see the audience.</span>
-                        <span v-else-if="audienceCount === 0">
-                            No participants match these filters. Nothing would be sent.
-                        </span>
-                        <span v-else>
-                            This reaches <strong>{{ audienceCount }}</strong> participant(s).
-                        </span>
-                    </AppAlert>
-
                     <p v-if="form.errors.audience" class="text-xs font-medium text-danger">
                         {{ form.errors.audience }}
                     </p>
+                    </div>
+                </AppCard>
 
+                <AppCard title="Message">
+                    <div class="grid gap-5">
                     <AppInput
                         v-model="form.subject"
                         label="Subject"
@@ -336,9 +335,9 @@ const deleteTemplate = (template) =>
                         -->
                         <div class="mt-2">
                             <p class="mb-1.5 text-xs font-medium text-csc-ink-muted">
-                                Insert a placeholder — each is filled in per recipient:
+                                Insert a placeholder. Each is filled in per recipient.
                             </p>
-                            <div class="flex flex-wrap gap-1.5">
+                            <div class="flex flex-wrap gap-2">
                                 <button
                                     v-for="variable in variables"
                                     :key="variable.token"
@@ -351,29 +350,39 @@ const deleteTemplate = (template) =>
                                 </button>
                             </div>
                         </div>
-                    </div>
-
-                    <!-- What the first few recipients will actually receive. -->
-                    <div v-if="samples.length" class="rounded-lg border border-csc-line bg-csc-mist/40 p-4">
-                        <h3 class="mb-2 text-sm font-medium text-csc-ink">Preview</h3>
-                        <ul class="space-y-3">
-                            <li v-for="sample in samples" :key="sample.email" class="text-sm">
-                                <p class="text-xs text-csc-ink-subtle">
-                                    To {{ sample.name }} &lt;{{ sample.email }}&gt;
-                                </p>
-                                <p class="font-medium text-csc-ink">{{ sample.subject }}</p>
-                                <p class="whitespace-pre-line text-csc-ink-muted">{{ sample.body }}</p>
-                            </li>
-                        </ul>
-                    </div>
-
-                    <div class="flex flex-wrap justify-end gap-2">
-                        <AppButton type="button" variant="ghost" @click="openSaveTemplate">
+                        <AppButton type="button" size="sm" variant="ghost" class="mt-4" @click="openSaveTemplate">
                             Save as Template
                         </AppButton>
-                        <AppButton type="button" variant="ghost" icon="envelope" @click="openSendTest">
-                            Send Test
-                        </AppButton>
+                    </div>
+
+                    </div>
+                </AppCard>
+
+                <!--
+                    How many this actually reaches, straight from the send query,
+                    kept beside the button that sends it however far down the
+                    message the sender has scrolled. Not pinned on a phone, where
+                    two lines of it would cover the message being written.
+                -->
+                <div
+                    class="z-(--z-tabbar) flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-xl border border-csc-line bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-6 md:sticky md:bottom-3 md:shadow-lg"
+                >
+                    <p
+                        role="status"
+                        class="mr-auto text-sm"
+                        :class="!previewing && audienceCount === 0 ? 'font-semibold text-warning' : 'text-csc-ink-muted'"
+                    >
+                        <template v-if="previewing">Counting recipients…</template>
+                        <template v-else-if="audienceCount === null">Adjust the filters to see the audience.</template>
+                        <template v-else-if="audienceCount === 0">Nobody matches, so nothing would be sent.</template>
+                        <template v-else>
+                            Reaches
+                            <strong class="font-semibold text-csc-ink tabular-nums">{{ audienceCount }}</strong>
+                            participant{{ audienceCount === 1 ? '' : 's' }}
+                        </template>
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        <AppButton type="button" variant="ghost" @click="openSendTest">Send Test</AppButton>
                         <AppButton
                             type="submit"
                             :loading="form.processing"
@@ -383,13 +392,32 @@ const deleteTemplate = (template) =>
                             Queue Announcement
                         </AppButton>
                     </div>
-                </form>
+                </div>
+            </form>
+
+            <aside v-if="samples.length || templates.length" class="min-w-0 space-y-5" aria-label="Preview and templates">
+            <!-- What the first few recipients will actually receive. -->
+            <AppCard v-if="samples.length" title="Preview" subtitle="As the first few recipients will read it.">
+                <ul class="space-y-4">
+                    <li
+                        v-for="sample in samples"
+                        :key="sample.email"
+                        class="border-t border-csc-line pt-4 text-sm wrap-anywhere first:border-0 first:pt-0"
+                    >
+                        <p class="text-xs text-csc-ink-subtle">To {{ sample.name }} &lt;{{ sample.email }}&gt;</p>
+                        <p v-if="sample.subject" class="mt-1 font-semibold text-csc-ink">{{ sample.subject }}</p>
+                        <p v-if="sample.body" class="mt-1 whitespace-pre-line text-csc-ink-muted">{{ sample.body }}</p>
+                        <p v-if="!sample.subject && !sample.body" class="mt-1 text-csc-ink-subtle">
+                            The message appears here as it is written.
+                        </p>
+                    </li>
+                </ul>
             </AppCard>
 
             <AppCard
                 v-if="templates.length"
                 title="Templates"
-                subtitle="Load one into the form above, then adjust before sending."
+                subtitle="Load one into the message, then adjust before sending."
             >
                 <ul class="divide-y divide-csc-line">
                     <li
@@ -424,44 +452,43 @@ const deleteTemplate = (template) =>
                 </ul>
             </AppCard>
 
-            <AppCard title="Sent Mail" :padded="logs.data.length > 0">
-                <AppEmptyState
-                    v-if="!logs.data.length"
-                    title="Nothing sent yet"
-                    description="Outbound mail is recorded here automatically."
-                    icon="envelope"
-                />
+            </aside>
+            </div>
 
-                <div v-else class="-mx-5 overflow-x-auto sm:-mx-6">
-                    <table class="data-table w-full min-w-160 text-left text-sm">
-                        <thead class="border-y border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
-                            <tr>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Recipient</th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Subject</th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Status</th>
-                                <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Sent</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-csc-line">
-                            <tr v-for="log in logs.data" :key="log.id">
-                                <td class="px-5 py-3.5">
-                                    <p class="font-medium text-csc-ink">{{ log.recipient_name ?? '—' }}</p>
-                                    <p class="mt-0.5 text-xs break-words text-csc-ink-subtle">
-                                        {{ log.recipient_email }}
-                                    </p>
-                                </td>
-                                <td class="px-5 py-3.5 text-csc-ink-muted">{{ log.subject }}</td>
-                                <td class="px-5 py-3.5 text-xs text-csc-ink-muted">{{ log.status }}</td>
-                                <td class="px-5 py-3.5 text-xs whitespace-nowrap text-csc-ink-muted">
-                                    {{ log.sent_at ?? '—' }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+            <section aria-labelledby="sent-mail-heading" class="space-y-3">
+                <h2 id="sent-mail-heading" class="text-base font-semibold text-csc-blue sm:text-lg">Sent Mail</h2>
 
-                <AppPagination :pagination="logs" label="emails" class="pt-3" />
-            </AppCard>
+                <AppCard v-if="!logs.data.length" :padded="false">
+                    <AppEmptyState
+                        title="Nothing sent yet"
+                        description="Outbound mail is recorded here automatically."
+                        icon="envelope"
+                    />
+                </AppCard>
+
+                <template v-else>
+                    <ul class="divide-y divide-csc-line rounded-xl border border-csc-line bg-white shadow-sm">
+                        <li
+                            v-for="log in logs.data"
+                            :key="log.id"
+                            class="grid gap-1 px-4 py-3 text-xs wrap-anywhere text-csc-ink-subtle sm:px-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_10rem] md:items-center md:gap-5"
+                        >
+                            <div class="min-w-0">
+                                <p class="text-sm font-medium text-csc-ink">{{ log.recipient_name ?? log.recipient_email }}</p>
+                                <p v-if="log.recipient_name" class="mt-0.5">{{ log.recipient_email }}</p>
+                            </div>
+                            <p class="min-w-0 text-sm text-csc-ink-muted">{{ log.subject }}</p>
+                            <div class="md:text-right">
+                                <!-- Sent is every ordinary row; only something else is flagged. -->
+                                <AppBadge v-if="log.status !== 'sent'" status="pending" :label="log.status" />
+                                <p>{{ log.sent_at ?? 'No date recorded' }}</p>
+                            </div>
+                        </li>
+                    </ul>
+
+                    <AppPagination :pagination="logs" label="emails" class="pt-2" />
+                </template>
+            </section>
         </div>
 
         <AppModal
@@ -536,7 +563,7 @@ const deleteTemplate = (template) =>
                     <AppButton type="button" variant="ghost" @click="savingTemplate = false">
                         Cancel
                     </AppButton>
-                    <AppButton type="submit" :processing="templateForm.processing">
+                    <AppButton type="submit" :loading="templateForm.processing">
                         Save template
                     </AppButton>
                 </div>

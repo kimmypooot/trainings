@@ -1,8 +1,9 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppAlert from '@/Components/AppAlert.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
@@ -49,7 +50,11 @@ const { filtering } = useFilters({
 
 const { downloading, start } = useDownload();
 
-const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const filtered = computed(() => Boolean(search.value || training.value || year.value || office.value));
+
+const clearFilters = () => {
+    for (const filter of [search, training, year, office]) filter.value = '';
+};
 </script>
 
 <template>
@@ -74,122 +79,106 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
                 <AppStatTile label="Runs" :value="stats.runs" icon="list" caption="SDC runs with attendance" />
             </div>
 
-            <div class="grid gap-3 sm:grid-cols-2" :class="offices.length ? 'xl:grid-cols-5' : 'xl:grid-cols-4'">
-                <AppInput
-                    v-model="search"
-                    label=""
-                    type="search"
-                    placeholder="Search by name, email, agency, or position…"
-                    aria-label="Search participants"
-                    class="xl:col-span-2"
-                />
-                <AppSelect v-model="training" label="" aria-label="Filter by run" placeholder="All runs" :options="trainings" />
-                <AppSelect v-model="year" label="" aria-label="Filter by year" placeholder="All years" :options="years" />
-                <AppSelect
-                    v-if="offices.length"
-                    v-model="office"
-                    label=""
-                    aria-label="Filter by field office"
-                    placeholder="All field offices"
-                    :options="offices"
-                />
-            </div>
-
-            <div class="flex items-center justify-between gap-3">
-                <p class="text-sm text-csc-ink-subtle">{{ plural(participants.total, 'participant') }}</p>
-                <AppButton
-                    :href="exportUrl"
-                    external
-                    variant="ghost"
-                    icon="download"
-                    class="shrink-0"
-                    :loading="downloading === exportUrl"
-                    @click.prevent="start(exportUrl)"
-                >
-                    Export
-                </AppButton>
+            <div class="space-y-3 rounded-xl border border-csc-line bg-white p-4 shadow-sm sm:p-5">
+                <div class="flex flex-col gap-3 sm:flex-row">
+                    <AppInput
+                        v-model="search"
+                        label=""
+                        type="search"
+                        placeholder="Search by name, email, agency, or position…"
+                        aria-label="Search participants"
+                        class="min-w-0 flex-1"
+                    />
+                    <div class="flex gap-2">
+                        <AppButton v-if="filtered" variant="ghost" icon="close" @click="clearFilters">
+                            Clear filters
+                        </AppButton>
+                        <AppButton
+                            :href="exportUrl"
+                            external
+                            variant="ghost"
+                            icon="download"
+                            :loading="downloading === exportUrl"
+                            @click.prevent="start(exportUrl)"
+                        >
+                            Export
+                        </AppButton>
+                    </div>
+                </div>
+                <div class="grid gap-3" :class="offices.length ? 'sm:grid-cols-3' : 'sm:grid-cols-2'">
+                    <AppSelect v-model="training" label="" aria-label="Filter by run" placeholder="All runs" :options="trainings" />
+                    <AppSelect v-model="year" label="" aria-label="Filter by year" placeholder="All years" :options="years" />
+                    <AppSelect
+                        v-if="offices.length"
+                        v-model="office"
+                        label=""
+                        aria-label="Filter by field office"
+                        placeholder="All field offices"
+                        :options="offices"
+                    />
+                </div>
             </div>
 
             <div :class="filteringClass(filtering)" :aria-busy="filtering" class="space-y-5">
+                <h2 class="sr-only">Participants</h2>
+
                 <AppCard v-if="!participants.data.length" :padded="false">
                     <AppEmptyState
-                        title="No one found"
-                        description="Participants appear here once they have attended a Supervisory Development Course."
+                        :title="filtered ? 'No one matches these filters' : 'No one has attended an SDC yet'"
+                        :description="
+                            filtered
+                                ? 'Clear the filters to see everyone on the register.'
+                                : 'Participants appear here once they have attended a Supervisory Development Course.'
+                        "
                         icon="shield"
-                    />
+                    >
+                        <template v-if="filtered" #action>
+                            <AppButton variant="ghost" size="sm" @click="clearFilters">Clear filters</AppButton>
+                        </template>
+                    </AppEmptyState>
                 </AppCard>
 
                 <template v-else>
-                    <div class="hidden overflow-x-auto rounded-xl border border-csc-line bg-white lg:block">
-                        <table class="data-table w-full text-left text-sm">
-                            <thead class="border-b border-csc-line bg-csc-blue-tint/60 text-xs uppercase">
-                                <tr>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Participant</th>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">Position &amp; Agency</th>
-                                    <th scope="col" class="px-5 py-3 font-semibold text-csc-ink-muted">SDC Runs Attended</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-csc-line">
-                                <tr v-for="person in participants.data" :key="person.id" class="align-top">
-                                    <td class="px-5 py-3.5">
-                                        <Link
-                                            :href="`/admin/participants/${person.id}`"
-                                            class="font-medium text-csc-blue hover:underline"
-                                        >
-                                            {{ person.name }}
-                                        </Link>
-                                        <p class="mt-0.5 text-xs text-csc-ink-subtle">{{ person.email }}</p>
-                                        <p v-if="person.field_office" class="mt-0.5 text-xs text-csc-ink-subtle">
-                                            {{ person.field_office }}
-                                        </p>
-                                    </td>
-                                    <td class="px-5 py-3.5 text-csc-ink-muted">
-                                        <p>{{ person.position || '—' }}</p>
-                                        <p v-if="person.salary_grade" class="mt-0.5 text-xs text-csc-ink-subtle">
-                                            {{ person.salary_grade }}
-                                        </p>
-                                        <p class="mt-0.5 text-xs text-csc-ink-subtle">{{ person.agency }}</p>
-                                    </td>
-                                    <td class="px-5 py-3.5">
-                                        <ul class="space-y-2">
-                                            <li v-for="item in person.trainings" :key="item.registration_id">
-                                                <p class="font-medium text-csc-ink">{{ item.title }}</p>
-                                                <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                                                    {{ formatDateRange(item.starts_at, item.ends_at) }} ·
-                                                    {{ item.status_label }}
-                                                    <template v-if="item.certificate">
-                                                        · Certificate {{ item.certificate }}
-                                                    </template>
-                                                </p>
-                                            </li>
-                                        </ul>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <ul class="space-y-3 lg:hidden">
+                    <ul class="divide-y divide-csc-line rounded-xl border border-csc-line bg-white shadow-sm">
                         <li
                             v-for="person in participants.data"
                             :key="person.id"
-                            class="rounded-xl border border-csc-line bg-white p-4"
+                            class="grid gap-4 p-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-8"
                         >
-                            <Link :href="`/admin/participants/${person.id}`" class="font-medium text-csc-blue">
-                                {{ person.name }}
-                            </Link>
-                            <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                                {{ [person.position, person.salary_grade].filter(Boolean).join(' · ') }}
-                            </p>
-                            <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                                {{ [person.agency, person.field_office].filter(Boolean).join(' · ') }}
-                            </p>
+                            <div class="min-w-0 text-xs wrap-anywhere text-csc-ink-subtle">
+                                <Link
+                                    :href="`/admin/participants/${person.id}`"
+                                    class="rounded text-sm font-semibold text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                >
+                                    {{ person.name }}
+                                </Link>
+                                <p class="mt-0.5">{{ person.email }}</p>
+                                <p class="mt-1.5 text-sm text-csc-ink">{{ person.agency || 'No agency on file' }}</p>
+                                <p v-if="person.position || person.salary_grade" class="mt-0.5">
+                                    {{ [person.position, person.salary_grade].filter(Boolean).join(', ') }}
+                                </p>
+                                <p v-if="person.field_office" class="mt-0.5 flex items-start gap-1 text-csc-ink-muted">
+                                    <AppIcon name="building" size="sm" class="shrink-0" />
+                                    {{ person.field_office }}
+                                </p>
+                            </div>
 
-                            <ul class="mt-3 space-y-2 border-t border-csc-line pt-3">
-                                <li v-for="item in person.trainings" :key="item.registration_id">
+                            <!-- The runs down a rule, oldest first as the server sends them. -->
+                            <ul
+                                class="space-y-3 border-l-2 border-csc-blue/20 pl-4"
+                                :aria-label="`SDC runs attended by ${person.name}`"
+                            >
+                                <li v-for="item in person.trainings" :key="item.registration_id" class="min-w-0 text-xs wrap-anywhere">
                                     <p class="text-sm font-medium text-csc-ink">{{ item.title }}</p>
-                                    <p class="mt-0.5 text-xs text-csc-ink-subtle">
-                                        {{ formatDateRange(item.starts_at, item.ends_at) }} · {{ item.status_label }}
+                                    <p class="mt-0.5 text-csc-ink-subtle">
+                                        {{ formatDateRange(item.starts_at, item.ends_at) }}, {{ item.status_label.toLowerCase() }}
+                                    </p>
+                                    <p
+                                        class="mt-1 flex items-start gap-1.5"
+                                        :class="item.certificate ? 'font-medium text-success' : 'text-csc-ink-subtle'"
+                                    >
+                                        <AppIcon name="certificate" size="sm" class="shrink-0" />
+                                        {{ item.certificate ? `Certificate ${item.certificate}` : 'No certificate released' }}
                                     </p>
                                 </li>
                             </ul>

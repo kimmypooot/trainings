@@ -124,7 +124,12 @@ export function niceTicks(max: number, count = 4): number[] {
     const step = [1, 2, 2.5, 5, 10].map((n) => n * magnitude).find((n) => n >= rough) ?? magnitude * 10;
 
     const ticks: number[] = [];
-    for (let value = 0; value <= max + step / 2; value += step) ticks.push(value);
+    // Up to the first tick at or past the maximum. Stopping at the nearest one
+    // left the axis short of the data (24 on an axis to 20) and cut the peak off.
+    for (let value = 0; ; value += step) {
+        ticks.push(value);
+        if (value >= max) break;
+    }
 
     return ticks;
 }

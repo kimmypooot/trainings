@@ -93,7 +93,12 @@ const legend = [
             unreadable, so it keeps its proportions and scrolls sideways inside
             its own frame while the page around it does not.
         -->
-        <div class="overflow-x-auto rounded-xl border border-csc-line bg-white print:overflow-visible">
+        <div
+            tabindex="0"
+            role="region"
+            :aria-label="`${map.title} process map`"
+            class="overflow-x-auto rounded-xl border border-csc-line bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue print:overflow-visible"
+        >
             <svg
                 :viewBox="`0 0 ${GRID.WIDTH} ${height}`"
                 class="block h-auto w-full min-w-245 font-sans"

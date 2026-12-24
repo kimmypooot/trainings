@@ -63,7 +63,7 @@ class FieldOfficeController extends Controller
     public function create(): Response
     {
         return Inertia::render('Admin/FieldOffices/Form', [
-            'office' => null,
+            'fieldOffice' => null,
             'types' => collect(FieldOffice::TYPES)
                 ->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])
                 ->values()
@@ -110,7 +110,7 @@ class FieldOfficeController extends Controller
             ->get();
 
         return Inertia::render('Admin/FieldOffices/Show', [
-            'office' => [
+            'fieldOffice' => [
                 'id' => $fieldOffice->id,
                 'code' => $fieldOffice->code,
                 'name' => $fieldOffice->name,
@@ -162,7 +162,7 @@ class FieldOfficeController extends Controller
     public function edit(FieldOffice $fieldOffice): Response
     {
         return Inertia::render('Admin/FieldOffices/Form', [
-            'office' => [
+            'fieldOffice' => [
                 'id' => $fieldOffice->id,
                 'code' => $fieldOffice->code,
                 'name' => $fieldOffice->name,

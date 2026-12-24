@@ -11,13 +11,23 @@ import AppInput from '@/Components/AppInput.vue';
 import AppTextarea from '@/Components/AppTextarea.vue';
 import AppModal from '@/Components/AppModal.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
+import AppDateTile from '@/Components/AppDateTile.vue';
 import AppFileField from '@/Components/AppFileField.vue';
+import AppFormSection from '@/Components/AppFormSection.vue';
+import AppStageTrack from '@/Components/AppStageTrack.vue';
+import { dateParts, formatDateRange } from '@/dateRange';
 
 const props = defineProps({
     requests: { type: Array, required: true },
     defaultAgency: { type: String, default: null },
     completionKinds: { type: Array, default: () => [] },
 });
+
+const tile = (date) => {
+    const { day, month } = dateParts(date);
+
+    return { day, month };
+};
 
 // --- New request -----------------------------------------------------------
 
@@ -128,30 +138,43 @@ const submitCancel = () =>
     <Head title="Agency Requests" />
 
     <AuthenticatedLayout title="Agency Requests" current="agency-requests">
-        <div class="mx-auto max-w-4xl space-y-5">
-            <AppCard
-                title="Request a Training for Your Agency"
-                subtitle="Ask CSC to conduct a training for your own staff. Attach your agency's letter of request."
-            >
-                <AppButton v-if="!composing" icon="plus" @click="composing = true">
+        <div class="mx-auto max-w-7xl space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <p class="text-sm leading-relaxed text-csc-ink-muted">
+                    Ask CSC to conduct a training for your own staff. You will need a letter of request signed by
+                    your head of office.
+                </p>
+                <AppButton v-if="!composing && requests.length" icon="plus" @click="composing = true">
                     New Request
                 </AppButton>
+            </div>
 
-                <form v-else class="grid gap-5" @submit.prevent="submit">
-                    <AppInput
-                        v-model="form.agency_name"
-                        label="Agency"
-                        hint="Leave as-is unless you are filing on behalf of another office."
-                        :error="form.errors.agency_name"
-                    />
+            <form v-if="composing" class="space-y-5" @submit.prevent="submit">
+                <AppFormSection title="The training" description="Who is asking, and for what.">
+                    <div class="grid gap-5">
+                        <AppInput
+                            v-model="form.agency_name"
+                            label="Agency"
+                            hint="Leave as-is unless you are filing on behalf of another office."
+                            :error="form.errors.agency_name"
+                        />
+                        <AppInput
+                            v-model="form.training_title"
+                            label="Training being requested"
+                            :error="form.errors.training_title"
+                            required
+                        />
+                        <AppInput
+                            v-model="form.expected_participants"
+                            label="Expected number of participants"
+                            type="number"
+                            min="1"
+                            :error="form.errors.expected_participants"
+                        />
+                    </div>
+                </AppFormSection>
 
-                    <AppInput
-                        v-model="form.training_title"
-                        label="Training being requested"
-                        :error="form.errors.training_title"
-                        required
-                    />
-
+                <AppFormSection title="When and where" description="A proposal. The final dates are agreed with HRD.">
                     <div class="grid gap-5 sm:grid-cols-2">
                         <AppInput
                             v-model="form.proposed_start"
@@ -167,166 +190,174 @@ const submitCancel = () =>
                             :error="form.errors.proposed_end"
                             required
                         />
+                        <AppInput
+                            v-model="form.proposed_venue"
+                            label="Proposed venue"
+                            :error="form.errors.proposed_venue"
+                            class="sm:col-span-2"
+                            required
+                        />
                     </div>
+                </AppFormSection>
 
-                    <AppInput
-                        v-model="form.proposed_venue"
-                        label="Proposed venue"
-                        :error="form.errors.proposed_venue"
-                        required
-                    />
-
-                    <AppInput
-                        v-model="form.expected_participants"
-                        label="Expected number of participants"
-                        type="number"
-                        min="1"
-                        :error="form.errors.expected_participants"
-                    />
-
+                <AppFormSection title="Letter of request" description="Signed by your head of office.">
                     <AppFileField
                         id="request-letter"
                         label="Letter of request"
-                        hint="Signed by your head of office. PDF or Word, up to 10 MB."
+                        hint="PDF or Word, up to 10 MB."
                         accept=".pdf,.doc,.docx"
                         required
                         :error="form.errors.request_letter"
                         :progress="form.progress"
                         @change="form.request_letter = $event"
                     />
+                </AppFormSection>
 
-                    <div class="flex justify-end gap-2">
-                        <AppButton type="button" variant="ghost" @click="composing = false">
-                            Cancel
-                        </AppButton>
-                        <AppButton type="submit" :loading="form.processing">Submit Request</AppButton>
-                    </div>
-                </form>
+                <div
+                    class="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-(--z-tabbar) flex justify-end gap-3 rounded-xl border border-csc-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6 md:bottom-3"
+                >
+                    <AppButton variant="ghost" @click="composing = false">Cancel</AppButton>
+                    <AppButton type="submit" :loading="form.processing" icon="check">Submit Request</AppButton>
+                </div>
+            </form>
+
+            <AppCard v-if="!requests.length && !composing" :padded="false">
+                <h2 class="sr-only">Your requests</h2>
+                <AppEmptyState
+                    title="No requests yet"
+                    description="Requests you file on behalf of your agency appear here, with what CSC needs from you next."
+                    icon="document"
+                >
+                    <template #action>
+                        <AppButton icon="plus" @click="composing = true">New Request</AppButton>
+                    </template>
+                </AppEmptyState>
             </AppCard>
 
-            <AppCard title="Your Requests" :padded="requests.length > 0">
-                <AppEmptyState
-                    v-if="!requests.length"
-                    title="No requests yet"
-                    description="Requests you file on behalf of your agency appear here."
-                    icon="document"
-                />
+            <section v-if="requests.length">
+                <h2 class="mb-2 text-sm font-semibold text-csc-ink-muted">Your requests</h2>
+                <ul class="divide-y divide-csc-line rounded-xl border border-csc-line bg-white shadow-sm">
+                    <li v-for="request in requests" :key="request.id" class="flex gap-4 p-4 sm:p-5">
+                        <AppDateTile v-bind="tile(request.confirmed_start ?? request.proposed_start)" class="max-sm:hidden" />
 
-                <ul v-else class="space-y-4">
-                    <li
-                        v-for="request in requests"
-                        :key="request.id"
-                        class="rounded-lg border border-csc-line p-4"
-                    >
-                        <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="font-semibold text-csc-ink">
-                                    {{ request.training_title }}
-                                    <span class="ml-1 font-mono text-xs font-normal text-csc-ink-subtle">
-                                        {{ request.request_code }}
-                                    </span>
-                                </p>
-                                <p class="mt-0.5 text-sm text-csc-ink-subtle">{{ request.agency_name }}</p>
-                                <p class="mt-1 text-sm text-csc-ink-muted">
-                                    {{ request.confirmed_start ?? request.proposed_start }} –
-                                    {{ request.confirmed_end ?? request.proposed_end }}
-                                    · {{ request.confirmed_venue ?? request.proposed_venue }}
-                                    <span v-if="request.confirmed_start" class="text-csc-ink-subtle">(confirmed)</span>
-                                </p>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                                <div class="min-w-0">
+                                    <h3 class="leading-snug font-semibold text-csc-blue">{{ request.training_title }}</h3>
+                                    <p class="mt-0.5 text-sm text-csc-ink-muted">{{ request.agency_name }}</p>
+                                    <p class="mt-0.5 text-xs text-csc-ink-subtle">
+                                        <span class="font-mono">{{ request.request_code }}</span> · Filed {{ request.submitted_at }}
+                                    </p>
+                                </div>
+                                <AppBadge :status="request.status" :label="request.status_label" />
                             </div>
-                            <AppBadge :status="request.status" :label="request.status_label" />
-                        </div>
 
-                        <p class="mt-3 text-sm text-csc-ink-muted">{{ request.message }}</p>
-
-                        <p v-if="request.rejection_reason" class="mt-2 text-sm text-danger">
-                            {{ request.rejection_reason }}
-                        </p>
-
-                        <!-- What HRD has asked for. -->
-                        <div
-                            v-if="request.requirements_text"
-                            class="mt-3 rounded-lg border border-csc-line bg-csc-mist/40 p-3"
-                        >
-                            <h3 class="mb-1 text-xs font-semibold tracking-wide text-csc-ink-muted uppercase">
-                                Requirements from HRD
-                            </h3>
-                            <p class="text-sm whitespace-pre-line text-csc-ink-muted">
-                                {{ request.requirements_text }}
-                            </p>
-                        </div>
-
-                        <!-- Progress through the correspondence. -->
-                        <ol v-if="request.is_open" class="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
-                            <li
-                                v-for="stage in request.stages"
-                                :key="stage.label"
-                                class="flex items-center gap-1.5 text-xs"
-                                :class="stage.reached ? 'text-csc-ink' : 'text-csc-ink-subtle'"
-                            >
-                                <AppIcon
-                                    :name="stage.reached ? 'check' : 'clock'"
-                                    class="size-3.5"
-                                    aria-hidden="true"
-                                />
-                                {{ stage.label }}
-                            </li>
-                        </ol>
-
-                        <!-- Everything that has changed hands. -->
-                        <details v-if="request.documents.length" class="mt-3">
-                            <summary
-                                class="cursor-pointer rounded text-xs font-medium text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                            >
-                                Documents ({{ request.documents.length }})
-                            </summary>
-                            <ul class="mt-2 space-y-1.5">
-                                <li
-                                    v-for="document in request.documents"
-                                    :key="document.id"
-                                    class="text-xs text-csc-ink-muted"
-                                >
-                                    <a
-                                        :href="document.url"
-                                        class="rounded font-medium text-csc-blue underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                    >
-                                        {{ document.kind_label }}
-                                    </a>
-                                    — {{ document.filename }} ({{ document.size }}), {{ document.uploaded_at }}
+                            <ul class="mt-3 flex flex-col gap-x-6 gap-y-1.5 text-sm text-csc-ink-muted sm:flex-row sm:flex-wrap">
+                                <li class="flex items-start gap-2">
+                                    <AppIcon name="calendar" size="sm" class="mt-0.5 shrink-0 text-csc-blue/60" />
+                                    <span>
+                                        {{
+                                            formatDateRange(
+                                                request.confirmed_start ?? request.proposed_start,
+                                                request.confirmed_end ?? request.proposed_end
+                                            )
+                                        }}
+                                        <span class="text-csc-ink-subtle">({{ request.confirmed_start ? 'confirmed' : 'proposed' }})</span>
+                                    </span>
+                                </li>
+                                <li class="flex items-start gap-2">
+                                    <AppIcon name="map-pin" size="sm" class="mt-0.5 shrink-0 text-csc-blue/60" />
+                                    <span><span class="sr-only">Venue: </span>{{ request.confirmed_venue ?? request.proposed_venue }}</span>
+                                </li>
+                                <li v-if="request.expected_participants" class="flex items-start gap-2">
+                                    <AppIcon name="users" size="sm" class="mt-0.5 shrink-0 text-csc-blue/60" />
+                                    About {{ request.expected_participants }} participants
                                 </li>
                             </ul>
-                        </details>
 
-                        <div class="mt-4 flex flex-wrap gap-2">
-                            <AppButton
-                                v-if="request.can_confirm"
-                                size="sm"
-                                icon="upload"
-                                @click="startConfirming(request)"
+                            <p class="mt-3 text-sm text-csc-ink">{{ request.message }}</p>
+
+                            <p
+                                v-if="request.rejection_reason"
+                                class="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger"
                             >
-                                Return Signed Confirmation
-                            </AppButton>
-                            <AppButton
-                                v-if="request.can_submit_completion"
-                                size="sm"
-                                icon="upload"
-                                @click="startCompleting(request)"
+                                <span class="font-semibold">Reason:</span> {{ request.rejection_reason }}
+                            </p>
+                            <p
+                                v-else-if="request.cancellation_reason"
+                                class="mt-3 rounded-lg bg-csc-mist px-3 py-2 text-sm text-csc-ink-muted"
                             >
-                                {{ request.completion_submitted ? 'Resubmit Documents' : 'Submit Post-Training Documents' }}
-                            </AppButton>
-                            <AppButton
-                                v-if="request.can_cancel"
-                                size="sm"
-                                variant="ghost"
-                                icon="close"
-                                @click="startCancelling(request)"
+                                <span class="font-semibold">Reason:</span> {{ request.cancellation_reason }}
+                            </p>
+
+                            <!-- What HRD has asked for. -->
+                            <div v-if="request.requirements_text" class="mt-4 rounded-lg bg-info-soft px-4 py-3">
+                                <h4 class="text-sm font-semibold text-info">Requirements from HRD</h4>
+                                <p class="mt-1 text-sm leading-relaxed break-words whitespace-pre-line text-csc-ink-muted">
+                                    {{ request.requirements_text }}
+                                </p>
+                            </div>
+
+                            <!-- Progress through the correspondence. -->
+                            <AppStageTrack
+                                v-if="request.is_open"
+                                :stages="request.stages"
+                                :aria-label="`Progress of ${request.request_code}`"
+                                class="mt-5"
+                            />
+
+                            <!-- Everything that has changed hands. -->
+                            <details v-if="request.documents.length" class="mt-4">
+                                <summary
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded py-1 text-sm font-medium text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                >
+                                    <AppIcon name="document" size="sm" />
+                                    Documents ({{ request.documents.length }})
+                                </summary>
+                                <ul class="mt-2 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                                    <li v-for="document in request.documents" :key="document.id" class="min-w-0 text-sm wrap-anywhere">
+                                        <a
+                                            :href="document.url"
+                                            class="rounded font-medium text-csc-blue underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                        >
+                                            {{ document.kind_label }}
+                                        </a>
+                                        <p class="text-xs text-csc-ink-subtle">
+                                            {{ document.filename }} ({{ document.size }}), {{ document.uploaded_at }}
+                                        </p>
+                                    </li>
+                                </ul>
+                            </details>
+
+                            <div
+                                v-if="request.can_confirm || request.can_submit_completion || request.can_cancel"
+                                class="mt-4 flex flex-wrap gap-2"
                             >
-                                Withdraw
-                            </AppButton>
+                                <AppButton v-if="request.can_confirm" size="sm" icon="upload" @click="startConfirming(request)">
+                                    Return Signed Confirmation
+                                </AppButton>
+                                <AppButton
+                                    v-if="request.can_submit_completion"
+                                    size="sm"
+                                    icon="upload"
+                                    @click="startCompleting(request)"
+                                >
+                                    {{ request.completion_submitted ? 'Resubmit Documents' : 'Submit Post-Training Documents' }}
+                                </AppButton>
+                                <AppButton
+                                    v-if="request.can_cancel"
+                                    size="sm"
+                                    variant="ghost"
+                                    icon="close"
+                                    @click="startCancelling(request)"
+                                >
+                                    Withdraw
+                                </AppButton>
+                            </div>
                         </div>
                     </li>
                 </ul>
-            </AppCard>
+            </section>
         </div>
 
         <!-- Signed confirmation -->
@@ -383,7 +414,7 @@ const submitCancel = () =>
 
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="ghost" @click="confirming = null">Cancel</AppButton>
-                    <AppButton type="submit" :processing="confirmForm.processing">
+                    <AppButton type="submit" :loading="confirmForm.processing">
                         Submit Confirmation
                     </AppButton>
                 </div>
@@ -426,7 +457,7 @@ const submitCancel = () =>
 
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="ghost" @click="completing = null">Cancel</AppButton>
-                    <AppButton type="submit" :processing="completionForm.processing">
+                    <AppButton type="submit" :loading="completionForm.processing">
                         Submit Documents
                     </AppButton>
                 </div>
@@ -450,7 +481,7 @@ const submitCancel = () =>
 
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="ghost" @click="cancelling = null">Keep It</AppButton>
-                    <AppButton type="submit" variant="accent" :processing="cancelForm.processing">
+                    <AppButton type="submit" variant="accent" :loading="cancelForm.processing">
                         Withdraw Request
                     </AppButton>
                 </div>

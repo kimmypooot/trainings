@@ -23,10 +23,10 @@ const props = defineProps({
 });
 
 const tabs = [
-    { key: 'day', label: 'Per day', icon: 'calendar' },
-    { key: 'month', label: 'Per month', icon: 'calendar' },
-    { key: 'quarter', label: 'Per quarter', icon: 'analytics' },
-    { key: 'year', label: 'Per year', icon: 'trend-up' },
+    { key: 'day', label: 'Day' },
+    { key: 'month', label: 'Month' },
+    { key: 'quarter', label: 'Quarter' },
+    { key: 'year', label: 'Year' },
 ];
 
 // The open tab lives in the fragment, like the roster's, so a reload or a
@@ -115,19 +115,7 @@ const averageLabel = computed(() => ({ day: 'Daily average', month: 'Monthly ave
 
     <AuthenticatedLayout title="Site Visitors" current="admin-visitors">
         <div class="mx-auto max-w-7xl space-y-5">
-            <AppAlert tone="info" title="How visitors are counted">
-                A visitor is counted once per browser session — refreshing a page or moving between
-                pages does not add to it. Days follow Philippine time.
-                <template v-if="summary.tracking_since">
-                    Daily figures begin on <strong>{{ summary.tracking_since }}</strong>.
-                </template>
-                <template v-if="summary.untracked > 0">
-                    {{ formatCount(summary.untracked) }} earlier visits are part of the all-time total but
-                    were counted before visits were recorded by day, so they appear in no period below.
-                </template>
-            </AppAlert>
-
-            <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+            <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 max-md:[&>:last-child]:col-span-2">
                 <AppStatTile
                     label="Today"
                     :value="formatCount(summary.today)"
@@ -160,11 +148,14 @@ const averageLabel = computed(() => ({ day: 'Daily average', month: 'Monthly ave
                 />
             </div>
 
-            <AppTabs v-model="view" :tabs="tabs" aria-label="Visitor breakdown" variant="underline" />
+            <!-- Wrapped: the strip's own negative margin would cancel the gap below it. -->
+            <div>
+                <AppTabs v-model="view" :tabs="tabs" aria-label="Visitors per" variant="underline" />
+            </div>
 
             <AppCard :title="current.title">
                 <template #action>
-                    <div class="w-44">
+                    <div class="w-48">
                         <AppInput
                             v-if="view === 'day'"
                             v-model="month"
@@ -182,7 +173,7 @@ const averageLabel = computed(() => ({ day: 'Daily average', month: 'Monthly ave
                     </div>
                 </template>
 
-                <div class="mb-5 grid grid-cols-3 gap-3 text-sm">
+                <div class="mb-5 grid gap-3 text-sm min-[26rem]:grid-cols-3">
                     <div>
                         <p class="text-xs text-csc-ink-subtle">Total</p>
                         <p class="text-lg font-semibold text-csc-ink tabular-nums">{{ formatCount(total) }}</p>
@@ -195,7 +186,7 @@ const averageLabel = computed(() => ({ day: 'Daily average', month: 'Monthly ave
                     </div>
                     <div>
                         <p class="text-xs text-csc-ink-subtle">Busiest</p>
-                        <p class="truncate text-lg font-semibold text-csc-ink">
+                        <p class="text-lg font-semibold text-csc-ink">
                             {{ busiest ? busiest.label : '—' }}
                         </p>
                     </div>
@@ -211,18 +202,18 @@ const averageLabel = computed(() => ({ day: 'Daily average', month: 'Monthly ave
                     <table class="data-table w-full text-left text-sm">
                         <thead class="border-b border-csc-line text-2xs uppercase">
                             <tr>
-                                <th scope="col" class="py-2 pr-4 font-semibold text-csc-ink-muted">{{ current.period }}</th>
-                                <th scope="col" class="py-2 pr-4 text-right font-semibold text-csc-ink-muted">Visitors</th>
-                                <th scope="col" class="hidden py-2 font-semibold text-csc-ink-muted sm:table-cell">Share</th>
+                                <th scope="col" class="px-3 py-2 font-semibold text-csc-ink-muted">{{ current.period }}</th>
+                                <th scope="col" class="px-3 py-2 text-right font-semibold text-csc-ink-muted">Visitors</th>
+                                <th scope="col" class="hidden px-3 py-2 font-semibold text-csc-ink-muted sm:table-cell">Share</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-csc-line">
                             <tr v-for="row in [...current.rows].reverse()" :key="row.key">
-                                <td class="py-2 pr-4 text-csc-ink-muted">{{ row.label }}</td>
-                                <td class="py-2 pr-4 text-right font-medium text-csc-ink tabular-nums">
+                                <td class="px-3 py-2 text-csc-ink-muted">{{ row.label }}</td>
+                                <td class="px-3 py-2 text-right font-medium text-csc-ink tabular-nums">
                                     {{ formatCount(row.value) }}
                                 </td>
-                                <td class="hidden py-2 sm:table-cell">
+                                <td class="hidden px-3 py-2 sm:table-cell">
                                     <div class="flex items-center gap-2">
                                         <div class="h-1.5 w-32 overflow-hidden rounded-full bg-csc-mist" aria-hidden="true">
                                             <div class="h-full rounded-full bg-csc-blue" :style="{ width: `${share(row.value)}%` }" />
@@ -236,8 +227,8 @@ const averageLabel = computed(() => ({ day: 'Daily average', month: 'Monthly ave
                         </tbody>
                         <tfoot class="border-t border-csc-line">
                             <tr>
-                                <th scope="row" class="py-2 pr-4 font-semibold text-csc-ink">Total</th>
-                                <td class="py-2 pr-4 text-right font-semibold text-csc-ink tabular-nums">
+                                <th scope="row" class="px-3 py-2 font-semibold text-csc-ink">Total</th>
+                                <td class="px-3 py-2 text-right font-semibold text-csc-ink tabular-nums">
                                     {{ formatCount(total) }}
                                 </td>
                                 <td class="hidden sm:table-cell" />
@@ -246,6 +237,19 @@ const averageLabel = computed(() => ({ day: 'Daily average', month: 'Monthly ave
                     </table>
                 </div>
             </AppCard>
+
+            <!-- After the figures: it explains them, and only a first reader needs it. -->
+            <AppAlert tone="info" title="How visitors are counted">
+                A visitor is counted once per browser session — refreshing a page or moving between
+                pages does not add to it. Days follow Philippine time.
+                <template v-if="summary.tracking_since">
+                    Daily figures begin on <strong>{{ summary.tracking_since }}</strong>.
+                </template>
+                <template v-if="summary.untracked > 0">
+                    {{ formatCount(summary.untracked) }} earlier visits are part of the all-time total but
+                    were counted before visits were recorded by day, so they appear in no period above.
+                </template>
+            </AppAlert>
         </div>
     </AuthenticatedLayout>
 </template>

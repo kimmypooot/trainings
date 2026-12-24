@@ -1,11 +1,12 @@
 <script setup>
 import { computed, watch } from 'vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import AppCard from '@/Components/AppCard.vue';
 import AppAlert from '@/Components/AppAlert.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppCombobox from '@/Components/AppCombobox.vue';
+import AppFormSection from '@/Components/AppFormSection.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import AppInput from '@/Components/AppInput.vue';
 import AppSelect from '@/Components/AppSelect.vue';
 
@@ -81,7 +82,15 @@ const unavailableMessage = computed(() =>
     <Head :title="isEdit ? 'Edit Staff Account' : 'New Staff Account'" />
 
     <AuthenticatedLayout :title="isEdit ? 'Edit Staff Account' : 'New Staff Account'" current="admin-users">
-        <div class="mx-auto max-w-4xl space-y-5">
+        <div class="mx-auto max-w-6xl space-y-5">
+            <Link
+                href="/admin/users"
+                class="inline-flex items-center gap-1.5 text-sm font-medium text-csc-blue hover:text-csc-blue-deep"
+            >
+                <AppIcon name="chevron-left" size="sm" />
+                Users &amp; Roles
+            </Link>
+
             <AppAlert v-if="isEdit && Object.keys(form.errors).length" tone="danger">
                 {{ form.errors.role ?? 'Please review the highlighted fields below.' }}
             </AppAlert>
@@ -92,9 +101,9 @@ const unavailableMessage = computed(() =>
                     {{ unavailableMessage }}
                 </AppAlert>
 
-                <AppCard
+                <AppFormSection
                     title="IMIS Employee"
-                    subtitle="Staff come from the Field and Satellite Offices, the Office of the Regional Director and the Human Resource Division."
+                    description="Staff come from the Field and Satellite Offices, the Office of the Regional Director and the Human Resource Division."
                 >
                     <AppCombobox
                         v-model="form.imis_user_id"
@@ -111,9 +120,9 @@ const unavailableMessage = computed(() =>
                         empty-text="No eligible IMIS employee matches."
                         required
                     />
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard v-if="picked" title="Account" subtitle="Read from IMIS. Their next sign-in through IMIS keeps it in step.">
+                <AppFormSection v-if="picked" title="Account" description="Read from IMIS. Their next sign-in through IMIS keeps it in step.">
                     <dl class="grid gap-x-5 gap-y-4 text-sm sm:grid-cols-2">
                         <div>
                             <dt class="text-xs text-csc-ink-subtle">Full Name</dt>
@@ -158,13 +167,14 @@ const unavailableMessage = computed(() =>
                         They sign in from the IMIS portal once IMIS grants them access to the Training Information
                         System. IMIS's grant decides their role from then on.
                     </p>
-                </AppCard>
+                </AppFormSection>
 
-                <div class="flex flex-col gap-3 sm:flex-row sm:justify-end">
-                    <AppButton href="/admin/users" variant="ghost" size="lg">Cancel</AppButton>
+                <div
+                    class="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-(--z-tabbar) flex justify-end gap-3 rounded-xl border border-csc-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6 md:bottom-3"
+                >
+                    <AppButton href="/admin/users" variant="ghost">Cancel</AppButton>
                     <AppButton
                         type="submit"
-                        size="lg"
                         :loading="form.processing"
                         :disabled="!picked || !picked.usable"
                         icon="check"
@@ -182,7 +192,7 @@ const unavailableMessage = computed(() =>
                     to TRAINS.
                 </AppAlert>
 
-                <AppCard title="Account">
+                <AppFormSection title="Account">
                     <div class="grid gap-5 sm:grid-cols-2">
                         <AppInput v-model="form.name" label="Full Name" :error="form.errors.name" required />
                         <AppInput
@@ -193,9 +203,9 @@ const unavailableMessage = computed(() =>
                             required
                         />
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Role and Scope">
+                <AppFormSection title="Role and Scope">
                     <div class="grid gap-5 sm:grid-cols-2">
                         <AppSelect
                             v-model="form.role"
@@ -219,14 +229,10 @@ const unavailableMessage = computed(() =>
                         This role sees participants across the whole region. Only a Field Office account is
                         limited to one office.
                     </p>
-                </AppCard>
+                </AppFormSection>
 
                 <!-- A linked account signs in through IMIS and has no password to reset. -->
-                <AppCard v-if="!linked" title="Reset Password">
-                    <p class="mb-4 text-xs leading-relaxed text-csc-ink-subtle">
-                        Leave blank to keep the current password.
-                    </p>
-
+                <AppFormSection v-if="!linked" title="Reset Password" description="Leave blank to keep the current password.">
                     <div class="grid gap-5 sm:grid-cols-2">
                         <AppInput
                             v-model="form.password"
@@ -241,9 +247,9 @@ const unavailableMessage = computed(() =>
                             :error="form.errors.password_confirmation"
                         />
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Status">
+                <AppFormSection title="Status">
                     <label class="flex items-start gap-3 text-sm text-csc-ink">
                         <input
                             v-model="form.is_active"
@@ -254,11 +260,13 @@ const unavailableMessage = computed(() =>
                             Active — a deactivated account cannot sign in, but its records stay intact.
                         </span>
                     </label>
-                </AppCard>
+                </AppFormSection>
 
-                <div class="flex flex-col gap-3 sm:flex-row sm:justify-end">
-                    <AppButton href="/admin/users" variant="ghost" size="lg">Cancel</AppButton>
-                    <AppButton type="submit" size="lg" :loading="form.processing" icon="check">
+                <div
+                    class="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-(--z-tabbar) flex justify-end gap-3 rounded-xl border border-csc-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6 md:bottom-3"
+                >
+                    <AppButton href="/admin/users" variant="ghost">Cancel</AppButton>
+                    <AppButton type="submit" :loading="form.processing" icon="check">
                         Save Changes
                     </AppButton>
                 </div>

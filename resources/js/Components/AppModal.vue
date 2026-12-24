@@ -51,6 +51,10 @@ const emit = defineEmits(['close']);
 
 const titleId = useId();
 const dialogRef = ref(null);
+const bodyRef = ref(null);
+
+// A body that scrolls with nothing in it to Tab to could not be read by keyboard.
+const bodyNeedsFocus = ref(false);
 
 let lastFocused = null;
 
@@ -115,6 +119,10 @@ watch(
             await nextTick();
             (focusables()[0] ?? dialogRef.value)?.focus();
 
+            const body = bodyRef.value;
+            bodyNeedsFocus.value =
+                !!body && body.scrollHeight > body.clientHeight && !focusables().some((el) => body.contains(el));
+
             return;
         }
 
@@ -150,7 +158,8 @@ onBeforeUnmount(release);
                     class="modal-panel mt-auto flex w-full flex-col rounded-t-2xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl focus:outline-none sm:my-auto sm:rounded-2xl sm:pb-0"
                     :class="[width, allowOverflow ? '' : 'max-h-[calc(100dvh-2rem)] overflow-hidden']"
                 >
-                    <header
+                    <!-- Plain divs: Vue teleports this to the body, where a header or footer element is a page landmark. -->
+                    <div
                         v-if="!hideHeader"
                         class="flex shrink-0 items-start justify-between gap-4 border-b border-csc-line px-5 py-4 sm:px-6"
                     >
@@ -169,21 +178,23 @@ onBeforeUnmount(release);
                         >
                             <AppIcon name="close" />
                         </button>
-                    </header>
+                    </div>
 
                     <div
+                        ref="bodyRef"
+                        :tabindex="bodyNeedsFocus ? 0 : undefined"
                         class="flex-1 px-5 py-4 sm:px-6 sm:py-5"
                         :class="allowOverflow ? '' : 'overflow-y-auto'"
                     >
                         <slot />
                     </div>
 
-                    <footer
+                    <div
                         v-if="$slots.footer"
                         class="shrink-0 border-t border-csc-line bg-csc-blue-tint/50 px-5 py-4 sm:px-6"
                     >
                         <slot name="footer" />
-                    </footer>
+                    </div>
                 </div>
             </div>
         </Transition>

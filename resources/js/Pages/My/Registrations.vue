@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppBadge from '@/Components/AppBadge.vue';
+import AppDateTile from '@/Components/AppDateTile.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppFileField from '@/Components/AppFileField.vue';
 import AppIcon from '@/Components/AppIcon.vue';
@@ -16,7 +17,7 @@ import AppRowActions from '@/Components/AppRowActions.vue';
 import AppPromptModal from '@/Components/AppPromptModal.vue';
 import AppTextarea from '@/Components/AppTextarea.vue';
 import TrainingDetailSections from '@/Components/TrainingDetailSections.vue';
-import { formatDateRange } from '@/dateRange';
+import { dateParts, formatDateRange } from '@/dateRange';
 
 const props = defineProps({
     registrations: { type: Array, required: true },
@@ -60,8 +61,28 @@ const filterTo = (status) =>
  */
 const detailing = ref(null);
 
-const upcoming = computed(() => props.registrations.filter((r) => !r.training.is_past));
-const past = computed(() => props.registrations.filter((r) => r.training.is_past));
+/*
+ * A run that has started is "past" to the server, which on its first morning
+ * put the training somebody was sitting in below everything still to come —
+ * without its venue or its join link. It gets its own group, first.
+ *
+ * The server sends newest first. That is right for a history and backwards for
+ * what is coming, where the next one is the one being looked for.
+ */
+const groups = computed(() => {
+    const underWay = props.registrations.filter((r) => r.training.is_under_way);
+    const upcoming = props.registrations.filter((r) => !r.training.is_past).reverse();
+    const past = props.registrations.filter((r) => r.training.is_past && !r.training.is_under_way);
+
+    return [
+        { label: 'Happening now', registrations: underWay, past: false },
+        { label: 'Upcoming', registrations: upcoming, past: false },
+        { label: 'Past', registrations: past, past: true },
+    ].filter((group) => group.registrations.length);
+});
+
+/** Behind the All chip: the options are counted before the filter is applied. */
+const total = computed(() => props.statusOptions.reduce((sum, option) => sum + option.count, 0));
 
 const money = (value) =>
     Number(value).toLocaleString('en-PH', {
@@ -69,7 +90,23 @@ const money = (value) =>
         maximumFractionDigits: 2,
     });
 
-const schedule = (training) => formatDateRange(training.starts_at, training.ends_at);
+/** "21 Jan 2027, 8:30 AM – 4:30 PM": a one-day run has no need to say its date twice. */
+const schedule = (training) => {
+    const [startDay] = training.starts_at.split(', ');
+    const [endDay, endTime] = (training.ends_at ?? '').split(', ');
+
+    return formatDateRange(training.starts_at, startDay === endDay ? endTime : training.ends_at);
+};
+
+const tile = (date) => {
+    const { day, month } = dateParts(date);
+
+    return { day, month };
+};
+
+// Only while the place is live: a withdrawn or refused registration owes nothing.
+const feeOutstanding = (registration) =>
+    !registration.fee_settled && ['pending', 'approved'].includes(registration.status);
 
 /*
  * Why the join link is not in the dialog yet.
@@ -150,19 +187,11 @@ const submitOutput = () => {
 /*
  * What a participant can do with a registration, built once.
  *
- * The upcoming and past sections are two loops over the same object, and the
- * actions had been written out inside each of them — which is the drift the
- * roster's two layouts were pulled apart to end. "View training details" was
- * in both, "Request withdrawal" only in the first (correctly, a past training
- * cannot be withdrawn from) and "Submit output" only in the second, and
- * nothing said so: they simply differed, and adding a third action would have
- * meant remembering to do it twice.
- *
- * The past section's output button stays where it is, inside the output panel
- * — it belongs to the document beside it rather than to the registration, and
- * its label changes with what has already been filed.
+ * The output button stays where it is, inside the output panel — it belongs to
+ * the document beside it rather than to the registration, and its label changes
+ * with what has already been filed.
  */
-const actionsFor = (registration) => {
+const actionsFor = (registration, isPast) => {
     const actions = [
         {
             label: 'View training details',
@@ -170,6 +199,18 @@ const actionsFor = (registration) => {
             onClick: () => (detailing.value = registration),
         },
     ];
+
+    // On the day of an online session this is what the page is opened for.
+    if (registration.training.meeting_link && !isPast) {
+        actions.unshift({
+            label: 'Join session',
+            icon: 'link',
+            tone: 'success',
+            href: registration.training.meeting_link,
+            external: true,
+            newTab: true,
+        });
+    }
 
     if (registration.can_withdraw) {
         actions.push({
@@ -239,23 +280,13 @@ const submitResubmit = () => {
                 control. Rendered above the empty state too, so a filter that
                 happens to match nothing can still be cleared.
             -->
-            <!--
-                Filter chips, shown only once there is more than one status to
-                choose between — a single chip is a label pretending to be a
-                control. Rendered above the empty state too, so a filter that
-                happens to match nothing can still be cleared.
-
-                The same strip the admin index screens carry. It used to be a
-                seventh hand-rolled copy, and the most divergent of them: pill
-                shaped where every other one was a rounded rectangle, with the
-                count as bare text rather than the pill the others gave it.
-            -->
             <AppFilterChips
                 v-if="statusOptions.length > 1"
                 :model-value="filters.status ?? null"
                 :options="statusOptions"
                 aria-label="Filter registrations by status"
                 allow-all
+                :all-count="total"
                 @update:model-value="filterTo"
             />
 
@@ -266,6 +297,7 @@ const submitResubmit = () => {
                 on would be plainly wrong.
             -->
             <AppCard v-if="!registrations.length && filters.status" :padded="false">
+                <h2 class="sr-only">Your registrations</h2>
                 <AppEmptyState
                     title="No registrations with that status"
                     description="Nothing here matches the filter you have applied."
@@ -278,6 +310,7 @@ const submitResubmit = () => {
             </AppCard>
 
             <AppCard v-else-if="!registrations.length" :padded="false">
+                <h2 class="sr-only">Your registrations</h2>
                 <AppEmptyState
                     title="You have not registered for any training yet"
                     description="Browse the catalogue and reserve a slot — your registrations will be listed here."
@@ -290,225 +323,165 @@ const submitResubmit = () => {
             </AppCard>
 
             <template v-else>
-                <section v-if="upcoming.length">
-                    <h2 class="mb-3 text-sm font-semibold tracking-wide text-csc-ink-subtle uppercase">Upcoming</h2>
-                    <ul class="space-y-3">
-                        <li
-                            v-for="registration in upcoming"
-                            :key="registration.id"
-                            class="rounded-xl border border-csc-line bg-white p-4 sm:p-5"
-                        >
-                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                <div class="min-w-0">
-                                    <h3 class="text-sm font-semibold text-csc-blue">
-                                        <button
-                                            type="button"
-                                            class="rounded text-left hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                            @click="detailing = registration"
-                                        >
-                                            {{ registration.training.title }}
-                                        </button>
-                                    </h3>
-                                    <p class="mt-1 text-xs text-csc-ink-subtle">{{ schedule(registration.training) }}</p>
-                                </div>
-                                <AppBadge :status="registration.status" />
-                            </div>
+                <section v-for="group in groups" :key="group.label">
+                    <h2 class="mb-2 text-sm font-semibold text-csc-ink-muted">{{ group.label }}</h2>
+                    <ul class="divide-y divide-csc-line rounded-xl border border-csc-line bg-white shadow-sm">
+                        <li v-for="registration in group.registrations" :key="registration.id" class="flex gap-4 p-4 sm:p-5">
+                            <AppDateTile v-bind="tile(registration.training.starts_at)" />
 
-                            <dl class="mt-4 grid gap-3 border-t border-csc-line pt-4 text-xs sm:grid-cols-2">
-                                <div class="flex items-start gap-2">
-                                    <AppIcon name="map-pin" size="sm" class="mt-0.5 shrink-0" />
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                                     <div class="min-w-0">
-                                        <dt class="text-csc-ink-subtle">Venue</dt>
-                                        <dd class="mt-0.5 font-medium text-csc-ink">{{ registration.training.venue }}</dd>
-                                        <dd
-                                            v-if="registration.training.venue_details"
-                                            class="mt-0.5 leading-relaxed whitespace-pre-line text-csc-ink-subtle"
-                                        >
-                                            {{ registration.training.venue_details }}
-                                        </dd>
+                                        <h3 class="leading-snug font-semibold text-csc-blue">
+                                            <button
+                                                type="button"
+                                                class="rounded text-left hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                                @click="detailing = registration"
+                                            >
+                                                {{ registration.training.title }}
+                                            </button>
+                                        </h3>
+                                        <p class="mt-0.5 text-sm text-csc-ink-muted">{{ schedule(registration.training) }}</p>
                                     </div>
+                                    <AppBadge :status="registration.status" />
                                 </div>
 
-                                <div v-if="registration.training.mode_label" class="flex items-start gap-2">
-                                    <AppIcon name="link" size="sm" class="mt-0.5 shrink-0" />
-                                    <div>
-                                        <dt class="text-csc-ink-subtle">Mode</dt>
-                                        <dd class="mt-0.5 font-medium text-csc-ink">
-                                            {{ registration.training.mode_label }}
-                                            <span v-if="registration.training.duration_days">
-                                                · {{ registration.training.duration_days }} day{{
-                                                    registration.training.duration_days === 1 ? '' : 's'
-                                                }}
-                                            </span>
-                                        </dd>
-                                    </div>
-                                </div>
-
-                                <div v-if="registration.training.category" class="flex items-start gap-2">
-                                    <AppIcon name="bookmark" size="sm" class="mt-0.5 shrink-0" />
-                                    <div>
-                                        <dt class="text-csc-ink-subtle">Category</dt>
-                                        <dd class="mt-0.5 font-medium text-csc-ink">
-                                            {{ registration.training.category }}
-                                        </dd>
-                                    </div>
-                                </div>
-
-                                <div v-if="registration.training.payment_required" class="flex items-start gap-2">
-                                    <AppIcon name="card" size="sm" class="mt-0.5 shrink-0" />
-                                    <div>
-                                        <dt class="text-csc-ink-subtle">Training fee</dt>
-                                        <dd class="mt-0.5 font-medium text-csc-ink">
-                                            PHP {{ money(registration.training.payment_amount) }}
-                                        </dd>
-                                    </div>
-                                </div>
-                            </dl>
-
-                            <p
-                                v-if="registration.training.description"
-                                class="mt-3 line-clamp-2 text-xs leading-relaxed text-csc-ink-subtle"
-                            >
-                                {{ registration.training.description }}
-                            </p>
-
-                            <div class="mt-4">
-                                <AppRowActions :actions="actionsFor(registration)" layout="card" />
-                            </div>
-
-                            <!--
-                                For a supervisory course the supporting document
-                                is reviewed separately from the registration, so
-                                the participant needs to see which state their
-                                proof is in — and to swap a rejected one.
-                            -->
-                            <div
-                                v-if="registration.supervisory_document"
-                                class="mt-4 rounded-lg border border-csc-line bg-csc-blue-tint/30 p-3"
-                            >
-                                <div class="flex flex-wrap items-center justify-between gap-3">
-                                    <div class="flex items-center gap-2">
-                                        <p class="text-xs font-semibold text-csc-ink">Supporting document</p>
-                                        <AppBadge
-                                            :status="`document_${registration.supervisory_document.status}`"
-                                            :label="registration.supervisory_document.status_label"
-                                        />
-                                    </div>
-                                    <AppButton
-                                        v-if="registration.supervisory_document.can_resubmit"
-                                        size="sm"
-                                        variant="ghost"
-                                        icon="upload"
-                                        @click="startResubmit(registration)"
-                                    >
-                                        Re-upload
-                                    </AppButton>
-                                </div>
-                                <p
-                                    v-if="registration.supervisory_document.remarks"
-                                    class="mt-2 border-t border-csc-line pt-2 text-xs text-csc-ink-muted"
-                                >
-                                    <span class="font-medium">CSC:</span>
-                                    {{ registration.supervisory_document.remarks }}
-                                </p>
-                            </div>
-                        </li>
-                    </ul>
-                </section>
-
-                <section v-if="past.length">
-                    <h2 class="mb-3 text-sm font-semibold tracking-wide text-csc-ink-subtle uppercase">Past</h2>
-                    <ul class="space-y-3">
-                        <li
-                            v-for="registration in past"
-                            :key="registration.id"
-                            class="rounded-xl border border-csc-line bg-white p-4 sm:p-5"
-                        >
-                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                <div class="min-w-0">
-                                    <h3 class="text-sm font-semibold text-csc-ink">
-                                        <button
-                                            type="button"
-                                            class="rounded text-left hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
-                                            @click="detailing = registration"
-                                        >
-                                            {{ registration.training.title }}
-                                        </button>
-                                    </h3>
-                                    <p class="mt-1 text-xs text-csc-ink-subtle">{{ schedule(registration.training) }}</p>
-                                    <p v-if="registration.training.venue" class="text-xs text-csc-ink-subtle">
-                                        {{ registration.training.venue }}
-                                    </p>
-                                </div>
-                                <AppBadge :status="registration.status" />
-                            </div>
-
-                            <!--
-                                A supervisory course is not finished when the
-                                sessions are — the participant owes a written
-                                output, and HRD reviews it before the course
-                                counts as complete.
-                            -->
-                            <div
-                                v-if="registration.output_submission"
-                                class="mt-4 rounded-lg border border-csc-line bg-csc-blue-tint/30 p-3"
-                            >
-                                <p class="text-xs font-semibold text-csc-ink">Training Output</p>
-
-                                <ul
-                                    v-if="registration.output_submission.submitted.length"
-                                    class="mt-2 space-y-2"
-                                >
-                                    <li
-                                        v-for="output in registration.output_submission.submitted"
-                                        :key="output.id"
-                                        class="rounded-md border border-csc-line bg-white p-2.5"
-                                    >
-                                        <div class="flex flex-wrap items-start justify-between gap-2">
-                                            <div class="min-w-0">
-                                                <a
-                                                    :href="output.download_url"
-                                                    class="text-xs font-medium text-csc-blue hover:underline"
-                                                >
-                                                    {{ output.title }}
-                                                </a>
-                                                <p class="mt-0.5 text-2xs text-csc-ink-subtle">
-                                                    {{ output.filename }} · {{ output.size }} ·
-                                                    {{ output.submitted_at }}
-                                                </p>
-                                            </div>
-                                            <AppBadge :status="output.status" :label="output.status_label" />
-                                        </div>
-                                        <p
-                                            v-if="output.remarks"
-                                            class="mt-2 border-t border-csc-line pt-2 text-2xs text-csc-ink-muted"
-                                        >
-                                            <span class="font-medium">CSC:</span> {{ output.remarks }}
-                                        </p>
+                                <ul class="mt-3 flex flex-col gap-x-6 gap-y-1.5 text-sm text-csc-ink-muted sm:flex-row sm:flex-wrap">
+                                    <li v-if="registration.training.venue" class="flex items-start gap-2">
+                                        <AppIcon name="map-pin" size="sm" class="mt-0.5 shrink-0 text-csc-blue/60" />
+                                        <span class="min-w-0">
+                                            <span class="sr-only">Venue: </span>{{ registration.training.venue }}
+                                            <!-- How to find the room matters until the training is over, not after. -->
+                                            <span
+                                                v-if="registration.training.venue_details && !group.past"
+                                                class="block text-xs leading-relaxed whitespace-pre-line text-csc-ink-subtle"
+                                            >{{ registration.training.venue_details }}</span>
+                                        </span>
+                                    </li>
+                                    <li v-if="registration.training.mode_label" class="flex items-start gap-2">
+                                        <AppIcon name="clock" size="sm" class="mt-0.5 shrink-0 text-csc-blue/60" />
+                                        <span>
+                                            {{ registration.training.mode_label }}<template v-if="registration.training.duration_days">, {{ registration.training.duration_days }} day{{ registration.training.duration_days === 1 ? '' : 's' }}</template>
+                                        </span>
+                                    </li>
+                                    <li v-if="registration.training.payment_required" class="flex items-start gap-2">
+                                        <AppIcon name="card" size="sm" class="mt-0.5 shrink-0 text-csc-blue/60" />
+                                        <span><span class="sr-only">Training fee: </span>₱{{ money(registration.training.payment_amount) }}</span>
                                     </li>
                                 </ul>
 
-                                <p v-else class="mt-1 text-xs text-csc-ink-subtle">
-                                    You have not submitted an output for this training yet.
+                                <!--
+                                    An open fee is the usual reason a place or a join
+                                    link is held up, and this list never said so.
+                                -->
+                                <p
+                                    v-if="feeOutstanding(registration)"
+                                    class="mt-3 flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning"
+                                >
+                                    <AppIcon name="info" size="sm" class="mt-0.5 shrink-0" />
+                                    <span>
+                                        Your training fee has not been confirmed yet.
+                                        <Link
+                                            href="/my/payments"
+                                            class="rounded font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                        >Go to Payments</Link>
+                                    </span>
                                 </p>
 
-                                <AppButton
-                                    class="mt-3"
-                                    size="sm"
-                                    variant="ghost"
-                                    icon="upload"
-                                    @click="startOutput(registration)"
+                                <!--
+                                    For a supervisory course the supporting document
+                                    is reviewed separately from the registration, so
+                                    the participant needs to see which state their
+                                    proof is in — and to swap a rejected one.
+                                -->
+                                <div
+                                    v-if="registration.supervisory_document && !group.past"
+                                    class="mt-4 rounded-lg border border-csc-line bg-csc-blue-tint/30 p-3"
                                 >
-                                    {{
-                                        registration.output_submission.submitted.length
-                                            ? 'Submit Another'
-                                            : 'Submit Output'
-                                    }}
-                                </AppButton>
-                            </div>
+                                    <div class="flex flex-wrap items-center justify-between gap-3">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <p class="text-sm font-semibold text-csc-ink">Supporting document</p>
+                                            <AppBadge
+                                                :status="`document_${registration.supervisory_document.status}`"
+                                                :label="registration.supervisory_document.status_label"
+                                            />
+                                        </div>
+                                        <AppButton
+                                            v-if="registration.supervisory_document.can_resubmit"
+                                            size="sm"
+                                            variant="ghost"
+                                            icon="upload"
+                                            @click="startResubmit(registration)"
+                                        >
+                                            Re-upload
+                                        </AppButton>
+                                    </div>
+                                    <p
+                                        v-if="registration.supervisory_document.remarks"
+                                        class="mt-2 border-t border-csc-line pt-2 text-sm text-csc-ink-muted"
+                                    >
+                                        <span class="font-medium">CSC:</span>
+                                        {{ registration.supervisory_document.remarks }}
+                                    </p>
+                                </div>
 
-                            <div class="mt-3">
-                                <AppRowActions :actions="actionsFor(registration)" layout="card" />
+                                <!--
+                                    A supervisory course is not finished when the
+                                    sessions are — the participant owes a written
+                                    output, and HRD reviews it before the course
+                                    counts as complete.
+                                -->
+                                <div
+                                    v-if="registration.output_submission"
+                                    class="mt-4 rounded-lg border border-csc-line bg-csc-blue-tint/30 p-3"
+                                >
+                                    <p class="text-sm font-semibold text-csc-ink">Training Output</p>
+
+                                    <ul v-if="registration.output_submission.submitted.length" class="mt-2 space-y-2">
+                                        <li
+                                            v-for="output in registration.output_submission.submitted"
+                                            :key="output.id"
+                                            class="rounded-md border border-csc-line bg-white p-3"
+                                        >
+                                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                                <div class="min-w-0">
+                                                    <a
+                                                        :href="output.download_url"
+                                                        class="rounded text-sm font-medium break-words text-csc-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                                                    >
+                                                        {{ output.title }}
+                                                    </a>
+                                                    <p class="mt-0.5 text-xs break-words text-csc-ink-subtle">
+                                                        {{ output.filename }} · {{ output.size }} · {{ output.submitted_at }}
+                                                    </p>
+                                                </div>
+                                                <AppBadge :status="output.status" :label="output.status_label" />
+                                            </div>
+                                            <p
+                                                v-if="output.remarks"
+                                                class="mt-2 border-t border-csc-line pt-2 text-sm text-csc-ink-muted"
+                                            >
+                                                <span class="font-medium">CSC:</span> {{ output.remarks }}
+                                            </p>
+                                        </li>
+                                    </ul>
+
+                                    <p v-else class="mt-1 text-sm text-csc-ink-muted">
+                                        You have not submitted an output for this training yet.
+                                    </p>
+
+                                    <AppButton
+                                        class="mt-3"
+                                        size="sm"
+                                        :variant="registration.output_submission.submitted.length ? 'ghost' : 'primary'"
+                                        icon="upload"
+                                        @click="startOutput(registration)"
+                                    >
+                                        {{ registration.output_submission.submitted.length ? 'Submit Another' : 'Submit Output' }}
+                                    </AppButton>
+                                </div>
+
+                                <AppRowActions :actions="actionsFor(registration, group.past)" layout="card" class="mt-4" />
                             </div>
                         </li>
                     </ul>

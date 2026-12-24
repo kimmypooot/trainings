@@ -36,9 +36,9 @@ const shares = [
 
 const bars = [
     { key: 'ageBand', label: 'Age Band', tone: 'ordinal', labelWidth: '7rem' },
-    { key: 'positionLevel', label: 'Position Level', tone: 'ordinal', labelWidth: '11rem' },
-    { key: 'sector', label: 'Sector', tone: 'brand', labelWidth: '11rem' },
-    { key: 'employmentStatus', label: 'Employment Status', tone: 'brand', labelWidth: '11rem' },
+    { key: 'positionLevel', label: 'Position Level', tone: 'ordinal', labelWidth: 'min(16rem, 45%)' },
+    { key: 'sector', label: 'Sector', tone: 'brand', labelWidth: 'min(16rem, 45%)' },
+    { key: 'employmentStatus', label: 'Employment Status', tone: 'brand', labelWidth: 'min(16rem, 45%)' },
 ];
 </script>
 
@@ -63,7 +63,7 @@ const bars = [
 
         <div class="flex items-baseline gap-2 rounded-lg bg-csc-blue-tint px-4 py-3">
             <span class="text-2xl font-bold text-csc-blue">{{ formatCount(breakdown.total) }}</span>
-            <span class="text-sm text-csc-ink-muted">registration(s) in scope</span>
+            <span class="text-sm text-csc-ink-muted">registration{{ breakdown.total === 1 ? '' : 's' }} in scope</span>
         </div>
 
         <div class="mt-6 grid gap-x-8 gap-y-7 sm:grid-cols-2">

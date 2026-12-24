@@ -92,64 +92,58 @@ function pickTraining(id) {
 </script>
 
 <template>
-    <AppCard title="Report by Selected Training">
-        <AppSelect
-            :model-value="selectedTrainingId ?? ''"
-            label="Training"
-            placeholder="Select a training…"
-            :options="trainingOptions"
-            @update:model-value="pickTraining($event)"
-        />
+    <div class="space-y-5">
+        <AppCard title="Report by Selected Training">
+            <AppSelect
+                :model-value="selectedTrainingId ?? ''"
+                label="Training"
+                placeholder="Select a training…"
+                :options="trainingOptions"
+                @update:model-value="pickTraining($event)"
+            />
 
-        <div v-if="loading" class="mt-5">
-            <ReportSkeleton :tiles="4" label="Building report" />
-        </div>
+            <AppEmptyState
+                v-if="!loading && !trainingReport"
+                icon="analytics"
+                title="No training selected"
+                description="Pick a training above to see its revenue and participant breakdown."
+                compact
+            />
 
-        <AppEmptyState
-            v-else-if="!trainingReport"
-            icon="analytics"
-            title="No training selected"
-            description="Pick a training above to see its revenue and participant breakdown."
-            compact
-        />
-
-        <template v-else>
-            <!--
-                The scope, stated as a heading rather than a line of grey
-                metadata. This strip is what a printed report is read from, so
-                it names the run every number below it belongs to.
-            -->
-            <div
-                class="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-csc-blue-tint px-4 py-3.5"
-            >
-                <p class="text-base font-semibold text-csc-blue">{{ trainingReport.training.title }}</p>
-                <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
-                    <p class="text-sm text-csc-ink-muted">
-                        {{ trainingReport.training.dates }}
-                        <span v-if="durationLabel" class="text-csc-ink-subtle">· {{ durationLabel }}</span>
-                    </p>
-                    <p v-if="trainingReport.training.payment_amount" class="text-sm text-csc-ink-muted">
-                        Fee
-                        <span class="font-semibold text-csc-ink tabular-nums">
-                            {{ money(trainingReport.training.payment_amount) }}
-                        </span>
-                    </p>
+            <template v-else-if="!loading">
+                <!--
+                    The scope, stated as a heading rather than a line of grey
+                    metadata. This strip is what a printed report is read from, so
+                    it names the run every number below it belongs to.
+                -->
+                <div
+                    class="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-csc-blue-tint px-4 py-3.5"
+                >
+                    <p class="text-base font-semibold text-csc-blue">{{ trainingReport.training.title }}</p>
+                    <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
+                        <p class="text-sm text-csc-ink-muted">
+                            {{ trainingReport.training.dates }}
+                            <span v-if="durationLabel" class="text-csc-ink-subtle">· {{ durationLabel }}</span>
+                        </p>
+                        <p v-if="trainingReport.training.payment_amount" class="text-sm text-csc-ink-muted">
+                            Fee
+                            <span class="font-semibold text-csc-ink tabular-nums">
+                                {{ money(trainingReport.training.payment_amount) }}
+                            </span>
+                        </p>
+                    </div>
                 </div>
-            </div>
+            </template>
+        </AppCard>
 
+        <ReportSkeleton v-if="loading" :tiles="4" label="Building report" />
+
+        <template v-else-if="trainingReport">
             <!-- The two report forms share one scope. -->
-            <div class="mt-4">
-                <AppTabs v-model="subtype" :tabs="subtypes" aria-label="Report form" size="sm" />
-            </div>
+            <AppTabs v-model="subtype" :tabs="subtypes" aria-label="Report form" size="sm" />
 
-            <div class="mt-4">
-                <RevenuePanel v-if="subtype === 'revenue'" :revenue="trainingReport.revenue" :export-url="revenueExportUrl" />
-                <BreakdownPanel
-                    v-else
-                    :breakdown="trainingReport.breakdown"
-                    :export-url="breakdownExportUrl"
-                />
-            </div>
+            <RevenuePanel v-if="subtype === 'revenue'" :revenue="trainingReport.revenue" :export-url="revenueExportUrl" />
+            <BreakdownPanel v-else :breakdown="trainingReport.breakdown" :export-url="breakdownExportUrl" />
         </template>
-    </AppCard>
+    </div>
 </template>

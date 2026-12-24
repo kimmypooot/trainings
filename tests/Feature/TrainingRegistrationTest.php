@@ -756,6 +756,37 @@ class TrainingRegistrationTest extends TestCase
             );
     }
 
+    public function test_my_registrations_tells_a_running_training_from_a_finished_one(): void
+    {
+        $user = $this->participant();
+
+        $register = fn (string $title, string $starts, string $ends, RegistrationStatus $status) => Registration::factory()->create([
+            'user_id' => $user->id,
+            'status' => $status,
+            'training_id' => Training::factory()->create([
+                'title' => $title,
+                'starts_at' => now()->modify($starts),
+                'ends_at' => now()->modify($ends),
+            ])->id,
+        ]);
+
+        // Listed newest start first, which is the order asserted below.
+        $register('Upcoming', '+1 day', '+2 days', RegistrationStatus::Approved);
+        $register('Running', '-1 hour', '+1 day', RegistrationStatus::Approved);
+        $register('Running but cancelled', '-2 hours', '+1 day', RegistrationStatus::Cancelled);
+        $register('Finished', '-3 days', '-2 days', RegistrationStatus::Approved);
+
+        $this->actingAs($user)
+            ->get('/my/registrations')
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('registrations.0.training.is_under_way', false)
+                ->where('registrations.1.training.title', 'Running')
+                ->where('registrations.1.training.is_under_way', true)
+                ->where('registrations.2.training.is_under_way', false)
+                ->where('registrations.3.training.is_under_way', false)
+            );
+    }
+
     public function test_dashboard_surfaces_the_next_training(): void
     {
         $user = $this->participant();

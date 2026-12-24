@@ -1,11 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppAlert from '@/Components/AppAlert.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppConfirmModal from '@/Components/AppConfirmModal.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import AppTextarea from '@/Components/AppTextarea.vue';
 
 const props = defineProps({
@@ -49,7 +50,7 @@ const confirmEnable = () => {
     <Head title="Maintenance Mode" />
 
     <AuthenticatedLayout title="Maintenance Mode" current="admin-maintenance">
-        <div class="mx-auto max-w-3xl space-y-5">
+        <div class="mx-auto max-w-4xl space-y-5">
             <AppAlert
                 v-if="enabled"
                 tone="danger"
@@ -59,36 +60,25 @@ const confirmEnable = () => {
                 including this screen, so the switch can be turned back off at any time.
             </AppAlert>
 
-            <AppAlert
-                v-else
-                tone="info"
-                title="How maintenance mode works"
-            >
-                While it is on, the public pages and the participant portal are replaced by a
-                maintenance notice. CSC staff are unaffected and keep working normally — the
-                banner they see across the app is what keeps this from staying on by accident.
-                Sign-in, emailed verification and reset links, certificate verification, and the
-                venue attendance station stay open to everyone.
-            </AppAlert>
-
-            <AppCard title="Maintenance Mode" subtitle="Control who can reach the site.">
-                <div class="flex items-center justify-between gap-4">
+            <AppCard>
+                <div class="flex items-center gap-4">
+                    <span
+                        class="flex size-12 shrink-0 items-center justify-center rounded-full"
+                        :class="enabled ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success'"
+                    >
+                        <AppIcon :name="enabled ? 'lock' : 'check'" size="lg" />
+                    </span>
                     <div>
-                        <p class="text-sm font-medium text-csc-ink">Current status</p>
-                        <span
-                            class="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
-                            :class="enabled ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success'"
-                        >
-                            <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
-                            {{ enabled ? 'Under maintenance' : 'Live' }}
-                        </span>
-                        <p v-if="maintenance.updated_by" class="mt-2 text-xs text-csc-ink-subtle">
+                        <h2 class="text-lg font-semibold tracking-tight" :class="enabled ? 'text-danger' : 'text-csc-blue'">
+                            {{ enabled ? 'The site is under maintenance' : 'The site is live' }}
+                        </h2>
+                        <p v-if="maintenance.updated_by" class="mt-0.5 text-xs text-csc-ink-subtle">
                             Last changed by {{ maintenance.updated_by }}{{ maintenance.updated_at ? ` on ${maintenance.updated_at}` : '' }}
                         </p>
                     </div>
                 </div>
 
-                <form class="mt-6 space-y-5" novalidate @submit.prevent="submit">
+                <form class="mt-5 space-y-5 border-t border-csc-line pt-5" novalidate @submit.prevent="submit">
                     <AppTextarea
                         v-model="form.message"
                         label="Message shown on the maintenance page"
@@ -122,6 +112,26 @@ const confirmEnable = () => {
                         </AppButton>
                     </div>
                 </form>
+            </AppCard>
+
+            <!-- What the switch does, split the way the question is asked: who loses the site, who keeps it. -->
+            <AppCard title="While maintenance mode is on">
+                <dl class="grid gap-5 text-sm leading-relaxed sm:grid-cols-2 sm:gap-8">
+                    <div>
+                        <dt class="font-semibold text-csc-ink">Replaced by the notice</dt>
+                        <dd class="mt-1 text-csc-ink-muted">The public pages and the participant portal.</dd>
+                    </div>
+                    <div>
+                        <dt class="font-semibold text-csc-ink">Still open</dt>
+                        <dd class="mt-1 text-csc-ink-muted">
+                            Everything CSC staff use. Sign-in, emailed verification and reset links, certificate
+                            verification, and the venue attendance station stay open to everyone.
+                        </dd>
+                    </div>
+                </dl>
+                <p class="mt-5 border-t border-csc-line pt-4 text-sm text-csc-ink-muted">
+                    Staff see a banner across the app for as long as it is on, so it is not left on by accident.
+                </p>
             </AppCard>
         </div>
 

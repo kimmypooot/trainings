@@ -169,6 +169,11 @@ class RegistrationController extends Controller
                         : null,
                     'has_meeting_link' => filled($registration->training->meeting_link),
                     'is_past' => $registration->training->starts_at->isPast(),
+                    // Started, not over, and still holding a place. A cancelled
+                    // seat in a running course is not something happening now.
+                    'is_under_way' => $registration->status->occupiesSlot()
+                        && $registration->training->starts_at->isPast()
+                        && $registration->training->ends_at->isFuture(),
                     'url' => route('trainings.show', $registration->training->slug),
                 ],
             ])->all(),

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import AppBadge from '@/Components/AppBadge.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppConfirmModal from '@/Components/AppConfirmModal.vue';
@@ -245,6 +246,12 @@ const submitRename = () => {
     );
 };
 
+const typedActionsFor = (row) => [
+    { label: 'Edit', icon: 'pencil', onClick: () => openRename(row) },
+    { label: 'Match existing', icon: 'link', onClick: () => openMatch(row) },
+    { label: 'Add to list', icon: 'plus', href: row.add_url },
+];
+
 const hasFilters = computed(
     () => Boolean(search.value || sector.value || fieldOfficeId.value || status.value)
 );
@@ -263,7 +270,7 @@ const clearFilters = () => {
     <AuthenticatedLayout title="Agencies" current="admin-agencies">
         <div class="mx-auto max-w-7xl space-y-5">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p class="max-w-2xl text-sm leading-relaxed text-csc-ink-muted">
+                <p class="max-w-3xl text-sm leading-relaxed text-csc-ink-muted">
                     The employer list participants choose from on their profile. Picking an agency also
                     fills in its sector and field office, so keeping this list right is what keeps those
                     two right. Deactivate rather than delete — existing profiles point at these records.
@@ -271,7 +278,7 @@ const clearFilters = () => {
                 <AppButton href="/admin/agencies/create" icon="plus">Add agency</AppButton>
             </div>
 
-            <div class="grid gap-3 sm:grid-cols-3">
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 max-sm:[&>:last-child]:col-span-2">
                 <AppStatTile
                     label="On the list"
                     :value="counts.all"
@@ -321,194 +328,126 @@ const clearFilters = () => {
                     compact
                 />
 
-                <div v-else class="space-y-2">
-                    <div
+                <template v-else>
+                    <ul class="divide-y divide-csc-line">
+                    <li
                         v-for="row in unlisted.rows"
                         :key="row.name"
-                        class="flex flex-col gap-2 rounded-lg border border-csc-line p-3 sm:flex-row sm:items-center sm:justify-between"
+                        class="flex flex-col gap-2 py-3 first:pt-0 lg:flex-row lg:items-center lg:justify-between lg:gap-6"
                     >
                         <div class="min-w-0">
-                            <p class="truncate text-sm font-medium text-csc-ink">{{ row.name }}</p>
+                            <p class="text-sm font-medium wrap-anywhere text-csc-ink">{{ row.name }}</p>
                             <p class="text-xs text-csc-ink-subtle">{{ people(row.participants) }}</p>
                         </div>
-                        <div class="flex shrink-0 flex-wrap gap-2">
-                            <AppButton
-                                variant="ghost"
-                                size="sm"
-                                icon="pencil"
-                                @click="openRename(row)"
-                            >
-                                Edit
-                            </AppButton>
-                            <AppButton
-                                variant="ghost"
-                                size="sm"
-                                icon="link"
-                                @click="openMatch(row)"
-                            >
-                                Match existing
-                            </AppButton>
-                            <AppButton :href="row.add_url" variant="secondary" size="sm" icon="plus">
-                                Add to list
-                            </AppButton>
-                        </div>
-                    </div>
+                        <!-- Labelled at every width: three different decisions, not three obvious icons. -->
+                        <AppRowActions :actions="typedActionsFor(row)" layout="card" class="shrink-0" />
+                    </li>
+                    </ul>
 
-                    <p v-if="unlisted.distinct > unlisted.shown" class="pt-1 text-xs text-csc-ink-subtle">
+                    <p v-if="unlisted.distinct > unlisted.shown" class="border-t border-csc-line pt-3 text-xs text-csc-ink-subtle">
                         Showing the {{ unlisted.shown }} most common of {{ unlisted.distinct }} typed
                         employers. Adding these first clears the most records.
                     </p>
-                </div>
+                </template>
             </AppCard>
 
-            <AppCard title="Agency list">
-                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <AppInput v-model="search" label="Search" placeholder="Name or acronym" />
-                    <AppSelect
-                        v-model="sector"
-                        label="Sector"
-                        :options="sectors"
-                        placeholder="All sectors"
-                    />
-                    <AppSelect
-                        v-model="fieldOfficeId"
-                        label="Field office"
-                        :options="offices"
-                        placeholder="All offices"
-                    />
-                    <AppSelect
-                        v-model="status"
-                        label="Status"
-                        :options="statusOptions"
-                        placeholder="Active and inactive"
-                    />
-                </div>
+            <section aria-labelledby="agency-list-heading" class="space-y-5">
+                <h2 id="agency-list-heading" class="text-base font-semibold text-csc-blue sm:text-lg">Agency list</h2>
 
-                <div :class="filteringClass(filtering)" :aria-busy="filtering" class="mt-4 space-y-3">
-                    <AppEmptyState
-                        v-if="agencies.data.length === 0"
-                        icon="building"
-                        :title="hasFilters ? 'No agencies match' : 'The employer list is empty'"
-                        :description="
-                            hasFilters
-                                ? 'Nothing on the list matches these filters.'
-                                : 'Add the first agency to start offering it on the profile form.'
-                        "
-                    >
-                        <AppButton v-if="hasFilters" variant="secondary" @click="clearFilters">
+                <div class="space-y-3 rounded-xl border border-csc-line bg-white p-4 shadow-sm sm:p-5">
+                    <div class="flex flex-col gap-3 sm:flex-row">
+                        <AppInput
+                            v-model="search"
+                            label=""
+                            type="search"
+                            placeholder="Search by name or acronym…"
+                            aria-label="Search agencies"
+                            class="min-w-0 flex-1"
+                        />
+                        <AppButton v-if="hasFilters" variant="ghost" icon="close" @click="clearFilters">
                             Clear filters
                         </AppButton>
-                    </AppEmptyState>
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-3">
+                        <AppSelect
+                            v-model="sector"
+                            label=""
+                            aria-label="Filter by sector"
+                            :options="sectors"
+                            placeholder="All sectors"
+                        />
+                        <AppSelect
+                            v-model="fieldOfficeId"
+                            label=""
+                            aria-label="Filter by field office"
+                            :options="offices"
+                            placeholder="All offices"
+                        />
+                        <AppSelect
+                            v-model="status"
+                            label=""
+                            aria-label="Filter by status"
+                            :options="statusOptions"
+                            placeholder="Active and inactive"
+                        />
+                    </div>
+                </div>
+
+                <div :class="filteringClass(filtering)" :aria-busy="filtering" class="space-y-5">
+                    <AppCard v-if="agencies.data.length === 0" :padded="false">
+                        <AppEmptyState
+                            icon="building"
+                            :title="hasFilters ? 'No agencies match' : 'The employer list is empty'"
+                            :description="
+                                hasFilters
+                                    ? 'Nothing on the list matches these filters.'
+                                    : 'Add the first agency to start offering it on the profile form.'
+                            "
+                        >
+                            <template v-if="hasFilters" #action>
+                                <AppButton variant="ghost" size="sm" @click="clearFilters">Clear filters</AppButton>
+                            </template>
+                        </AppEmptyState>
+                    </AppCard>
 
                     <template v-else>
-                        <!-- Table above md, cards below: the same action set either way. -->
-                        <div class="hidden overflow-x-auto md:block">
-                            <table class="data-table w-full text-left text-sm">
-                                <thead>
-                                    <tr
-                                        class="border-b border-csc-line text-xs uppercase tracking-wide text-csc-ink-subtle"
-                                    >
-                                        <th class="px-3 py-2 font-semibold">Agency</th>
-                                        <th class="px-3 py-2 font-semibold">Sector</th>
-                                        <th class="px-3 py-2 font-semibold">Field office</th>
-                                        <th class="px-3 py-2 text-right font-semibold">Participants</th>
-                                        <th class="px-3 py-2"><span class="sr-only">Actions</span></th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr
-                                        v-for="agency in agencies.data"
-                                        :key="agency.id"
-                                        class="border-b border-csc-line/70 last:border-0"
-                                        :class="agency.is_active ? '' : 'opacity-60'"
-                                    >
-                                        <td class="px-3 py-2.5">
-                                            <p class="font-medium text-csc-ink">
-                                                {{ agency.name }}
-                                                <span
-                                                    v-if="!agency.is_active"
-                                                    class="ml-1 text-xs font-semibold text-danger"
-                                                >
-                                                    · Inactive
-                                                </span>
-                                            </p>
-                                            <p v-if="agency.acronym" class="text-xs text-csc-ink-subtle">
-                                                {{ agency.acronym }}
-                                            </p>
-                                        </td>
-                                        <td class="px-3 py-2.5 text-csc-ink-muted">{{ agency.sector }}</td>
-                                        <td class="px-3 py-2.5 text-csc-ink-muted">
-                                            <span v-if="agency.field_office">{{ agency.field_office }}</span>
-                                            <span v-else class="font-semibold text-warning">Not set</span>
-                                        </td>
-                                        <td
-                                            class="px-3 py-2.5 text-right tabular-nums text-csc-ink-muted"
-                                        >
-                                            {{ agency.participants }}
-                                        </td>
-                                        <td class="px-3 py-2.5 text-right">
-                                            <AppRowActions :actions="actionsFor(agency)" />
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div class="space-y-2 md:hidden">
-                            <div
+                        <ul class="divide-y divide-csc-line rounded-xl border border-csc-line bg-white shadow-sm">
+                            <li
                                 v-for="agency in agencies.data"
                                 :key="agency.id"
-                                class="rounded-lg border border-csc-line p-3"
-                                :class="agency.is_active ? '' : 'opacity-60'"
+                                class="grid gap-3 p-4 transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl hover:bg-csc-blue-tint/40 sm:px-5 md:grid-cols-2 xl:items-center xl:gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.3fr)_7.5rem_auto]"
+                                :class="agency.is_active ? '' : 'bg-csc-mist'"
                             >
-                                <div class="flex items-start justify-between gap-2">
-                                    <div class="min-w-0">
-                                        <p class="font-medium text-csc-ink">
-                                            {{ agency.name }}
-                                            <span
-                                                v-if="!agency.is_active"
-                                                class="ml-1 text-xs font-semibold text-danger"
-                                            >
-                                                · Inactive
-                                            </span>
-                                        </p>
-                                        <p v-if="agency.acronym" class="text-xs text-csc-ink-subtle">
-                                            {{ agency.acronym }}
-                                        </p>
-                                    </div>
-                                    <AppRowActions :actions="actionsFor(agency)" layout="card" />
+                                <div class="min-w-0 text-xs wrap-anywhere md:col-span-2 xl:col-span-1">
+                                    <p class="text-sm font-semibold text-csc-ink">{{ agency.name }}</p>
+                                    <p v-if="agency.acronym" class="mt-0.5 text-csc-ink-subtle">{{ agency.acronym }}</p>
+                                    <AppBadge v-if="!agency.is_active" status="cancelled" label="Inactive" class="mt-1.5" />
                                 </div>
-                                <dl class="mt-2 grid grid-cols-2 gap-2 text-xs">
-                                    <div>
-                                        <dt class="text-csc-ink-subtle">Sector</dt>
-                                        <dd class="text-csc-ink-muted">{{ agency.sector }}</dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-csc-ink-subtle">Field office</dt>
-                                        <dd
-                                            :class="
-                                                agency.field_office
-                                                    ? 'text-csc-ink-muted'
-                                                    : 'font-semibold text-warning'
-                                            "
-                                        >
-                                            {{ agency.field_office ?? 'Not set' }}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-csc-ink-subtle">Participants</dt>
-                                        <dd class="tabular-nums text-csc-ink-muted">
-                                            {{ agency.participants }}
-                                        </dd>
-                                    </div>
-                                </dl>
-                            </div>
-                        </div>
+
+                                <div class="min-w-0 text-xs text-csc-ink-subtle">
+                                    <p class="text-sm text-csc-ink">{{ agency.sector }}</p>
+                                    <p v-if="agency.field_office" class="mt-0.5">{{ agency.field_office }}</p>
+                                    <p v-else class="mt-0.5 font-semibold text-warning">No field office set</p>
+                                </div>
+
+                                <p class="text-xs text-csc-ink-subtle">
+                                    <span class="text-sm font-semibold text-csc-ink tabular-nums">{{ agency.participants }}</span>
+                                    participant{{ agency.participants === 1 ? '' : 's' }}
+                                </p>
+
+                                <AppRowActions :actions="actionsFor(agency)" class="hidden! xl:flex!" />
+                                <AppRowActions
+                                    :actions="actionsFor(agency)"
+                                    layout="card"
+                                    class="border-t border-csc-line pt-3 md:col-span-2 xl:hidden!"
+                                />
+                            </li>
+                        </ul>
 
                         <AppPagination :pagination="agencies" preserve-scroll />
                     </template>
                 </div>
-            </AppCard>
+            </section>
         </div>
 
         <AppModal
@@ -546,7 +485,7 @@ const clearFilters = () => {
 
             <template #footer>
                 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                    <AppButton variant="secondary" @click="renaming = null">Cancel</AppButton>
+                    <AppButton variant="ghost" @click="renaming = null">Cancel</AppButton>
                     <AppButton
                         :disabled="
                             !renamedTo.trim() ||
@@ -597,7 +536,7 @@ const clearFilters = () => {
 
             <template #footer>
                 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                    <AppButton variant="secondary" @click="matching = null">Cancel</AppButton>
+                    <AppButton variant="ghost" @click="matching = null">Cancel</AppButton>
                     <AppButton
                         :disabled="!matchedAgencyId"
                         :loading="matchProcessing"

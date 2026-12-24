@@ -1,10 +1,12 @@
 <script setup>
 /** Create or edit one subject matter expert. */
 import { computed } from 'vue';
-import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import AppCard from '@/Components/AppCard.vue';
+import AppAlert from '@/Components/AppAlert.vue';
 import AppButton from '@/Components/AppButton.vue';
+import AppFormSection from '@/Components/AppFormSection.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import AppInput from '@/Components/AppInput.vue';
 import AppTextarea from '@/Components/AppTextarea.vue';
 
@@ -47,9 +49,21 @@ const submit = () => {
     <Head :title="isEdit ? 'Edit Expert' : 'New Expert'" />
 
     <AuthenticatedLayout :title="isEdit ? 'Edit Expert' : 'New Expert'" current="admin-smes">
-        <div class="mx-auto max-w-3xl space-y-5">
+        <div class="mx-auto max-w-6xl space-y-5">
+            <Link
+                href="/admin/smes"
+                class="inline-flex items-center gap-1.5 text-sm font-medium text-csc-blue hover:text-csc-blue-deep"
+            >
+                <AppIcon name="chevron-left" size="sm" />
+                Subject Matter Experts
+            </Link>
+
+            <AppAlert v-if="Object.keys(form.errors).length" tone="danger">
+                Please review the highlighted fields below.
+            </AppAlert>
+
             <form class="space-y-5" @submit.prevent="submit">
-                <AppCard title="Identity">
+                <AppFormSection title="Identity">
                     <div class="grid gap-5">
                         <AppInput
                             v-model="form.name"
@@ -72,9 +86,9 @@ const submit = () => {
                             />
                         </div>
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Contact" subtitle="Internal only — never shown to participants.">
+                <AppFormSection title="Contact" description="Internal only — never shown to participants.">
                     <div class="grid gap-5 sm:grid-cols-2">
                         <AppInput
                             v-model="form.email"
@@ -88,9 +102,9 @@ const submit = () => {
                             :error="form.errors.contact_number"
                         />
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <AppCard title="Background">
+                <AppFormSection title="Background">
                     <div class="grid gap-5">
                         <AppTextarea
                             v-model="form.expertise"
@@ -104,7 +118,7 @@ const submit = () => {
                             <input
                                 v-model="form.is_active"
                                 type="checkbox"
-                                class="mt-0.5 size-4 rounded border-csc-line text-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
+                                class="mt-0.5 size-4 shrink-0 rounded border-csc-line text-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
                             />
                             <span class="text-sm text-csc-ink">
                                 Available for assignment
@@ -115,11 +129,13 @@ const submit = () => {
                             </span>
                         </label>
                     </div>
-                </AppCard>
+                </AppFormSection>
 
-                <div class="flex flex-col gap-3 sm:flex-row sm:justify-end">
-                    <AppButton href="/admin/smes" variant="ghost" size="lg">Cancel</AppButton>
-                    <AppButton type="submit" size="lg" :loading="form.processing" icon="check">
+                <div
+                    class="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-(--z-tabbar) flex justify-end gap-3 rounded-xl border border-csc-line bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6 md:bottom-3"
+                >
+                    <AppButton href="/admin/smes" variant="ghost">Cancel</AppButton>
+                    <AppButton type="submit" :loading="form.processing" icon="check">
                         {{ isEdit ? 'Save Changes' : 'Add Expert' }}
                     </AppButton>
                 </div>

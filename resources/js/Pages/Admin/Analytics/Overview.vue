@@ -69,7 +69,7 @@ const tiles = computed(() => [
         label: 'Completed',
         value: props.overview.headline.completed,
         icon: 'check',
-        tone: 'success',
+        tone: props.overview.headline.completed > 0 ? 'success' : 'brand',
     },
     {
         label: 'Certificates Issued',
@@ -90,6 +90,20 @@ const attendanceCenter = computed(() =>
 );
 
 /*
+ * Room for a long office or agency name, but never so much that a phone has
+ * nothing left to draw the bar in, which is what a fixed width did.
+ */
+const wide = 'min(16rem, 45%)';
+
+// Every office starts with the same words, and on a phone they were all that fitted.
+const byOffice = computed(() =>
+    props.overview.byFieldOffice.map((row) => ({
+        ...row,
+        label: row.label.replace(/^CSC (Field|Satellite) Office - /, ''),
+    }))
+);
+
+/*
  * Ordered cuts take the one-hue ramp so the colour carries the sequence;
  * unordered ones are all the same blue, because the bar length already says
  * everything hue could. Sex, funding source and the like are small
@@ -103,9 +117,9 @@ const profileShares = computed(() => [
 
 const profileBars = computed(() => [
     { key: 'ageBand', label: 'Age Band', tone: 'ordinal', width: '7rem' },
-    { key: 'positionLevel', label: 'Position Level', tone: 'ordinal', width: '11rem' },
-    { key: 'employmentStatus', label: 'Nature of Appointment', tone: 'brand', width: '11rem' },
-    { key: 'sector', label: 'Sector', tone: 'brand', width: '11rem' },
+    { key: 'positionLevel', label: 'Position Level', tone: 'ordinal', width: wide },
+    { key: 'employmentStatus', label: 'Nature of Appointment', tone: 'brand', width: wide },
+    { key: 'sector', label: 'Sector', tone: 'brand', width: wide },
 ]);
 </script>
 
@@ -156,15 +170,31 @@ const profileBars = computed(() => [
             <AppCard title="By Category" subtitle="Registrations per training category.">
                 <AppBarList
                     :rows="overview.byCategory"
+                    :label-width="wide"
                     :limit="8"
                     empty-text="No registrations yet."
                 />
             </AppCard>
         </div>
 
-        <AppCard v-if="overview.byFieldOffice.length" title="By Field Office">
-            <AppBarList :rows="overview.byFieldOffice" label-width="10rem" />
-        </AppCard>
+        <!-- Who sent them: the office that serves them, and the agency they work for. -->
+        <div class="grid items-start gap-5 xl:grid-cols-2">
+            <AppCard
+                v-if="overview.byFieldOffice.length"
+                title="By Field Office"
+                subtitle="Registrations per assigned office."
+            >
+                <AppBarList :rows="byOffice" :label-width="wide" />
+            </AppCard>
+
+            <AppCard
+                v-if="overview.topAgencies.length"
+                title="Top Agencies"
+                subtitle="The ten sending the most participants."
+            >
+                <AppBarList :rows="overview.topAgencies" :label-width="wide" />
+            </AppCard>
+        </div>
 
         <!--
             Who is being trained. These are the cuts CSC reports upward, so
@@ -198,45 +228,42 @@ const profileBars = computed(() => [
             <div class="grid gap-x-8 gap-y-7 sm:grid-cols-2">
                 <div>
                     <h3 class="mb-2.5 text-sm font-semibold text-csc-ink">Region</h3>
-                    <AppBarList :rows="overview.demographics.region" label-width="13rem" :limit="10" />
+                    <AppBarList :rows="overview.demographics.region" :label-width="wide" :limit="10" />
                 </div>
                 <div>
                     <h3 class="mb-2.5 text-sm font-semibold text-csc-ink">Province</h3>
-                    <AppBarList :rows="overview.demographics.province" label-width="11rem" :limit="10" />
+                    <AppBarList :rows="overview.demographics.province" :label-width="wide" :limit="10" />
                 </div>
             </div>
         </AppCard>
 
-        <AppCard
-            v-if="overview.topAgencies.length"
-            title="Top Agencies"
-            subtitle="The ten sending the most participants."
-        >
-            <AppBarList :rows="overview.topAgencies" label-width="14rem" />
-        </AppCard>
-
-        <div v-if="overview.payments" class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <AppStatTile
-                label="Verified"
-                :value="formatMoney(overview.payments.verified_total)"
-                caption="Money that has actually arrived"
-                icon="card"
-                tone="success"
-            />
-            <AppStatTile
-                label="Awaiting verification"
-                :value="overview.payments.pending_count"
-                caption="Claims, not yet money"
-                icon="clock"
-                tone="warning"
-            />
-            <AppStatTile
-                label="Rejected"
-                :value="overview.payments.rejected_count"
-                icon="warning"
-                tone="danger"
-            />
-        </div>
+        <!-- Tone follows the figure: a zero is neither good news nor a warning. -->
+        <section v-if="overview.payments" aria-labelledby="payments-heading" class="space-y-3">
+            <h2 id="payments-heading" class="text-base font-semibold text-csc-blue sm:text-lg">Payments</h2>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+                <AppStatTile
+                    label="Verified"
+                    :value="formatMoney(overview.payments.verified_total)"
+                    caption="Money that has actually arrived"
+                    icon="card"
+                    :tone="Number(overview.payments.verified_total) > 0 ? 'success' : 'brand'"
+                />
+                <AppStatTile
+                    label="Awaiting verification"
+                    :value="overview.payments.pending_count"
+                    caption="Claims, not yet money"
+                    icon="clock"
+                    :tone="overview.payments.pending_count > 0 ? 'warning' : 'brand'"
+                />
+                <AppStatTile
+                    label="Rejected"
+                    :value="overview.payments.rejected_count"
+                    caption="Sent back to the participant"
+                    icon="close"
+                    :tone="overview.payments.rejected_count > 0 ? 'danger' : 'brand'"
+                />
+            </div>
+        </section>
 
         <AppCard
             title="Exports"

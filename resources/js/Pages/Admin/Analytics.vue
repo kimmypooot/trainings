@@ -25,9 +25,9 @@ const props = defineProps({
 });
 
 const tabs = [
-    { key: 'overview', label: 'Overview', icon: 'analytics' },
-    { key: 'training', label: 'By Training', icon: 'calendar' },
-    { key: 'period', label: 'By Period', icon: 'clock' },
+    { key: 'overview', label: 'Overview' },
+    { key: 'training', label: 'By Training' },
+    { key: 'period', label: 'By Period' },
 ];
 
 // The tab is the only part the server needs to switch views; each report tab
@@ -60,12 +60,16 @@ function switchTab(key) {
                 Figures cover <strong>{{ scopedTo }}</strong> only.
             </AppAlert>
 
-            <AppTabs
-                :model-value="view"
-                :tabs="tabs"
-                aria-label="Analytics view"
-                @update:model-value="switchTab"
-            />
+            <!-- Wrapped: the strip's own negative margin would cancel the gap below it. -->
+            <div>
+                <AppTabs
+                    :model-value="view"
+                    :tabs="tabs"
+                    variant="underline"
+                    aria-label="Analytics view"
+                    @update:model-value="switchTab"
+                />
+            </div>
 
             <Deferred v-if="view === 'overview'" data="overview">
                 <template #fallback>

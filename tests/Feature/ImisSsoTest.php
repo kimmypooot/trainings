@@ -275,6 +275,17 @@ class ImisSsoTest extends TestCase
         $this->postJson('/sso/logout', ['sid' => str_repeat('x', 64)])->assertOk();
     }
 
+    public function test_staff_can_sign_in_from_imis_during_maintenance(): void
+    {
+        // Staff have no password, so this is their only way in to switch it off.
+        SiteSetting::current()->forceFill(['maintenance_mode' => true])->save();
+        $this->imis();
+
+        $this->get('/sso?sso_token=abc')->assertOk();
+        $this->signIn()->assertRedirect(route('admin.dashboard'));
+        $this->get(route('admin.dashboard'))->assertOk();
+    }
+
     public function test_no_sid_from_imis_records_nothing(): void
     {
         $this->imis();

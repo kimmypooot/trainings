@@ -74,9 +74,10 @@ defineProps({
                 </Link>
 
                 <div class="mt-10 max-w-lg">
-                    <h1 class="text-4xl leading-tight font-semibold tracking-tight text-balance text-white xl:text-5xl">
+                    <!-- A slogan, not the title: the form beside it carries the page's h1 at every width. -->
+                    <p class="text-4xl leading-tight font-semibold tracking-tight text-balance text-white xl:text-5xl">
                         {{ headline }}
-                    </h1>
+                    </p>
 
                     <p class="mt-6 text-base leading-relaxed text-pretty text-white/75 xl:text-lg">
                         {{ tagline }}
@@ -106,7 +107,7 @@ defineProps({
             since three ticked bullets above a form is a scroll cost on a small
             screen where the form itself is the point.
         -->
-        <div class="relative overflow-hidden bg-csc-blue px-4 py-7 sm:px-6 sm:py-8 lg:hidden">
+        <header class="relative overflow-hidden bg-csc-blue px-4 py-7 sm:px-6 sm:py-8 lg:hidden">
             <!--
                 The facade, on a phone too.
 
@@ -150,7 +151,7 @@ defineProps({
                     {{ tagline }}
                 </p>
             </div>
-        </div>
+        </header>
 
         <!-- Right: form -->
         <main class="flex items-center justify-center bg-white px-4 py-10 sm:px-6 sm:py-12 lg:min-h-dvh lg:px-12 lg:py-16">

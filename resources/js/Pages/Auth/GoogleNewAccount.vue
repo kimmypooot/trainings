@@ -70,9 +70,9 @@ const signInInstead = () => {
             Confirm
         </p>
 
-        <h2 class="mt-4 text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">
+        <h1 class="mt-4 text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">
             Have you used CSC TRAINS before?
-        </h2>
+        </h1>
 
         <p class="mt-3 text-sm leading-relaxed text-csc-ink-muted">
             You signed in with

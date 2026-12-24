@@ -145,10 +145,28 @@ class FieldOfficeTest extends TestCase
                 ->where('stats.staff', 1)
                 ->where('stats.registrations', 1)
                 ->where('stats.settled', 1)
-                ->where('office.email', 'nsfo@csc.gov.ph')
-                ->where('office.remarks', 'Covers Northern Samar.')
+                ->where('fieldOffice.email', 'nsfo@csc.gov.ph')
+                ->where('fieldOffice.remarks', 'Covers Northern Samar.')
                 ->has('recent', 1)
             );
+    }
+
+    /**
+     * The layout reads the shared `office` prop on every page. A page prop of
+     * the same name replaces it, and on the create form that was null: the
+     * whole screen failed to render.
+     */
+    public function test_the_field_office_pages_leave_the_shared_office_prop_alone(): void
+    {
+        $office = FieldOffice::where('code', 'nsfo')->first();
+        $this->actingAs($this->staff());
+
+        foreach (['create', "{$office->id}", "{$office->id}/edit"] as $path) {
+            $this->get("/admin/field-offices/{$path}")
+                ->assertOk()
+                ->assertInertia(fn (AssertableInertia $page) => $page
+                    ->where('office.short_name', config('office.short_name')));
+        }
     }
 
     public function test_recent_registrations_are_ordered_by_when_they_were_made(): void

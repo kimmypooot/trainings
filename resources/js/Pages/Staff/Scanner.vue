@@ -178,7 +178,11 @@ async function confirmRelease() {
             without the fact being on screen above whatever you are doing.
         -->
         <template v-if="canTest" #banner>
-            <div :class="testing ? 'bg-warning text-white' : 'border-b border-csc-line bg-white'">
+            <div
+                role="region"
+                aria-label="Test mode"
+                :class="testing ? 'bg-warning text-white' : 'border-b border-csc-line bg-white'"
+            >
                 <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2">
                     <template v-if="testing">
                         <AppIcon name="warning" size="sm" class="shrink-0" />

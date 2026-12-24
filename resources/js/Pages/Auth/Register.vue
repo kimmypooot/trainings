@@ -59,7 +59,7 @@ const submit = () => {
             Step 1 of 2 · Account details
         </p>
 
-                <h2 class="mt-4 text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">Create your account</h2>
+                <h1 class="mt-4 text-2xl font-semibold tracking-tight text-csc-blue sm:text-3xl">Create your account</h1>
                 <p class="mt-2 text-sm text-csc-ink-muted">
                     Register to sign up for trainings offered by the Civil Service Commission. We will ask for your
                     details on the next step.

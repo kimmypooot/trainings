@@ -1,14 +1,16 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppAlert from '@/Components/AppAlert.vue';
+import AppBadge from '@/Components/AppBadge.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppCard from '@/Components/AppCard.vue';
 import AppConfirmModal from '@/Components/AppConfirmModal.vue';
 import AppPromptModal from '@/Components/AppPromptModal.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
-import AppStatTile from '@/Components/AppStatTile.vue';
+
 
 const props = defineProps({
     certificate: { type: Object, required: true },
@@ -79,141 +81,149 @@ const copyVerifyUrl = async () => {
     setTimeout(() => (copied.value = false), 2000);
 };
 
-const details = [
-    ['Participant', 'participant'],
-    ['Email', 'email'],
-    ['Training', 'training'],
-    ['Issued', 'issued_at'],
-    ['Emailed', 'email_sent_at'],
-    ['Last Verified', 'last_verified_at'],
-    ['Last Downloaded', 'last_downloaded_at'],
-];
+const times = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+const facts = computed(() => {
+    const certificate = props.certificate;
+
+    return [
+        { label: 'Issued', value: certificate.issued_at },
+        { label: 'Emailed', value: certificate.email_sent_at ?? 'Not yet', note: certificate.email },
+        {
+            label: 'Checked by the public',
+            value: times(certificate.verifications, 'time'),
+            note: certificate.last_verified_at && `Last on ${certificate.last_verified_at}`,
+        },
+        {
+            label: 'Downloaded',
+            value: times(certificate.downloads, 'time'),
+            note: certificate.last_downloaded_at && `Last on ${certificate.last_downloaded_at}`,
+        },
+    ];
+});
 </script>
 
 <template>
     <Head :title="certificate.number" />
 
     <AuthenticatedLayout title="Certificate" current="admin-certificates">
-        <div class="mx-auto max-w-4xl space-y-5">
+        <div class="mx-auto max-w-7xl space-y-5">
             <Link
                 href="/admin/certificates"
-                class="inline-flex items-center gap-1.5 text-sm font-medium text-csc-blue hover:text-csc-blue-deep"
+                class="inline-flex items-center gap-1.5 text-sm font-medium text-csc-blue hover:text-csc-blue-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
             >
-                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path d="M15 6l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
+                <AppIcon name="chevron-left" size="sm" />
                 Certificates
             </Link>
 
-            <AppCard>
-                <div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-                    <div class="min-w-0">
-                        <p class="font-mono text-sm font-semibold text-csc-blue">{{ certificate.number }}</p>
-                        <p class="mt-1 text-lg font-semibold text-csc-ink">{{ certificate.participant }}</p>
-                        <p class="mt-0.5 text-sm text-csc-ink-muted">{{ certificate.training }}</p>
+            <AppAlert v-if="certificate.revoked" tone="danger">
+                Revoked {{ certificate.revoked.at }}<template v-if="certificate.revoked.by">
+                    by {{ certificate.revoked.by }}</template>. Reason: {{ certificate.revoked.reason }}.
+                The verify page reports this certificate as no longer valid, and the participant can
+                no longer download it.
+            </AppAlert>
+            <AppAlert v-else-if="!certificate.email_sent_at" tone="warning">
+                This certificate has never been emailed to the participant.
+            </AppAlert>
 
-                        <div class="mt-4 flex flex-wrap gap-2">
-                            <AppButton :href="certificate.view_url" external new-tab size="sm" variant="ghost" icon="eye">
-                                View
-                            </AppButton>
-                            <AppButton :href="certificate.download_url" external size="sm" variant="ghost" icon="download">
-                                Download PDF
-                            </AppButton>
-                            <AppButton size="sm" variant="ghost" @click="copyVerifyUrl">
-                                {{ copied ? 'Copied' : 'Copy verify link' }}
-                            </AppButton>
-                            <AppButton v-if="can.resend" size="sm" variant="ghost" icon="envelope" @click="resending = true">
-                                Re-send Email
-                            </AppButton>
-                            <AppButton
-                                v-if="can.regenerate"
-                                size="sm"
-                                variant="ghost"
-                                icon="refresh"
-                                @click="regenerating = true"
-                            >
+            <section
+                aria-labelledby="certificate-heading"
+                class="overflow-hidden rounded-xl border border-csc-line bg-white shadow-sm lg:grid lg:grid-cols-[minmax(0,1fr)_18rem]"
+            >
+                <div class="min-w-0 p-5 sm:p-6 lg:p-8">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <p class="font-mono text-sm font-semibold text-csc-blue">{{ certificate.number }}</p>
+                        <AppBadge v-if="certificate.revoked" status="cancelled" label="Revoked" />
+                        <AppBadge v-else status="verified" label="Valid" />
+                    </div>
+                    <h2 id="certificate-heading" class="mt-2 text-xl font-semibold wrap-anywhere text-csc-ink sm:text-2xl">
+                        {{ certificate.participant }}
+                    </h2>
+                    <p class="mt-1 text-csc-ink-muted">{{ certificate.training }}</p>
+
+                    <div class="mt-5 flex flex-wrap gap-2">
+                        <AppButton :href="certificate.view_url" external new-tab size="sm" icon="eye">View</AppButton>
+                        <AppButton :href="certificate.download_url" external size="sm" variant="ghost" icon="download">
+                            Download PDF
+                        </AppButton>
+                        <AppButton v-if="can.resend" size="sm" variant="ghost" icon="envelope" @click="resending = true">
+                            Re-send Email
+                        </AppButton>
+                    </div>
+
+                    <dl class="mt-6 grid gap-x-8 gap-y-4 border-t border-csc-line pt-6 text-sm sm:grid-cols-2">
+                        <div v-for="fact in facts" :key="fact.label" class="min-w-0 wrap-anywhere">
+                            <dt class="text-xs text-csc-ink-subtle">{{ fact.label }}</dt>
+                            <dd class="mt-0.5 font-medium text-csc-ink">
+                                {{ fact.value ?? '—' }}
+                                <span v-if="fact.note" class="block text-xs font-normal text-csc-ink-subtle">{{ fact.note }}</span>
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <!-- Kept apart from the everyday actions: both change a document already in circulation. -->
+                    <div v-if="can.regenerate || can.revoke" class="mt-6 border-t border-csc-line pt-6">
+                        <h3 class="text-sm font-semibold text-csc-ink">Correct or withdraw</h3>
+                        <p class="mt-1 text-sm text-csc-ink-subtle">
+                            Regenerate after fixing a name or detail. Revoke only a certificate that should never
+                            have been issued.
+                        </p>
+                        <div class="mt-3 flex flex-wrap gap-2">
+                            <AppButton v-if="can.regenerate" size="sm" variant="ghost" icon="refresh" @click="regenerating = true">
                                 Regenerate PDF
                             </AppButton>
                             <AppButton
                                 v-if="can.revoke"
                                 size="sm"
                                 variant="ghost"
+                                icon="close"
                                 class="text-danger"
                                 @click="revoking = true"
                             >
                                 Revoke
                             </AppButton>
                         </div>
-
-                        <AppAlert v-if="certificate.revoked" tone="danger" class="mt-4">
-                            Revoked {{ certificate.revoked.at }}<template v-if="certificate.revoked.by">
-                                by {{ certificate.revoked.by }}</template>. Reason: {{ certificate.revoked.reason }}.
-                            The verify page reports this certificate as no longer valid, and the participant can
-                            no longer download it.
-                        </AppAlert>
                     </div>
+                </div>
 
-                    <!--
-                        The same code printed on the document, so staff can hold
-                        the page next to a printout and confirm they are looking
-                        at the same certificate.
-                    -->
-                    <figure class="shrink-0 text-center">
+                <!--
+                    The same code printed on the document, so staff can hold
+                    the page next to a printout and confirm they are looking
+                    at the same certificate.
+                -->
+                <div
+                    class="flex flex-col items-center gap-4 border-t border-csc-line bg-csc-blue-tint/40 p-5 sm:p-6 lg:border-t-0 lg:border-l"
+                >
+                    <figure class="text-center">
                         <img
                             :src="certificate.qr"
                             alt="QR code linking to this certificate's public verification page"
-                            class="size-40 rounded-lg border border-csc-line bg-white p-2"
+                            class="size-44 rounded-lg border border-csc-line bg-white p-2"
                         />
-                        <figcaption class="mt-2 text-2xs text-csc-ink-subtle">Printed on the certificate</figcaption>
+                        <figcaption class="mt-2 text-xs text-csc-ink-subtle">Printed on the certificate</figcaption>
                     </figure>
+                    <AppButton size="sm" variant="ghost" :icon="copied ? 'check' : 'link'" @click="copyVerifyUrl">
+                        {{ copied ? 'Copied' : 'Copy verify link' }}
+                    </AppButton>
                 </div>
-            </AppCard>
-
-            <AppAlert v-if="!certificate.email_sent_at" tone="warning">
-                This certificate has never been emailed to the participant.
-            </AppAlert>
-
-            <div class="grid grid-cols-2 gap-3">
-                <AppStatTile label="Public Verifications" :value="certificate.verifications" icon="shield" />
-                <AppStatTile label="Downloads" :value="certificate.downloads" icon="download" />
-            </div>
-
-            <AppCard title="Certificate Details">
-                <dl class="grid gap-4 text-sm sm:grid-cols-2">
-                    <div v-for="[label, key] in details" :key="key">
-                        <dt class="text-csc-ink-subtle">{{ label }}</dt>
-                        <dd class="mt-0.5 font-medium text-csc-ink">{{ certificate[key] ?? '—' }}</dd>
-                    </div>
-                </dl>
-            </AppCard>
+            </section>
 
             <AppCard
                 title="Verification History"
                 subtitle="Every public lookup of this certificate, newest first. Capped at the last 100."
                 :padded="verifications.length > 0"
             >
-                <div v-if="verifications.length" class="overflow-x-auto">
-                    <table class="data-table w-full text-left text-sm">
-                        <thead class="border-b border-csc-line text-xs uppercase">
-                            <tr>
-                                <th scope="col" class="py-2 pr-4 font-semibold text-csc-ink-muted">When</th>
-                                <th scope="col" class="py-2 pr-4 font-semibold text-csc-ink-muted">From</th>
-                                <th scope="col" class="py-2 font-semibold text-csc-ink-muted">Client</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-csc-line">
-                            <tr v-for="hit in verifications" :key="hit.id">
-                                <td class="py-2.5 pr-4 whitespace-nowrap text-csc-ink-muted">{{ hit.verified_at }}</td>
-                                <td class="py-2.5 pr-4 font-mono text-xs text-csc-ink-muted">
-                                    {{ hit.ip_address ?? '—' }}
-                                </td>
-                                <td class="max-w-md truncate py-2.5 text-xs text-csc-ink-subtle" :title="hit.user_agent">
-                                    {{ hit.user_agent ?? '—' }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <ul v-if="verifications.length" class="divide-y divide-csc-line text-sm">
+                    <li
+                        v-for="hit in verifications"
+                        :key="hit.id"
+                        class="grid gap-x-6 gap-y-0.5 py-3 first:pt-0 last:pb-0 md:grid-cols-[11rem_9rem_minmax(0,1fr)] md:items-baseline"
+                    >
+                        <p class="text-csc-ink">{{ hit.verified_at }}</p>
+                        <p class="font-mono text-xs wrap-anywhere text-csc-ink-muted">{{ hit.ip_address ?? 'No address' }}</p>
+                        <p class="text-xs wrap-anywhere text-csc-ink-subtle">{{ hit.user_agent ?? 'Unknown browser' }}</p>
+                    </li>
+                </ul>
 
                 <AppEmptyState
                     v-else

@@ -30,7 +30,7 @@ const printSheets = () => window.print();
 <template>
     <Head :title="`Evaluation codes — ${training.title}`" />
 
-    <div class="min-h-screen bg-csc-blue-tint/40 px-4 py-8 print:bg-white print:p-0">
+    <main class="min-h-screen bg-csc-blue-tint/40 px-4 py-8 print:bg-white print:p-0">
         <!--
             The only chrome, and it does not print. Deliberately not the app
             shell: a sidebar and header on a page whose entire purpose is to
@@ -44,12 +44,16 @@ const printSheets = () => window.print();
                 </p>
             </div>
             <div class="flex gap-2">
-                <AppButton :href="rosterUrl" size="sm" variant="ghost">Back to roster</AppButton>
-                <AppButton size="sm" icon="download" @click="printSheets">Print</AppButton>
+                <AppButton :href="rosterUrl" size="sm" variant="ghost" icon="arrow-left">Back to roster</AppButton>
+                <AppButton v-if="sheets.length" size="sm" icon="print" @click="printSheets">Print</AppButton>
             </div>
         </div>
 
-        <div v-if="!sheets.length" class="mx-auto max-w-3xl print:hidden">
+        <div
+            v-if="!sheets.length"
+            class="mx-auto max-w-3xl rounded-xl border border-csc-line bg-white shadow-sm print:hidden"
+        >
+            <h2 class="sr-only">Codes</h2>
             <AppEmptyState
                 icon="clipboard"
                 title="No codes to print"
@@ -115,5 +119,5 @@ const printSheets = () => window.print();
                 This code has been withdrawn and will not open the form.
             </p>
         </article>
-    </div>
+    </main>
 </template>
