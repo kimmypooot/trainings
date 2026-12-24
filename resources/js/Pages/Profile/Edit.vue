@@ -14,6 +14,7 @@ import AppInput from '@/Components/AppInput.vue';
 import AppModal from '@/Components/AppModal.vue';
 import AppSelect from '@/Components/AppSelect.vue';
 import AppTextarea from '@/Components/AppTextarea.vue';
+import { middleInitial } from '@/middleInitial';
 
 const props = defineProps({
     options: { type: Object, required: true },
@@ -282,7 +283,7 @@ const fieldOfficeLabel = computed(
 
 const fullName = computed(
     () =>
-        [form.first_name, form.middle_name, form.last_name].filter(Boolean).join(' ') +
+        [form.first_name, middleInitial(form.middle_name), form.last_name].filter(Boolean).join(' ') +
         (form.suffix ? ` ${form.suffix}` : '')
 );
 
