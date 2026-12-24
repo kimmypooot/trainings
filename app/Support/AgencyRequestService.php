@@ -80,6 +80,8 @@ class AgencyRequestService
      */
     public static function notifyOrd(AgencyRequest $request, User $staff): AgencyRequest
     {
+        OwnRecord::refuse($staff, $request->requested_by, 'ord');
+
         if ($request->ord_notified_at !== null) {
             throw ValidationException::withMessages([
                 'ord' => 'The ORD has already been notified for this request.',
@@ -105,6 +107,8 @@ class AgencyRequestService
      */
     public static function assign(AgencyRequest $request, User $staff): AgencyRequest
     {
+        OwnRecord::refuse($staff, $request->requested_by, 'request');
+
         $request = DB::transaction(function () use ($request, $staff) {
             $locked = AgencyRequest::whereKey($request->getKey())->lockForUpdate()->firstOrFail();
 
@@ -162,6 +166,8 @@ class AgencyRequestService
         UploadedFile $responseLetter,
         ?UploadedFile $blankForm = null,
     ): AgencyRequest {
+        OwnRecord::refuse($staff, $request->requested_by, 'request');
+
         $request = DB::transaction(function () use ($request, $staff, $requirementsText, $responseLetter, $blankForm) {
             $locked = AgencyRequest::whereKey($request->getKey())->lockForUpdate()->firstOrFail();
 
@@ -331,6 +337,8 @@ class AgencyRequestService
      */
     public static function verifyPayment(AgencyRequest $request, User $staff, ?string $notes = null): AgencyRequest
     {
+        OwnRecord::refuse($staff, $request->requested_by, 'request');
+
         $request = DB::transaction(function () use ($request, $staff, $notes) {
             $locked = AgencyRequest::with('documents')
                 ->whereKey($request->getKey())
@@ -388,6 +396,8 @@ class AgencyRequestService
         string $reason,
         ?UploadedFile $rejectionLetter = null,
     ): AgencyRequest {
+        OwnRecord::refuse($staff, $request->requested_by, 'request');
+
         $request = DB::transaction(function () use ($request, $staff, $reason, $rejectionLetter) {
             $locked = AgencyRequest::whereKey($request->getKey())->lockForUpdate()->firstOrFail();
 

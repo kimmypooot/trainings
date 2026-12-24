@@ -27,6 +27,8 @@ class RegistrationOutputService
         User $reviewer,
         ?string $remarks = null
     ): RegistrationOutput {
+        OwnRecord::refuse($reviewer, $output->registration->user_id, 'decision');
+
         if ($decision === RequestStatus::Pending) {
             throw ValidationException::withMessages([
                 'decision' => 'That is not a valid review decision.',

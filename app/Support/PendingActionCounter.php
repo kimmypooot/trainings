@@ -73,7 +73,7 @@ class PendingActionCounter
             return $memo[$key];
         }
 
-        $counts = $user->role->isStaff()
+        $counts = $user->role->isStaff() && ! ParticipantView::active()
             ? self::staff($user)
             : self::participant($user);
 

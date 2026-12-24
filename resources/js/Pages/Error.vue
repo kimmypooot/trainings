@@ -60,7 +60,7 @@ const tone = computed(() => TONE_CLASSES[detail.value.tone]);
 // Staff (any non-participant role) live at /admin, as the nav expects.
 const homeUrl = computed(() => {
     const role = page.props.auth?.user?.role;
-    if (role === 'participant') return '/dashboard';
+    if (role === 'participant' || page.props.auth.user.participant_view) return '/dashboard';
     if (role) return '/admin';
 
     return '/';

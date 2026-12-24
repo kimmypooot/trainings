@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\SiteSetting;
 use App\Support\ActingFieldOffice;
+use App\Support\ParticipantView;
 use App\Support\PendingActionCounter;
 use App\Support\VisitorCounter;
 use Illuminate\Http\Request;
@@ -69,6 +70,8 @@ class HandleInertiaRequests extends Middleware
                     'avatar' => $request->user()->avatarUrl(),
                     'role' => $request->user()->role->value,
                     'role_label' => $request->user()->role->label(),
+                    // Closure: a staff route ends the view after this array is built.
+                    'participant_view' => fn () => ParticipantView::active(),
                     'email_verified' => $request->user()->email_verified_at !== null,
                     'profile_completed' => $request->user()->hasCompletedProfile(),
                     // Collecting is a designation rather than a role, so the

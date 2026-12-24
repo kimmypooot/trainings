@@ -53,6 +53,8 @@ class SupervisoryDocumentService
         User $reviewer,
         ?string $remarks,
     ): Registration {
+        OwnRecord::refuse($reviewer, $registration->user_id, 'registration');
+
         if (! self::reviewable($registration)) {
             throw ValidationException::withMessages([
                 'registration' => 'This registration has no supporting document to review.',

@@ -122,7 +122,8 @@ const ask = (action, participant) => {
  */
 const actionsFor = (participant) => [
     { label: 'View', icon: 'eye', href: participant.url },
-    ...(props.can.manage
+    // A staff account is managed in IMIS, so it is only viewed here.
+    ...(props.can.manage && !participant.is_staff
         ? [
               { label: 'Edit', icon: 'pencil', href: `/admin/participants/${participant.id}/edit` },
               { label: 'Reset password', icon: 'key', onClick: () => ask('reset', participant) },

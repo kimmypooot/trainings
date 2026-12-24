@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\HelpController as AdminHelpController;
 use App\Http\Controllers\Admin\MaintenanceController as AdminMaintenanceController;
 use App\Http\Controllers\Admin\OfficeSettingController as AdminOfficeSettingController;
 use App\Http\Controllers\Admin\ParticipantController as AdminParticipantController;
+use App\Http\Controllers\Admin\ParticipantViewController;
 use App\Http\Controllers\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\Admin\PhysicalOrRequestController as AdminPhysicalOrRequestController;
 use App\Http\Controllers\Admin\RegistrationTransferController;
@@ -406,6 +407,8 @@ Route::middleware(['auth', EnsureUserIsStaff::class])
         // These two sit outside EnsureFieldOfficeChosen, which sends people here.
         Route::get('/choose-office', [ActingFieldOfficeController::class, 'show'])->name('choose-office');
         Route::post('/acting-office', [ActingFieldOfficeController::class, 'update'])->name('acting-office.update');
+        // Staff register for trainings too; this shows them the participant side.
+        Route::post('/participant-view', ParticipantViewController::class)->name('participant-view');
     });
 
 Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::class])

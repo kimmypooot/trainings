@@ -180,9 +180,10 @@ class ProfileService
             ...($recordConsent ? ['consented_at' => now()] : []),
         ]);
 
-        // Keep the display name in step with the name given on the profile.
+        // Keep the display name in step with the name given on the profile,
+        // except an employee's, which IMIS decides (ImisStaff::details).
         $user->forceFill([
-            'name' => $profile->fullName(),
+            'name' => $user->isCscEmployee() ? $user->name : $profile->fullName(),
             'profile_completed_at' => $user->profile_completed_at ?? now(),
         ])->save();
 

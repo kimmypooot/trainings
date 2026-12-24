@@ -412,7 +412,12 @@ class GoogleController extends Controller
         // Kept in step with LoginController: the column is what tells staff a
         // account has gone dormant, and it would quietly stop being true for
         // anyone who signs in with Google rather than a password.
-        $user->forceFill(['last_login_at' => now()])->save();
+        // Only an IMIS sign-in shows they still work here, and with it that no
+        // fee is charged. The next one links the account again.
+        $user->forceFill([
+            'last_login_at' => now(),
+            ...($user->isParticipant() ? ['imis_user_id' => null] : []),
+        ])->save();
 
         // Staff have their own shell and are not asked to complete a
         // participant profile, so they are sent to it before the gate below —

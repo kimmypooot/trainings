@@ -82,6 +82,37 @@ class PhilippineGeography
     }
 
     /**
+     * The form's region, province and city for a place typed elsewhere, where
+     * "TACLOBAN CITY" and "City of Tacloban" are one place. A name several
+     * provinces share needs its province to settle it; unsettled is empty.
+     *
+     * @return array{region: string, province: string, city_municipality: string}|array{}
+     */
+    public static function locate(?string $city, ?string $province): array
+    {
+        $plain = fn (?string $name): string => trim((string) preg_replace('/\b(city|of)\b|[^a-z]+/', ' ', mb_strtolower((string) $name)));
+        $found = [];
+
+        foreach (self::data() as $region) {
+            foreach ($region['provinces'] as $node) {
+                foreach ($node['cities'] as $name) {
+                    if ($plain($name) !== '' && $plain($name) === $plain($city)) {
+                        $found[] = ['region' => $region['name'], 'province' => $node['name'], 'city_municipality' => $name];
+                    }
+                }
+            }
+        }
+
+        $inProvince = array_values(array_filter($found, fn (array $place) => $plain($place['province']) === $plain($province)));
+
+        return match (true) {
+            count($inProvince) === 1 => $inProvince[0],
+            count($found) === 1 => $found[0],
+            default => [],
+        };
+    }
+
+    /**
      * The full dataset in nested form, for the frontend cascade.
      *
      * @return array<int, array{name: string, provinces: array<int, array{name: string, cities: array<int, string>}>}>

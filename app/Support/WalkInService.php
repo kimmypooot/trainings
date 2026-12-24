@@ -56,6 +56,8 @@ class WalkInService
         User $admittedBy,
         ?CarbonImmutable $at = null
     ): array {
+        OwnRecord::refuse($admittedBy, (int) $participant->getKey(), 'walk_in');
+
         $at ??= CarbonImmutable::now();
 
         if (! $training->accepts_walk_ins) {
@@ -90,6 +92,12 @@ class WalkInService
             $overBy = $capacity === null ? 0 : max(0, $occupied + 1 - $capacity);
 
             $settled = self::settleWithNote($registration, $training, $admittedBy, $at);
+
+            // No fee to settle and no note to write, so the desk's decision is
+            // the approval.
+            if ($training->payment_required && $registration->fee_waived) {
+                RegistrationService::review($registration, RegistrationStatus::Approved, $admittedBy);
+            }
 
             $checkedIn = false;
 
@@ -163,7 +171,7 @@ class WalkInService
         User $admittedBy,
         CarbonImmutable $at
     ): bool {
-        if (! $training->payment_required || ! $training->accepts_promissory) {
+        if (! $registration->feeApplies() || ! $training->accepts_promissory) {
             return false;
         }
 

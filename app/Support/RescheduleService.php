@@ -199,7 +199,7 @@ class RescheduleService
              * certificate. Here that answer would report a room full of people
              * as having paid and invent money the office never took.
              */
-            ! $registration->training->payment_required => 'free',
+            ! $registration->feeApplies() => 'free',
             // Money arrived. Follows the participant to the new run untouched.
             $registration->hasClearedFee() => 'paid',
             // Verified, but not settlement — a promissory note. The office is

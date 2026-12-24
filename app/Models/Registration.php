@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property RegistrationStatus $status
  * @property ChargeTo|null $charge_to
  * @property SupervisoryDocumentStatus|null $supervisory_document_status
+ * @property bool $fee_waived
  * @property bool $needs_certificate
  * @property bool $is_walk_in
  * @property Carbon|null $registered_at
@@ -46,7 +47,7 @@ use Illuminate\Support\Carbon;
  * wrong comparison or a misspelled property still fails.
  */
 #[Fillable([
-    'user_id', 'training_id', 'status', 'charge_to', 'needs_certificate',
+    'user_id', 'training_id', 'status', 'charge_to', 'fee_waived', 'needs_certificate',
     'supporting_document_path', 'supervisory_document_status',
     'supervisory_document_reviewed_by', 'supervisory_document_reviewed_at',
     'supervisory_document_remarks', 'registered_at', 'is_walk_in', 'cancelled_at', 'attended_at',
@@ -62,6 +63,7 @@ class Registration extends Model
         return [
             'status' => RegistrationStatus::class,
             'charge_to' => ChargeTo::class,
+            'fee_waived' => 'boolean',
             'needs_certificate' => 'boolean',
             'is_walk_in' => 'boolean',
             'registered_at' => 'datetime',
@@ -135,13 +137,22 @@ class Registration extends Model
      */
     public function hasSettledFee(): bool
     {
-        if (! $this->training->payment_required) {
+        if (! $this->feeApplies()) {
             return true;
         }
 
         return $this->payments->contains(
             fn (Payment $payment) => $payment->status === PaymentStatus::Verified
         );
+    }
+
+    /**
+     * Whether this participant is charged at all: the training has a fee and it
+     * was not waived (CSC employees). Every fee question starts here.
+     */
+    public function feeApplies(): bool
+    {
+        return $this->training->payment_required && ! $this->fee_waived;
     }
 
     /**
@@ -154,7 +165,7 @@ class Registration extends Model
      */
     public function hasClearedFee(): bool
     {
-        if (! $this->training->payment_required) {
+        if (! $this->feeApplies()) {
             return true;
         }
 
@@ -179,7 +190,8 @@ class Registration extends Model
     public function scopeFeeSettled(Builder $query): Builder
     {
         return $query->where(fn (Builder $registration) => $registration
-            ->whereHas('training', fn (Builder $training) => $training->where('payment_required', false))
+            ->where('fee_waived', true)
+            ->orWhereHas('training', fn (Builder $training) => $training->where('payment_required', false))
             ->orWhereHas('payments', fn (Builder $payment) => $payment
                 ->where('status', PaymentStatus::Verified)
             )
@@ -197,7 +209,8 @@ class Registration extends Model
     public function scopeFeeCleared(Builder $query): Builder
     {
         return $query->where(fn (Builder $registration) => $registration
-            ->whereHas('training', fn (Builder $training) => $training->where('payment_required', false))
+            ->where('fee_waived', true)
+            ->orWhereHas('training', fn (Builder $training) => $training->where('payment_required', false))
             ->orWhereHas('payments', fn (Builder $payment) => $payment
                 ->where('status', PaymentStatus::Verified)
                 ->whereNot('payment_method', PaymentMethod::Promissory)
@@ -216,6 +229,7 @@ class Registration extends Model
     {
         return $query
             ->whereIn('status', RegistrationStatus::occupying())
+            ->where('fee_waived', false)
             ->whereHas('training', fn (Builder $training) => $training->where('payment_required', true))
             ->whereDoesntHave('payments', fn (Builder $payment) => $payment
                 ->whereNot('status', PaymentStatus::Voided)
@@ -254,7 +268,7 @@ class Registration extends Model
      */
     public function mayViewMeetingLink(): bool
     {
-        if ($this->status === RegistrationStatus::Pending && ! $this->training->payment_required) {
+        if ($this->status === RegistrationStatus::Pending && ! $this->feeApplies()) {
             return false;
         }
 

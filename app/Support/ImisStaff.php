@@ -45,7 +45,7 @@ class ImisStaff
      * The TRAINS role IMIS grants this person, or null when it grants none.
      *
      * IMIS is the only place staff roles are decided, so nothing is inferred
-     * from the office: the sign-in refuses anyone without a grant anyway.
+     * from the office: anyone without a grant signs in as a participant.
      */
     public static function roleFor(array $imis): ?Role
     {
@@ -66,7 +66,7 @@ class ImisStaff
             'email' => $imis['email'],
             'role' => $role,
             // Region-wide roles can have no office; keep what is known if IMIS has none.
-            'field_office_id' => $office->id ?? ($role === Role::FieldOffice ? null : $user->field_office_id),
+            'field_office_id' => $office->id ?? (in_array($role, [Role::FieldOffice, Role::Participant], true) ? null : $user->field_office_id),
         ];
     }
 

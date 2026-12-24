@@ -232,7 +232,7 @@ class PaymentController extends Controller
 
         $registration->loadMissing(['training', 'payments']);
 
-        abort_unless($registration->training->payment_required, 404);
+        abort_unless($registration->feeApplies(), 404);
 
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01', 'max:1000000'],

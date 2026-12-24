@@ -132,8 +132,8 @@ class RegistrationController extends Controller
                     'mode_label' => $registration->training->mode->label(),
                     'category' => $registration->training->category,
                     'duration_days' => $registration->training->duration_days,
-                    'payment_required' => $registration->training->payment_required,
-                    'payment_amount' => $registration->training->payment_required
+                    'payment_required' => $registration->feeApplies(),
+                    'payment_amount' => $registration->feeApplies()
                         ? $registration->training->payment_amount
                         : null,
                     'description' => $registration->training->description,
@@ -216,7 +216,7 @@ class RegistrationController extends Controller
             ],
         ]);
 
-        RegistrationService::register($request->user(), $training, [
+        $registration = RegistrationService::register($request->user(), $training, [
             'charge_to' => ChargeTo::from($validated['charge_to']),
             'needs_certificate' => $validated['needs_certificate'] ?? true,
             'supporting_document_path' => $request->file('supporting_document')
@@ -240,6 +240,10 @@ class RegistrationController extends Controller
          * no payment against it yet), so the landing is on the very thing they
          * were sent to do.
          */
+        if ($training->payment_required && $registration->fee_waived) {
+            return back()->with('success', "You are registered for {$training->title}. There is no fee for CSC employees; HRD will confirm your slot.");
+        }
+
         if (! $training->payment_required) {
             return back()->with('success', "You are registered for {$training->title}.");
         }

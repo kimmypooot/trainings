@@ -27,6 +27,7 @@ class RegistrationOutput extends Model
         ];
     }
 
+    /** @return BelongsTo<Registration, $this> */
     public function registration(): BelongsTo
     {
         return $this->belongsTo(Registration::class);

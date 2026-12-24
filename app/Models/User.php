@@ -11,6 +11,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail as MustVerifyEmailContract;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -215,6 +216,17 @@ class User extends Authenticatable implements MustVerifyEmailContract
             && $this->role !== Role::SuperAdmin;
     }
 
+    /**
+     * Someone IMIS vouches for as a CSC employee: every staff account, and
+     * anyone who signs in from IMIS without a TRAINS role. They are not charged
+     * training fees, so this is never taken from the agency a person picks on
+     * their own profile.
+     */
+    public function isCscEmployee(): bool
+    {
+        return $this->role->isStaff() || $this->imis_user_id !== null;
+    }
+
     public function isParticipant(): bool
     {
         return $this->role === Role::Participant;
@@ -301,6 +313,17 @@ class User extends Authenticatable implements MustVerifyEmailContract
         $this->forceFill(['qr_token' => Str::random(32)])->save();
 
         return $this->qr_token;
+    }
+
+    /**
+     * Everyone who takes trainings: participant accounts, and staff who have
+     * registered for one.
+     */
+    public function scopeTrainees(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $user) => $user
+            ->where('role', Role::Participant)
+            ->orWhereHas('registrations'));
     }
 
     public function profile(): HasOne

@@ -382,6 +382,8 @@ class CertificateController extends Controller
             // that nobody asked for. Individual release still works for them
             // if they change their mind.
             ->where('needs_certificate', true)
+            // Another officer releases their own; see OwnRecord.
+            ->whereNot('user_id', $request->user()->getKey())
             ->whereDoesntHave('certificate', fn ($query) => $query->whereNotNull('generated_at'));
 
         // Counted separately so the flash message can say what the batch will

@@ -80,6 +80,7 @@ class ParticipantController extends Controller
                 'active_registrations' => $user->active_registrations,
                 'settled_registrations' => $user->settled_registrations,
                 'is_active' => $user->is_active,
+                'is_staff' => $user->role->isStaff(),
                 'email_verified' => $user->email_verified_at !== null,
                 'profile_complete' => $user->hasCompletedProfile(),
                 'url' => route('admin.participants.show', $user),
@@ -98,7 +99,7 @@ class ParticipantController extends Controller
 
     public function show(Request $request, User $user): Response
     {
-        $this->authorizeParticipant($request, $user);
+        $this->authorizeParticipant($request, $user, readOnly: true);
 
         $user->load('profile.fieldOffice');
 
@@ -172,7 +173,7 @@ class ParticipantController extends Controller
                 'payment' => $this->paymentLabel($registration),
                 'roster_url' => route('admin.trainings.roster', $registration->training),
             ])->all(),
-            'can' => ['manage' => $this->mayManage($request)],
+            'can' => ['manage' => $user->isParticipant() && $this->mayManage($request)],
         ]);
     }
 
@@ -317,7 +318,7 @@ class ParticipantController extends Controller
         // happily mail a link that lands on a form the participant cannot use.
         if (! $user->hasPassword()) {
             return back()->withErrors([
-                'participant' => "{$user->name} signs in with Google and has no password to reset.",
+                'participant' => "{$user->name} signs in through Google or IMIS and has no password to reset.",
             ]);
         }
 
@@ -370,9 +371,11 @@ class ParticipantController extends Controller
      * 404 rather than 403 for the out-of-office case: the record's existence is
      * itself not a scoped user's to know.
      */
-    private function authorizeParticipant(Request $request, User $user): void
+    private function authorizeParticipant(Request $request, User $user, bool $readOnly = false): void
     {
-        abort_unless($user->role === Role::Participant, 404);
+        // Staff who registered for a training are listed, but their account is
+        // managed in IMIS: a Field Office must not be able to switch off HRD.
+        abort_unless($user->isParticipant() || ($readOnly && $user->registrations()->exists()), 404);
 
         $officeId = $request->user()->scopedFieldOfficeId();
 
@@ -409,7 +412,7 @@ class ParticipantController extends Controller
      */
     private function paymentLabel(Registration $registration): array
     {
-        if (! $registration->training->payment_required) {
+        if (! $registration->feeApplies()) {
             return ['label' => 'No fee', 'tone' => 'neutral'];
         }
 

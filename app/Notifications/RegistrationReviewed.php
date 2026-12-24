@@ -107,7 +107,7 @@ class RegistrationReviewed extends ParticipantNotification
         $registration = $this->registration->fresh(['training', 'payments']);
 
         if ($registration === null
-            || ! $registration->training->payment_required
+            || ! $registration->feeApplies()
             || $registration->hasSettledFee()) {
             return '';
         }

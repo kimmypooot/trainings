@@ -76,7 +76,8 @@ class RosterBulkController extends Controller
 
         if ($validated['action'] === 'completed') {
             foreach ($registrations as $registration) {
-                if ($registration->status !== RegistrationStatus::Approved
+                if ($registration->user_id === $request->user()->getKey()
+                    || $registration->status !== RegistrationStatus::Approved
                     || ! $registration->hasSufficientAttendance()) {
                     $skipped++;
 
@@ -91,7 +92,7 @@ class RosterBulkController extends Controller
                 ->with('success', $this->bulkMessage(
                     count($snapshot).' participant(s) marked as completed.',
                     $skipped,
-                    'not approved, or short on attendance — complete those individually'
+                    'not approved, short on attendance, or your own — complete those individually'
                 ))
                 ->with('undo', $this->undoOffer($request, 'Completions undone.', $snapshot));
         }
@@ -99,7 +100,8 @@ class RosterBulkController extends Controller
         $decision = RegistrationStatus::from($validated['action']);
 
         foreach ($registrations as $registration) {
-            if ($registration->status !== RegistrationStatus::Pending) {
+            if ($registration->status !== RegistrationStatus::Pending
+                || $registration->user_id === $request->user()->getKey()) {
                 $skipped++;
 
                 continue;
@@ -113,7 +115,7 @@ class RosterBulkController extends Controller
             ->with('success', $this->bulkMessage(
                 count($snapshot)." registration(s) — {$decision->label()}.",
                 $skipped,
-                'no longer pending'
+                'no longer pending, or your own'
             ))
             ->with('undo', $this->undoOffer($request, 'Decisions taken back.', $snapshot));
     }

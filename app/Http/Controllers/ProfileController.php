@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Agency;
 use App\Models\FieldOffice;
 use App\Support\EmailChangeService;
+use App\Support\ImisProfile;
 use App\Support\PhilippineGeography;
 use App\Support\ProfileOptions;
 use App\Support\ProfileService;
@@ -29,6 +30,8 @@ class ProfileController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
             ],
+            // A CSC employee starts from their IMIS record; everyone else from a blank form.
+            'prefill' => (object) ($user->hasCompletedProfile() ? [] : ImisProfile::prefill($user)),
             // A participant who just completed the gate has an unverified email
             // by construction. Derived from durable state (not a one-shot
             // flash) so the "Registration Successful" modal survives the resend

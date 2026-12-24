@@ -127,7 +127,7 @@ class ImisStaffSync
         return ['ended'];
     }
 
-    private static function isLastActiveSuperAdmin(User $user): bool
+    public static function isLastActiveSuperAdmin(User $user): bool
     {
         return $user->role === Role::SuperAdmin && $user->is_active
             && User::where('role', Role::SuperAdmin)->where('is_active', true)->whereKeyNot($user->id)->doesntExist();

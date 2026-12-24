@@ -126,7 +126,12 @@ class LoginController extends Controller
         // log was mostly login/logout pairs, and that volume is exactly what
         // buried the decisions worth auditing — this keeps the one part of it
         // staff actually read, which is how a dormant account gets noticed.
-        $request->user()->forceFill(['last_login_at' => now()])->save();
+        // Only an IMIS sign-in shows they still work here, and with it that no
+        // fee is charged. The next one links the account again.
+        $request->user()->forceFill([
+            'last_login_at' => now(),
+            ...($request->user()->isParticipant() ? ['imis_user_id' => null] : []),
+        ])->save();
 
         if ($request->user()->role->isStaff()) {
             return redirect()->intended(route('admin.dashboard'));

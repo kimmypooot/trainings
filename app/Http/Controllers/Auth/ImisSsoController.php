@@ -11,6 +11,7 @@ use App\Support\ActingFieldOffice;
 use App\Support\ActivityLogger;
 use App\Support\GoogleAvatarFetcher;
 use App\Support\ImisStaff;
+use App\Support\ImisStaffSync;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -49,7 +50,7 @@ class ImisSsoController extends Controller
         // Already signed in and no new token: nothing to do. A token is a new IMIS
         // sign-in, which store() lets replace the session the browser still holds.
         if (Auth::check() && ! (is_string($token) && $token !== '')) {
-            return redirect()->route('admin.dashboard');
+            return redirect()->route(Auth::user()->role->isStaff() ? 'admin.dashboard' : 'dashboard');
         }
 
         if (! config('services.imis.sso_url') || ! is_string($token) || $token === '') {
@@ -92,19 +93,17 @@ class ImisSsoController extends Controller
             return $this->refuse('Your IMIS sign-in could not be used here. Please sign in below.');
         }
 
-        $role = Role::tryFrom((string) ($imis['role_code'] ?? ''));
+        // Every CSC employee may take trainings, so no TRAINS role in IMIS means
+        // participant, not refused.
+        $role = ImisStaff::roleFor($imis) ?? Role::Participant;
 
-        if ($role === null || ! $role->isStaff()) {
-            return $this->refuse('You have not been given a role in the Training Information System in IMIS. Please contact your administrator.');
-        }
-
-        $office = ImisStaff::fieldOffice($imis);
+        $office = $role === Role::Participant ? null : ImisStaff::fieldOffice($imis);
 
         if ($role === Role::FieldOffice && $office === null) {
             return $this->refuse('Your IMIS office does not match a TRAINS field office. Please contact your administrator.');
         }
 
-        $user = $this->account($imis);
+        $user = $this->account($imis, $role);
 
         if ($user === false) {
             return $this->refuse('Your account clashes with an existing TRAINS account. Please contact your administrator.');
@@ -113,6 +112,10 @@ class ImisSsoController extends Controller
         // One the sync switched off comes back with the role IMIS has just confirmed.
         if ($user && ! $user->is_active && $user->imis_access_ended_at === null) {
             return $this->refuse('This account has been deactivated. Contact the CSC administrator.');
+        }
+
+        if ($user && ! $role->isStaff() && ImisStaffSync::isLastActiveSuperAdmin($user)) {
+            return $this->refuse('You are the last super administrator and IMIS no longer gives you that role. Please contact your administrator.');
         }
 
         $user ??= new User;
@@ -167,16 +170,19 @@ class ImisSsoController extends Controller
             }
         }
 
-        return redirect()->intended(route('admin.dashboard'));
+        return $role->isStaff()
+            ? redirect()->intended(route('admin.dashboard'))
+            : redirect()->route('dashboard');
     }
 
     /**
-     * The staff account for this IMIS user: by its IMIS id, else an unlinked
-     * staff account with the same email. Null when there is none (one is
-     * created); false when the email belongs to a participant, who must never
-     * be promoted by a matching address, or to an account linked to someone else.
+     * The account for this IMIS user: by its IMIS id, else an unlinked one with
+     * the same email. Null when there is none (one is created); false when it is
+     * linked to someone else, or is a participant's and either IMIS grants a
+     * staff role (a matching address must never promote) or the address was
+     * never verified (anybody could have typed it).
      */
-    private function account(array $imis): User|false|null
+    private function account(array $imis, Role $role): User|false|null
     {
         if ($linked = User::where('imis_user_id', $imis['id'])->first()) {
             return $linked;
@@ -188,7 +194,11 @@ class ImisSsoController extends Controller
             return null;
         }
 
-        return $match->imis_user_id === null && $match->role->isStaff() ? $match : false;
+        if ($match->imis_user_id !== null) {
+            return false;
+        }
+
+        return $match->role->isStaff() || (! $role->isStaff() && $match->hasVerifiedEmail()) ? $match : false;
     }
 
     /**

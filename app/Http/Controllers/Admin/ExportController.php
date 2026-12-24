@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\PaymentStatus;
-use App\Enums\Role;
 use App\Enums\TrainingStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Certificate;
@@ -246,7 +245,7 @@ class ExportController extends Controller
     {
         $this->recordDownload($request, 'one participant\'s history', $request->query());
 
-        abort_unless($user->role === Role::Participant, 404);
+        abort_unless($user->isParticipant() || $user->registrations()->exists(), 404);
 
         // The same office guard the participant directory applies. 404 rather
         // than 403: a scoped officer has no business knowing the record exists.

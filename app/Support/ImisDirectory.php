@@ -55,8 +55,22 @@ class ImisDirectory
         return $rows === [] ? null : array_column($rows, null, 'id');
     }
 
+    /**
+     * One employee's own details, for their profile form (ImisProfile). Null
+     * when IMIS cannot be read: the form is then simply filled in by hand.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function profile(int $imisUserId): ?array
+    {
+        // Short, because the person is waiting on the page.
+        $row = self::read('data', "/{$imisUserId}/profile", 4);
+
+        return ($row['id'] ?? null) === $imisUserId ? $row : null;
+    }
+
     /** @return array<mixed>|null */
-    private static function read(string $list): ?array
+    private static function read(string $list, string $path = '', int $timeout = 10): ?array
     {
         if (! self::configured()) {
             return null;
@@ -65,8 +79,8 @@ class ImisDirectory
         try {
             $response = Http::withToken((string) config('services.imis.directory_token'))
                 ->acceptJson()
-                ->timeout(10)
-                ->get((string) config('services.imis.directory_url'));
+                ->timeout($timeout)
+                ->get(rtrim((string) config('services.imis.directory_url'), '/').$path);
         } catch (Throwable $e) {
             Log::warning('IMIS employee list could not be read', ['message' => $e->getMessage()]);
 
@@ -102,7 +116,7 @@ class ImisDirectory
         $accounts = User::whereIn('imis_user_id', array_column($employees, 'id'))
             ->orWhereIn('email', array_column($employees, 'email'))
             ->get(['id', 'imis_user_id', 'email', 'role']);
-        $linked = $accounts->pluck('imis_user_id')->filter()->all();
+        $linked = $accounts->filter(fn (User $user) => $user->role->isStaff())->pluck('imis_user_id')->filter()->all();
         $byEmail = $accounts->keyBy(fn (User $user) => mb_strtolower($user->email));
 
         $waiting = [];
@@ -127,7 +141,7 @@ class ImisDirectory
                 'role_label' => $role->label(),
                 'office' => $imis['office_name'] ?? $imis['office_code'] ?? null,
                 'problem' => match (true) {
-                    $match !== null => 'Cannot sign in: another TRAINS account uses their email address.',
+                    $match !== null && $match->imis_user_id !== $imis['id'] => 'Cannot sign in: another TRAINS account uses their email address.',
                     $role === Role::FieldOffice && ImisStaff::fieldOffice($imis) === null => 'Cannot sign in: their IMIS office does not match a TRAINS field office.',
                     default => null,
                 },

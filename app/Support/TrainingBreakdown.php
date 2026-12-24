@@ -238,7 +238,7 @@ class TrainingBreakdown
         $cleared = "EXISTS (SELECT 1 FROM payments pc WHERE pc.registration_id = r.id AND pc.status = '{$verified}' AND pc.payment_method <> '{$note}')";
         $waiting = "EXISTS (SELECT 1 FROM payments pw WHERE pw.registration_id = r.id AND pw.status = '{$pending}')";
         $noted = "EXISTS (SELECT 1 FROM payments pn WHERE pn.registration_id = r.id AND pn.status = '{$verified}' AND pn.payment_method = '{$note}')";
-        $fee = 't.payment_required = 1';
+        $fee = 't.payment_required = 1 AND r.fee_waived = 0';
 
         return $query
             ->selectRaw("SUM(CASE WHEN {$slot} THEN 1 ELSE 0 END) as total")

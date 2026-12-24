@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\ParticipantView;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,8 +20,8 @@ class EnsureProfileIsComplete
     {
         $user = $request->user();
 
-        // Staff are not participants, so the participant profile does not apply.
-        if ($user?->role->isStaff()) {
+        // Staff need a participant profile only once they switch to that view.
+        if ($user?->role->isStaff() && ! ParticipantView::active()) {
             return $next($request);
         }
 

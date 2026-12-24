@@ -161,6 +161,8 @@ class PhysicalOrRequestService
         ?string $notes = null,
         array $shipping = []
     ): PhysicalOrRequest {
+        OwnRecord::refuse($officer, $request->user_id, 'status');
+
         if ($target === PhysicalOrRequestStatus::Rejected) {
             throw ValidationException::withMessages([
                 'status' => 'Declining a request needs a reason — use the decline action.',
@@ -227,6 +229,8 @@ class PhysicalOrRequestService
      */
     public static function reject(PhysicalOrRequest $request, User $officer, string $reason): PhysicalOrRequest
     {
+        OwnRecord::refuse($officer, $request->user_id, 'status');
+
         if (blank($reason)) {
             throw ValidationException::withMessages([
                 'rejection_reason' => 'Give a reason when declining a request.',

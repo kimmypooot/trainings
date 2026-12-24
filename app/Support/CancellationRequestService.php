@@ -63,6 +63,8 @@ class CancellationRequestService
         User $reviewer,
         ?string $remarks = null
     ): CancellationRequest {
+        OwnRecord::refuse($reviewer, $request->registration->user_id, 'decision');
+
         if ($decision === RequestStatus::Pending) {
             throw ValidationException::withMessages([
                 'decision' => 'That is not a valid review decision.',

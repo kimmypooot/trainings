@@ -89,7 +89,7 @@ const sections = [
         icon: 'home',
         summary: 'The dashboard, the search box, and what the badges are telling you.',
         roles: ALL_STAFF,
-        keywords: ['dashboard', 'search', 'badge', 'sidebar', 'menu', 'navigation'],
+        keywords: ['dashboard', 'search', 'badge', 'sidebar', 'menu', 'navigation', 'participant', 'switch', 'register', 'own'],
         steps: [
             {
                 heading: 'The dashboard answers "what is happening now"',
@@ -98,6 +98,14 @@ const sections = [
             {
                 heading: 'The search box is for people and trainings',
                 body: 'The box in the header searches participants and the training catalogue at once. Results are limited to your field office if you belong to one; the "see all" link carries your term into the full list.',
+            },
+            {
+                heading: 'Registering for a training yourself',
+                body: 'Open the menu under your photo and choose Switch to Participant. The first time, you complete a participant profile. CSC employees do not pay the training fee; HRD confirms your slot on a training that has one. Choose Back to Staff View to return.',
+            },
+            {
+                heading: 'Your own record is for somebody else to decide',
+                body: 'You cannot approve, check in, take a payment for or release a certificate to yourself. Ask another officer; TRAINS refuses it on every screen and on the scanner.',
             },
             {
                 heading: 'A number on a sidebar row is work waiting on you',

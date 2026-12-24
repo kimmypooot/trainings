@@ -163,15 +163,71 @@ class ImisSsoTest extends TestCase
         $this->assertNull($participant->fresh()->imis_user_id);
     }
 
-    public function test_no_role_participant_role_or_unknown_role_is_refused(): void
+    public function test_an_employee_without_a_staff_role_signs_in_as_a_participant(): void
     {
         foreach ([null, 'participant', 'made-up'] as $code) {
             $this->imis(['role_code' => $code]);
-            $this->signIn()->assertRedirect(route('login'));
-            $this->assertGuest();
+            $this->signIn()->assertRedirect(route('dashboard'));
         }
 
-        $this->assertSame(0, User::where('imis_user_id', 7)->count());
+        $user = User::where('imis_user_id', 7)->sole();
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(Role::Participant, $user->role);
+        $this->assertTrue($user->isCscEmployee());
+        $this->get(route('dashboard'))->assertRedirect(route('profile.complete'));
+        $this->get(route('admin.dashboard'))->assertForbidden();
+    }
+
+    public function test_an_employee_given_a_role_later_becomes_staff_and_back(): void
+    {
+        $this->imis(['role_code' => null]);
+        $this->signIn();
+        $this->imis();
+        $this->signIn()->assertRedirect(route('admin.dashboard'));
+        $user = User::where('imis_user_id', 7)->sole();
+        $this->assertSame(Role::Admin, $user->role);
+
+        // What the sync does when the role is taken away.
+        $user->forceFill(['is_active' => false, 'imis_access_ended_at' => now()])->save();
+        $this->imis(['role_code' => null]);
+        $this->signIn()->assertRedirect(route('dashboard'));
+        $this->assertSame(Role::Participant, $user->refresh()->role);
+        $this->assertTrue($user->is_active);
+    }
+
+    public function test_an_employee_keeps_their_verified_participant_account_but_not_an_unverified_one(): void
+    {
+        $own = User::factory()->create(['email' => 'juan@csc.test', 'email_verified_at' => null]);
+        $this->imis(['role_code' => null]);
+
+        $this->signIn()->assertRedirect(route('login'));
+        $this->assertNull($own->refresh()->imis_user_id);
+
+        $own->forceFill(['email_verified_at' => now()])->save();
+        $this->signIn()->assertRedirect(route('dashboard'));
+        $this->assertSame(7, $own->refresh()->imis_user_id);
+    }
+
+    public function test_a_password_sign_in_is_no_proof_of_employment(): void
+    {
+        $user = User::factory()->create(['role' => Role::Participant, 'profile_completed_at' => now()]);
+        $user->forceFill(['imis_user_id' => 7])->save();
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect();
+
+        $this->assertFalse($user->refresh()->isCscEmployee());
+    }
+
+    public function test_the_last_super_admin_is_not_turned_into_a_participant(): void
+    {
+        User::where('role', Role::SuperAdmin)->delete();
+        $only = User::factory()->create(['role' => Role::SuperAdmin]);
+        $only->forceFill(['imis_user_id' => 7])->save();
+        $this->imis(['role_code' => null]);
+
+        $this->signIn()->assertRedirect(route('login'));
+
+        $this->assertSame(Role::SuperAdmin, $only->refresh()->role);
     }
 
     public function test_an_invalid_token_or_a_missing_one_is_refused(): void

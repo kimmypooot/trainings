@@ -76,6 +76,8 @@ class CertificateService
      */
     public static function release(Registration $registration, User $releasedBy): Certificate
     {
+        OwnRecord::refuse($releasedBy, $registration->user_id, 'certificate');
+
         $registration->loadMissing(['user', 'training', 'payments']);
 
         if ($registration->status !== RegistrationStatus::Completed) {
@@ -166,6 +168,8 @@ class CertificateService
      */
     public static function regenerate(Certificate $certificate, User $actor): Certificate
     {
+        OwnRecord::refuse($actor, $certificate->user_id, 'certificate');
+
         if (! $certificate->isReleased()) {
             throw ValidationException::withMessages([
                 'certificate' => 'Only an already-issued certificate can be regenerated.',
@@ -217,6 +221,8 @@ class CertificateService
      */
     public static function revoke(Certificate $certificate, User $actor, string $reason): Certificate
     {
+        OwnRecord::refuse($actor, $certificate->user_id, 'certificate');
+
         if (! $certificate->isReleased()) {
             throw ValidationException::withMessages([
                 'certificate' => 'Only an issued certificate can be revoked.',

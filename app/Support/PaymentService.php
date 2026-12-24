@@ -141,7 +141,7 @@ class PaymentService
     {
         $payment->loadMissing('training');
 
-        if (! $payment->training->payment_required) {
+        if (! $payment->registration->feeApplies()) {
             throw ValidationException::withMessages([
                 'prime_hrm_discount' => 'This training has no fee, so there is nothing to discount.',
             ]);
@@ -389,9 +389,11 @@ class PaymentService
     {
         $registration->loadMissing(['training', 'payments']);
 
-        if (! $registration->training->payment_required) {
+        OwnRecord::refuse($officer, $registration->user_id, 'payment');
+
+        if (! $registration->feeApplies()) {
             throw ValidationException::withMessages([
-                'payment' => 'This training has no fee to collect.',
+                'payment' => 'This participant has no fee to pay.',
             ]);
         }
 
@@ -494,6 +496,8 @@ class PaymentService
      */
     public static function override(Registration $registration, string $to, User $officer, string $reason): void
     {
+        OwnRecord::refuse($officer, $registration->user_id, 'status');
+
         $refuse = fn (string $message) => throw ValidationException::withMessages(['status' => $message]);
 
         $notify = DB::transaction(function () use ($registration, $to, $officer, $reason, $refuse): ?Payment {
@@ -585,6 +589,8 @@ class PaymentService
         ?string $reason,
         array $receipt = []
     ): Payment {
+        OwnRecord::refuse($officer, $payment->user_id, 'payment');
+
         if ($decision === PaymentStatus::Rejected && blank($reason)) {
             throw ValidationException::withMessages([
                 'rejection_reason' => 'Give a reason when rejecting a payment.',

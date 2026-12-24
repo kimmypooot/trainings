@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import AppFormSection from '@/Components/AppFormSection.vue';
 import AppLogo from '@/Components/AppLogo.vue';
 import AppButton from '@/Components/AppButton.vue';
@@ -15,8 +15,14 @@ const props = defineProps({
     options: { type: Object, required: true },
     geography: { type: Array, required: true },
     user: { type: Object, required: true },
+    // What IMIS already holds about a CSC employee, keyed by form field.
+    prefill: { type: Object, default: () => ({}) },
     registration_complete: { type: Boolean, default: false },
 });
+
+// Staff arrive here by switching to the participant view, and can go back.
+const page = usePage();
+const isStaff = computed(() => page.props.auth.user.role !== 'participant');
 
 const form = useForm({
     first_name: '',
@@ -42,6 +48,8 @@ const form = useForm({
     employment_status: '',
     organization_address: '',
     food_restrictions_details: '',
+
+    ...props.prefill,
 
     consent: false,
 });
@@ -209,7 +217,8 @@ const editSection = (anchor) => {
 
 // Employment classification gate: answers whether the participant is a
 // government employee, which decides how the employment fields behave.
-const employmentType = ref(null);
+const fromImis = Object.keys(props.prefill).length > 0;
+const employmentType = ref(fromImis ? 'government' : null);
 const isPrivate = computed(() => employmentType.value === 'private');
 
 // Non-government roles are grouped under "Private" (lenient): salary grade and
@@ -468,6 +477,8 @@ onMounted(() => {
 
     for (const key of Object.keys(form.data())) {
         const value = draft[key];
+        // A field left empty on an earlier visit must not blank out the IMIS answer.
+        if (value === '' && props.prefill[key]) continue;
         if (typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number') {
             form[key] = value;
         }
@@ -489,7 +500,11 @@ onMounted(() => {
         <header class="bg-csc-blue">
             <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
                 <AppLogo variant="light" size="md" />
+                <AppButton v-if="isStaff" href="/admin" variant="ghost" size="sm" onDark icon="arrow-left">
+                    Back to staff view
+                </AppButton>
                 <AppButton
+                    v-else
                     variant="ghost"
                     size="sm"
                     onDark
@@ -510,6 +525,13 @@ onMounted(() => {
                 <p class="mt-3 max-w-2xl text-sm leading-relaxed text-csc-ink-muted">
                     This is the last step. Signed in as {{ props.user.email }}. We need a few details before you can register for
                     trainings. Free-text records are kept in uppercase, and your progress is saved on this device.
+                </p>
+                <p
+                    v-if="fromImis"
+                    class="mt-4 flex max-w-2xl items-start gap-2 rounded-lg border border-info/30 bg-info-soft px-4 py-3 text-sm text-csc-ink-muted"
+                >
+                    <AppIcon name="info" size="sm" class="mt-0.5 shrink-0 text-info" />
+                    We filled this in from your IMIS record. Check it, answer what is left, then submit.
                 </p>
             </div>
 

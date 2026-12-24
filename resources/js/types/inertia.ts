@@ -29,6 +29,8 @@ export interface AuthUser {
     avatar: string | null;
     role: Role;
     role_label: string;
+    /** Staff who switched to the participant view; the shell shows them that menu. */
+    participant_view: boolean;
     email_verified: boolean;
     profile_completed: boolean;
     /**

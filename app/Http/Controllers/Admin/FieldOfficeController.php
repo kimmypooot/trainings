@@ -91,7 +91,8 @@ class FieldOfficeController extends Controller
         // settled by definition, otherwise the fee needs a verified payment.
         $settled = $this->registrationsIn($fieldOffice)
             ->where(fn ($query) => $query
-                ->whereHas('training', fn ($training) => $training->where('payment_required', false))
+                ->where('fee_waived', true)
+                ->orWhereHas('training', fn ($training) => $training->where('payment_required', false))
                 ->orWhereHas('payments', fn ($payment) => $payment->where('status', PaymentStatus::Verified))
             )
             ->count();

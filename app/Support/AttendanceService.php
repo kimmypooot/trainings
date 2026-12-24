@@ -42,6 +42,8 @@ class AttendanceService
         User $recordedBy,
         ?CarbonImmutable $at = null
     ): Attendance {
+        OwnRecord::refuse($recordedBy, $registration->user_id, 'attendance');
+
         $at ??= CarbonImmutable::now();
 
         return DB::transaction(function () use ($registration, $recordedBy, $at) {
@@ -89,6 +91,8 @@ class AttendanceService
         User $recordedBy,
         ?CarbonImmutable $at = null
     ): Attendance {
+        OwnRecord::refuse($recordedBy, $registration->user_id, 'attendance');
+
         $at ??= CarbonImmutable::now();
 
         return DB::transaction(function () use ($registration, $recordedBy, $at) {
@@ -129,6 +133,8 @@ class AttendanceService
         User $recordedBy,
         ?string $remarks = null
     ): Attendance {
+        OwnRecord::refuse($recordedBy, $registration->user_id, 'attendance');
+
         return DB::transaction(function () use ($registration, $day, $status, $recordedBy, $remarks) {
             $registration->loadMissing('training');
             $training = $registration->training;

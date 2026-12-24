@@ -114,6 +114,8 @@ class RefundService
         User $officer,
         ?string $notes = null
     ): RefundRequest {
+        OwnRecord::refuse($officer, $request->payment->user_id, 'status');
+
         if ($target === RefundStatus::Rejected) {
             throw ValidationException::withMessages([
                 'status' => 'Declining a refund needs a reason — use the decline action.',
@@ -176,6 +178,8 @@ class RefundService
      */
     public static function reject(RefundRequest $request, User $officer, string $reason): RefundRequest
     {
+        OwnRecord::refuse($officer, $request->payment->user_id, 'status');
+
         if (blank($reason)) {
             throw ValidationException::withMessages([
                 'rejection_reason' => 'Give a reason when declining a refund.',

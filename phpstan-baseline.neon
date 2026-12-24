@@ -265,18 +265,6 @@ parameters:
 			path: app/Http/Controllers/Admin/PaymentController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$training\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/PaymentController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/PaymentController.php
-
-		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
 			count: 1
@@ -407,18 +395,6 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Http/Controllers/Admin/PhysicalOrRequestController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$training\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Admin/RequestQueueController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Admin/RequestQueueController.php
 
 		-
 			message: '#^Cannot access property \$value on string\.$#'
@@ -763,12 +739,6 @@ parameters:
 			path: app/Http/Controllers/EvaluationScanController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user_id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/PaymentController.php
-
-		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
 			count: 2
@@ -800,12 +770,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$request of method App\\Http\\Controllers\\PaymentController\:\:physicalOrPayload\(\) expects App\\Models\\PhysicalOrRequest\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/PaymentController.php
-
-		-
-			message: '#^Parameter \#2 \$payment of method App\\Http\\Controllers\\PaymentController\:\:assertPaymentInScope\(\) expects App\\Models\\Payment, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/PaymentController.php
@@ -959,18 +923,6 @@ parameters:
 			identifier: argument.unresolvableType
 			count: 1
 			path: app/Http/Controllers/RegistrationController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/RegistrationOutputController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user_id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/RegistrationOutputController.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
@@ -1177,22 +1129,10 @@ parameters:
 			path: app/Notifications/AgencyRequestUpdated.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$training\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Notifications/CancellationReviewed.php
-
-		-
 			message: '#^Strict comparison using \=\=\= between string and App\\Enums\\RequestStatus\:\:Approved will always evaluate to false\.$#'
 			identifier: identical.alwaysFalse
 			count: 2
 			path: app/Notifications/CancellationReviewed.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$training\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Notifications/OutputReviewed.php
 
 		-
 			message: '#^Strict comparison using \=\=\= between string and App\\Enums\\RequestStatus\:\:Approved will always evaluate to false\.$#'
@@ -1369,20 +1309,8 @@ parameters:
 			path: app/Support/AttendanceService.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/CancellationRequestService.php
-
-		-
 			message: '#^Cannot call method isPending\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 1
-			path: app/Support/CancellationRequestService.php
-
-		-
-			message: '#^Parameter \#1 \$registration of static method App\\Support\\RegistrationService\:\:cancel\(\) expects App\\Models\\Registration, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
 			count: 1
 			path: app/Support/CancellationRequestService.php
 
@@ -1573,18 +1501,6 @@ parameters:
 			path: app/Support/ProfileService.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$remarks\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RefundService.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RefundService.php
-
-		-
 			message: '#^Cannot call method canAdvanceTo\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1
@@ -1607,12 +1523,6 @@ parameters:
 			identifier: argument.type
 			count: 2
 			path: app/Support/RefundService.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RegistrationOutputService.php
 
 		-
 			message: '#^Cannot call method isPending\(\) on string\.$#'
@@ -1931,18 +1841,6 @@ parameters:
 			identifier: notIdentical.alwaysTrue
 			count: 1
 			path: tests/Feature/PhysicalOrRequestTest.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount\.$#'
-			identifier: property.notFound
-			count: 1
-			path: tests/Feature/SampleActivitySeederTest.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: tests/Feature/SampleActivitySeederTest.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$training\.$#'

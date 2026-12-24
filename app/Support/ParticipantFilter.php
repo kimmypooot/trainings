@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Enums\Role;
 use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,7 +49,7 @@ class ParticipantFilter
     public static function base(?int $officeId): Builder
     {
         return User::query()
-            ->where('role', Role::Participant)
+            ->trainees()
             ->when($officeId !== null, fn (Builder $query) => $query->whereHas(
                 'profile',
                 fn (Builder $profile) => $profile->where('field_office_id', $officeId)

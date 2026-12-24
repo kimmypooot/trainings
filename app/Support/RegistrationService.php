@@ -67,6 +67,14 @@ class RegistrationService
                 ]);
             }
 
+            // Field-office scoping and certificates both read the profile, and
+            // staff can get this far without one.
+            if ($user->role->isStaff() && ! $user->hasCompletedProfile()) {
+                throw ValidationException::withMessages([
+                    'registration' => 'Staff need to switch to the participant view and complete their profile before registering.',
+                ]);
+            }
+
             /*
              * The registration window is the first thing a walk-in is, by
              * definition, outside of — the deadline has passed, because the
@@ -127,6 +135,7 @@ class RegistrationService
             // A fresh submission goes back to pending review.
             $submitted = [
                 'charge_to' => $details['charge_to'] ?? null,
+                'fee_waived' => $user->isCscEmployee(),
                 'needs_certificate' => $details['needs_certificate'] ?? true,
                 // Keep whatever was attached this time; a re-registration that
                 // omits the file falls back to the one already on record
@@ -252,6 +261,10 @@ class RegistrationService
         ?User $staff = null,
         ?string $reason = null
     ): Registration {
+        if ($staff !== null) {
+            OwnRecord::refuse($staff, $registration->user_id, 'registration');
+        }
+
         if (! $registration->status->isCancellable()) {
             throw ValidationException::withMessages([
                 'registration' => "A {$registration->status->label()} registration cannot be cancelled.",
@@ -486,6 +499,8 @@ class RegistrationService
         User $reviewer,
         ?string $remarks = null
     ): Registration {
+        OwnRecord::refuse($reviewer, $registration->user_id, 'registration');
+
         $allowed = [
             RegistrationStatus::Approved,
             RegistrationStatus::Waitlisted,

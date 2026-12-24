@@ -22,7 +22,7 @@ import AppIcon from '@/Components/AppIcon.vue';
  * modal and another way on a page.
  */
 const props = defineProps({
-    /** Needs id, title, payment_required, payment_amount. */
+    /** Needs id, title, payment_required, payment_amount, fee_waived. */
     training: { type: Object, required: true },
     /** barred, barred_reason, needs_supporting_document, supporting_document_hint. */
     eligibility: { type: Object, required: true },
@@ -251,7 +251,11 @@ const submit = () =>
 
         <p v-else class="flex items-start gap-2.5 rounded-lg bg-info-soft px-3 py-2.5 text-sm text-csc-ink-muted">
             <AppIcon name="info" size="sm" class="mt-0.5 shrink-0 text-info" />
-            <span>This training has no fee, so your registration is approved straight away.</span>
+            <span v-if="training.fee_waived">
+                CSC employees do not pay the training fee. Your slot is held as
+                <strong class="font-medium">Pending</strong> until HRD confirms it.
+            </span>
+            <span v-else>This training has no fee, so your registration is approved straight away.</span>
         </p>
 
         <div class="flex gap-2">

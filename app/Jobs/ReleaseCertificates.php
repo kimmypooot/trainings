@@ -40,6 +40,7 @@ class ReleaseCertificates implements ShouldQueue
             // Same opt-out the controller counts against, applied again here
             // because the job is what actually mints the documents.
             ->where('needs_certificate', true)
+            ->whereNot('user_id', $this->releasedBy->getKey())
             ->when($this->fieldOfficeId !== null, fn ($query) => $query->whereHas(
                 'user.profile',
                 fn ($profile) => $profile->where('field_office_id', $this->fieldOfficeId)

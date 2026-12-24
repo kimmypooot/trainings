@@ -19,7 +19,12 @@ const props = defineProps({
 
 const page = usePage();
 const user = computed(() => page.props.auth?.user ?? {});
-const role = computed(() => user.value.role ?? 'participant');
+// Staff take trainings too. In the participant view the shell is a participant's:
+// menu, home and badges all follow this one value.
+const isStaffAccount = computed(() => (user.value.role ?? 'participant') !== 'participant');
+const participantView = computed(() => isStaffAccount.value && user.value.participant_view === true);
+const role = computed(() => (participantView.value ? 'participant' : (user.value.role ?? 'participant')));
+const switchToParticipant = () => router.post('/admin/participant-view');
 const pendingActions = computed(() => page.props.pendingActions ?? {});
 // Staff pass straight through maintenance mode, so without a banner it can sit
 // on for days unnoticed — see HandleInertiaRequests' maintenanceMode prop.
@@ -814,7 +819,7 @@ const confirmSignOut = () => {
                             office (a concurrent Director): everything on screen
                             is scoped to the office chosen here.
                         -->
-                        <div v-if="actingOffice" class="flex items-center">
+                        <div v-if="actingOffice && isStaff" class="flex items-center">
                             <label for="acting-office" class="sr-only">Working as</label>
                             <select
                                 id="acting-office"
@@ -880,7 +885,7 @@ const confirmSignOut = () => {
                                     </p>
                                     <p class="mt-1 mb-1.5">
                                         <span class="rounded-full bg-csc-blue-tint px-2 py-0.5 text-2xs font-medium text-csc-blue">
-                                            {{ user.role_label }}
+                                            {{ participantView ? 'Participant view' : user.role_label }}
                                         </span>
                                     </p>
                                     <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
@@ -909,6 +914,23 @@ const confirmSignOut = () => {
                                         </span>
                                     </div>
                                 </div>
+                                <Link
+                                    v-if="participantView"
+                                    href="/admin"
+                                    class="flex items-center gap-2.5 border-b border-csc-line px-4 py-2.5 text-sm font-medium text-csc-blue transition-colors hover:bg-csc-blue-tint"
+                                >
+                                    <AppIcon name="refresh" class="shrink-0" />
+                                    Back to Staff View
+                                </Link>
+                                <button
+                                    v-else-if="isStaffAccount"
+                                    type="button"
+                                    class="flex w-full items-center gap-2.5 border-b border-csc-line px-4 py-2.5 text-left text-sm font-medium text-csc-blue transition-colors hover:bg-csc-blue-tint"
+                                    @click="switchToParticipant"
+                                >
+                                    <AppIcon name="refresh" class="shrink-0" />
+                                    Switch to Participant
+                                </button>
                                 <Link
                                     href="/profile"
                                     class="flex items-center gap-2.5 px-4 py-2.5 text-sm text-csc-ink transition-colors hover:bg-csc-blue-tint"
@@ -961,6 +983,20 @@ const confirmSignOut = () => {
                         <Link href="/admin/maintenance" class="font-semibold underline hover:opacity-80">
                             Manage
                         </Link>
+                    </p>
+                </div>
+            </div>
+
+            <div
+                v-if="participantView"
+                class="border-b border-info/25 bg-info-soft px-4 py-2.5 sm:px-6 lg:px-8 print:hidden"
+                role="status"
+            >
+                <div class="mx-auto flex w-full max-w-7xl items-center gap-2 text-sm text-info">
+                    <AppIcon name="user" class="shrink-0" />
+                    <p class="min-w-0">
+                        <span class="font-semibold">You are in the participant view.</span>
+                        <Link href="/admin" class="ml-1 font-semibold underline hover:opacity-80">Back to staff view</Link>
                     </p>
                 </div>
             </div>

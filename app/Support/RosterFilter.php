@@ -189,7 +189,7 @@ class RosterFilter
 
     public static function paymentState(Registration $registration): string
     {
-        if (! $registration->training->payment_required) {
+        if (! $registration->feeApplies()) {
             return 'not-required';
         }
 

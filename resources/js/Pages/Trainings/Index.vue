@@ -376,7 +376,7 @@ const cardTone = (training) => registrationCardToneFor(training.is_registered, t
                             <span v-if="training.payment_amount" class="text-base font-semibold text-csc-ink">
                                 {{ formatFee(training.payment_amount) }}
                             </span>
-                            <span v-else class="text-base font-semibold text-success">Free</span>
+                            <span v-else class="text-base font-semibold text-success">{{ training.fee_waived ? 'Free for CSC employees' : 'Free' }}</span>
                             <span class="inline-flex items-center gap-1.5 font-semibold text-csc-blue" aria-hidden="true">
                                 View details
                                 <AppIcon

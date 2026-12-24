@@ -73,11 +73,13 @@ class TrainingController extends Controller
                     ),
                 'registrations as pending_count' => fn ($query) => $inJurisdiction($query)
                     ->whereIn('status', RegistrationStatus::occupying())
+                    ->where('fee_waived', false)
                     ->whereHas('training', fn ($training) => $training->where('payment_required', true))
                     ->whereDoesntHave('payments', fn ($payment) => $payment->where('status', PaymentStatus::Verified)),
                 'registrations as free_count' => fn ($query) => $inJurisdiction($query)
                     ->whereIn('status', RegistrationStatus::occupying())
-                    ->whereHas('training', fn ($training) => $training->where('payment_required', false)),
+                    ->where(fn ($free) => $free->where('fee_waived', true)
+                        ->orWhereHas('training', fn ($training) => $training->where('payment_required', false))),
                 'registrations as cancelled_count' => fn ($query) => $inJurisdiction($query)
                     ->where('status', RegistrationStatus::Cancelled),
             ])

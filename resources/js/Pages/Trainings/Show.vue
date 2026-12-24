@@ -55,7 +55,9 @@ const joinLockedReason = computed(() => {
 const fee = computed(() =>
     props.training.payment_amount
         ? `PHP ${new Intl.NumberFormat('en-PH').format(Number(props.training.payment_amount))}`
-        : 'Free'
+        : props.training.fee_waived
+          ? 'Free for CSC employees'
+          : 'Free'
 );
 
 const hasDetails = computed(() => {

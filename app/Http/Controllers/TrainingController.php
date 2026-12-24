@@ -118,6 +118,7 @@ class TrainingController extends Controller
                 'data' => $trainings->map(fn (Training $training) => self::summarize(
                     $training,
                     $myRegistrations[$training->id] ?? null,
+                    $request->user(),
                 ))->all(),
                 'meta' => [
                     'current_page' => $trainings->currentPage(),
@@ -169,7 +170,7 @@ class TrainingController extends Controller
 
         return Inertia::render('Trainings/Show', [
             'training' => [
-                ...self::summarize($training, $registration?->status?->value),
+                ...self::summarize($training, $registration?->status?->value, $request->user()),
                 'description' => $training->description,
                 'training_code' => $training->training_code,
                 'ends_at' => $training->ends_at->format('d M Y'),
@@ -193,7 +194,7 @@ class TrainingController extends Controller
                 'target_participants' => $training->target_participants,
                 'venue_details' => $training->venue_details,
                 'is_supervisory' => $training->is_supervisory,
-                'accepts_promissory' => $training->payment_required && $training->accepts_promissory,
+                'accepts_promissory' => $training->payment_required && $training->accepts_promissory && ! $request->user()->isCscEmployee(),
                 'meeting_link' => $mayJoin ? $training->meeting_link : null,
                 // Drives the "why can't I see it yet" line, so the page can say
                 // a link exists without disclosing it.
@@ -271,7 +272,7 @@ class TrainingController extends Controller
             // cell can only carry a title, and the list is what a screen reader
             // and a narrow phone get instead of a seven-column table.
             'trainings' => $trainings
-                ->map(fn (Training $training) => self::summarize($training, $mine[$training->id] ?? null))
+                ->map(fn (Training $training) => self::summarize($training, $mine[$training->id] ?? null, $request->user()))
                 ->all(),
         ]);
     }
@@ -364,8 +365,10 @@ class TrainingController extends Controller
      *
      * @return array<string, mixed>
      */
-    private static function summarize(Training $training, ?string $registrationStatus): array
+    private static function summarize(Training $training, ?string $registrationStatus, User $user): array
     {
+        // CSC employees are not charged; see Registration::feeApplies().
+        $waived = $training->payment_required && $user->isCscEmployee();
         $taken = $training->active_registrations_count ?? 0;
         $remaining = $training->capacity === null ? null : max(0, $training->capacity - $taken);
 
@@ -384,8 +387,9 @@ class TrainingController extends Controller
             'mode' => $training->mode->value,
             'mode_label' => $training->mode->label(),
             'duration_days' => $training->duration_days,
-            'payment_required' => $training->payment_required,
-            'payment_amount' => $training->payment_required ? $training->payment_amount : null,
+            'payment_required' => $training->payment_required && ! $waived,
+            'fee_waived' => $waived,
+            'payment_amount' => $training->payment_required && ! $waived ? $training->payment_amount : null,
             'slots_remaining' => $remaining,
             'is_full' => $remaining !== null && $remaining === 0,
             'registration_closed' => $training->registrationHasClosed(),
@@ -443,7 +447,7 @@ class TrainingController extends Controller
             ->first();
 
         return [
-            ...self::summarize($training, $registration?->status?->value),
+            ...self::summarize($training, $registration?->status?->value, $user),
             'ends_at' => $training->ends_at?->format('d M Y, g:i A'),
             'description' => $training->description,
             'prerequisites' => $training->prerequisites,

@@ -95,13 +95,13 @@ class DashboardController extends Controller
                 'ends_at' => $next->training->ends_at?->format('d M Y, g:i A'),
                 'venue' => $next->training->venue,
                 'mode_label' => $next->training->mode->label(),
-                'payment_amount' => $next->training->payment_required
+                'payment_amount' => $next->feeApplies()
                     ? $next->training->payment_amount
                     : null,
                 // A fee with no word on whether it is settled is worse than no
                 // fee line at all: the participant cannot tell whether the
                 // figure is a receipt or a bill. Null when nothing is owed.
-                'fee_settled' => $next->training->payment_required
+                'fee_settled' => $next->feeApplies()
                     ? $next->hasClearedFee()
                     : null,
                 'status' => $next->status->value,

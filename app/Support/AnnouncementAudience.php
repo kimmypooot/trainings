@@ -111,7 +111,8 @@ class AnnouncementAudience
             ->where('payment_method', PaymentMethod::Promissory);
 
         // Every state but "no fee" is about a training that charges one.
-        $query->whereHas('training', fn (Builder $training) => $training->where('payment_required', true));
+        $query->where('fee_waived', false)
+            ->whereHas('training', fn (Builder $training) => $training->where('payment_required', true));
 
         match ($state) {
             'paid' => $query->whereHas('payments', $cleared),

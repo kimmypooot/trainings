@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\RegistrationStatus;
-use App\Enums\Role;
 use App\Enums\TrainingStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Registration;
@@ -84,7 +83,7 @@ class DashboardController extends Controller
                 // People counts are scoped; the training catalogue is regional
                 // and stays the same for everyone.
                 'participants' => $scopeToOffice(
-                    User::where('role', Role::Participant), 'profile'
+                    User::query()->trainees(), 'profile'
                 )->count(),
                 'registrations' => $scopeToOffice(
                     Registration::whereIn('status', RegistrationStatus::occupying()), 'user.profile'

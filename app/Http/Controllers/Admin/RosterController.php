@@ -15,6 +15,7 @@ use App\Models\Registration;
 use App\Models\ScanLink;
 use App\Models\Training;
 use App\Models\User;
+use App\Support\OwnRecord;
 use App\Support\RegistrationService;
 use App\Support\RosterFilter;
 use App\Support\SmeEvaluationService;
@@ -421,7 +422,7 @@ class RosterController extends Controller
             'revenue' => $this->revenueFor($registrations),
             'officeBreakdown' => $registrations
                 ->groupBy(fn (Registration $r) => $r->user->profile?->fieldOffice?->name ?? 'Unassigned')
-                ->map(function ($group, $office) use ($training) {
+                ->map(function ($group, $office) {
                     $cancelled = $group->where('status', RegistrationStatus::Cancelled);
                     // Everyone still on the run. Every money figure below is
                     // taken from this, never from the whole group: a withdrawn
@@ -438,7 +439,7 @@ class RosterController extends Controller
                      * sent. Free is its own column, and the three money columns
                      * are empty beside it.
                      */
-                    $free = $training->payment_required ? collect() : $active;
+                    [$charged, $free] = $active->partition(fn (Registration $r) => $r->feeApplies());
 
                     /*
                      * Then the three buckets v1's geo breakdown had: paid,
@@ -449,14 +450,10 @@ class RosterController extends Controller
                      * participants had all merely promised showed nothing
                      * owing, which is the opposite of what HRD needs to see.
                      */
-                    $cleared = $training->payment_required
-                        ? $active->filter(fn (Registration $r) => $r->hasClearedFee())
-                        : collect();
-                    $promised = $training->payment_required
-                        ? $active
-                            ->reject(fn (Registration $r) => $r->hasClearedFee())
-                            ->filter(fn (Registration $r) => $r->hasSettledFee())
-                        : collect();
+                    $cleared = $charged->filter(fn (Registration $r) => $r->hasClearedFee());
+                    $promised = $charged
+                        ->reject(fn (Registration $r) => $r->hasClearedFee())
+                        ->filter(fn (Registration $r) => $r->hasSettledFee());
 
                     return [
                         'label' => $office,
@@ -609,6 +606,8 @@ class RosterController extends Controller
                 'remarks' => 'Give a reason when completing without a full attendance record.',
             ]);
         }
+
+        OwnRecord::refuse($request->user(), $registration->user_id, 'registration');
 
         $snapshot = UndoService::capture(collect([$registration]));
 

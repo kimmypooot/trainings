@@ -97,7 +97,7 @@ class EmailTemplateRenderer
             'venue' => $training?->venue ?? '',
             'registration_status' => $registration->status->label(),
             'payment_status' => self::paymentStatus($registration),
-            'amount_due' => $training?->payment_required
+            'amount_due' => $training?->payment_required && ! $registration->fee_waived
                 ? number_format((float) $training->payment_amount, 2)
                 : '0.00',
         ];
@@ -118,7 +118,7 @@ class EmailTemplateRenderer
 
     private static function paymentStatus(Registration $registration): string
     {
-        if (! $registration->training?->payment_required) {
+        if (! $registration->training?->payment_required || $registration->fee_waived) {
             return 'No fee';
         }
 
