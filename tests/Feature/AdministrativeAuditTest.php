@@ -66,7 +66,7 @@ class AdministrativeAuditTest extends TestCase
         ]);
         Http::fake(['imis.test/*' => Http::response(['data' => [[
             'id' => 77, 'fname' => 'Nueva', 'mname' => '', 'lname' => 'Officer', 'email' => 'nueva@csc.gov.ph',
-            'office_code' => 'HRD', 'office_type' => 'regional_support_unit', 'role_code' => null,
+            'office_code' => 'HRD', 'office_type' => 'regional_support_unit', 'role_code' => 'admin',
         ]]])]);
 
         $this->actingAs($actor)->post('/admin/users', ['imis_user_id' => 77])->assertRedirect();

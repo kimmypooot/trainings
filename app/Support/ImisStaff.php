@@ -41,28 +41,16 @@ class ImisStaff
     }
 
     /**
-     * The role a new account starts with.
+     * The TRAINS role IMIS grants this person, or null when it grants none.
      *
-     * The TRAINS role IMIS already grants wins, because the sign-in rewrites the
-     * role from that grant every time — pre-filling anything else would be
-     * undone the moment the person signs in. Without a grant, the office says
-     * it: a field office's staff are Field Office, the ORD's directors are
-     * Management, and HRD, which runs the trainings, is Administrator.
+     * IMIS is the only place staff roles are decided, so nothing is inferred
+     * from the office: the sign-in refuses anyone without a grant anyway.
      */
     public static function roleFor(array $imis): ?Role
     {
         $granted = Role::tryFrom((string) ($imis['role_code'] ?? ''));
 
-        if ($granted !== null && $granted->isStaff()) {
-            return $granted;
-        }
-
-        return match (true) {
-            in_array($imis['office_type'] ?? null, ['field_office', 'satellite_office'], true) => Role::FieldOffice,
-            ($imis['office_code'] ?? null) === 'ORD' => Role::Management,
-            ($imis['office_code'] ?? null) === 'HRD' => Role::Admin,
-            default => null,
-        };
+        return $granted?->isStaff() ? $granted : null;
     }
 
     /**

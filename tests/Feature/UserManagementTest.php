@@ -154,7 +154,7 @@ class UserManagementTest extends TestCase
         User::factory()->create(['email' => 'staff6@csc.gov.ph']);
 
         $this->imisDirectory([
-            $this->employee(1, 'LFO-I', 'field_office'),
+            $this->employee(1, 'LFO-I', 'field_office', ['role_code' => 'field-office']),
             $this->employee(2, 'ORD', 'regional_support_unit'),
             $this->employee(3, 'HRD', 'regional_support_unit'),
             $this->employee(4, 'HRD', 'regional_support_unit', ['role_code' => 'management']),
@@ -170,22 +170,23 @@ class UserManagementTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('imis.available', true)
                 ->where('imis.employees', fn ($employees) => collect($employees)->pluck('value')->all() === [1, 2, 3, 4, 8])
-                // Pre-identified from the office...
+                // The role is IMIS's grant...
                 ->where('imis.employees.0.role', Role::FieldOffice->value)
                 ->where('imis.employees.0.field_office', FieldOffice::where('imis_code', 'LFO-I')->value('name'))
-                ->where('imis.employees.1.role', Role::Management->value)
-                ->where('imis.employees.2.role', Role::Admin->value)
-                ->where('imis.employees.2.field_office', null)
-                // ...unless IMIS already grants a TRAINS role, which the sign-in will apply anyway.
+                ->where('imis.employees.0.usable', true)
                 ->where('imis.employees.3.role', Role::Management->value)
-                ->where('imis.employees.3.role_granted', true)
-                ->where('imis.employees.4.role', Role::FieldOffice->value)
+                ->where('imis.employees.3.field_office', null)
+                // ...and never inferred from the office when there is none.
+                ->where('imis.employees.1.role', null)
+                ->where('imis.employees.2.role', null)
+                ->where('imis.employees.4.role', null)
+                ->where('imis.employees.4.usable', false)
             );
     }
 
     public function test_superadmin_can_create_a_staff_account(): void
     {
-        $this->imisDirectory([$this->employee(41, 'LFO-I', 'field_office')]);
+        $this->imisDirectory([$this->employee(41, 'LFO-I', 'field_office', ['role_code' => 'field-office'])]);
 
         $this->actingAs($this->superAdmin())
             ->post('/admin/users', [
@@ -216,14 +217,15 @@ class UserManagementTest extends TestCase
         User::factory()->create(['role' => Role::Admin, 'imis_user_id' => 52]);
 
         $this->imisDirectory([
-            $this->employee(51, 'ESD', 'regional_support_unit'),
-            $this->employee(52, 'HRD', 'regional_support_unit'),
-            $this->employee(53, 'XFO', 'field_office'),     // no TRAINS field office carries this code
+            $this->employee(51, 'ESD', 'regional_support_unit', ['role_code' => 'admin']),
+            $this->employee(52, 'HRD', 'regional_support_unit', ['role_code' => 'admin']),
+            $this->employee(53, 'XFO', 'field_office', ['role_code' => 'field-office']),     // no TRAINS field office carries this code
+            $this->employee(54, 'HRD', 'regional_support_unit'),     // IMIS grants no TRAINS role
         ]);
 
         $superadmin = $this->superAdmin();
 
-        foreach ([51, 52, 53, 999] as $id) {
+        foreach ([51, 52, 53, 54, 999] as $id) {
             $this->actingAs($superadmin)
                 ->from('/admin/users/create')
                 ->post('/admin/users', ['imis_user_id' => $id])
@@ -267,6 +269,38 @@ class UserManagementTest extends TestCase
                 ->where('imis.configured', true)
                 ->where('imis.available', false)
             );
+    }
+
+    public function test_a_linked_account_can_only_be_switched_on_or_off(): void
+    {
+        $office = FieldOffice::where('code', 'lfoi')->first();
+        $user = User::factory()->create([
+            'role' => Role::Admin,
+            'imis_user_id' => 60,
+            'field_office_id' => $office->id,
+            'profile_completed_at' => now(),
+        ]);
+        $superadmin = $this->superAdmin();
+
+        foreach (['role' => Role::SuperAdmin->value, 'name' => 'Else', 'email' => 'else@example.com', 'field_office_id' => $office->id, 'password' => 'brandnewpass123'] as $field => $value) {
+            $this->actingAs($superadmin)
+                ->from("/admin/users/{$user->id}/edit")
+                ->put("/admin/users/{$user->id}", [$field => $value, 'is_active' => false])
+                ->assertSessionHasErrors($field);
+        }
+
+        $this->assertTrue($user->fresh()->is_active);
+
+        $this->actingAs($superadmin)
+            ->put("/admin/users/{$user->id}", ['is_active' => false])
+            ->assertRedirect('/admin/users')
+            ->assertSessionHasNoErrors();
+
+        $user->refresh();
+
+        $this->assertFalse($user->is_active);
+        $this->assertSame(Role::Admin, $user->role);
+        $this->assertSame($office->id, $user->field_office_id);
     }
 
     public function test_changing_away_from_field_office_clears_the_office(): void

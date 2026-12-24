@@ -115,6 +115,8 @@ class UserController extends Controller
      */
     public function create(): Response
     {
+        // Read afresh: a role just granted in IMIS has to show here on reload.
+        ImisDirectory::forget();
         $employees = ImisDirectory::unlinked();
 
         return Inertia::render('Admin/Users/Form', [
@@ -154,7 +156,11 @@ class UserController extends Controller
         $role = ImisStaff::roleFor($imis);
         $office = ImisStaff::fieldOffice($imis);
 
-        if ($role === null || ($role === Role::FieldOffice && $office === null)) {
+        if ($role === null) {
+            return back()->withErrors(['imis_user_id' => 'IMIS has not given this employee a TRAINS role. Give them one in IMIS first.']);
+        }
+
+        if ($role === Role::FieldOffice && $office === null) {
             return back()->withErrors(['imis_user_id' => "Their IMIS office ({$imis['office_code']}) does not match a TRAINS field office."]);
         }
 
@@ -224,7 +230,7 @@ class UserController extends Controller
 
         return [
             'value' => $imis['id'],
-            'label' => ImisStaff::fullName($imis).' — '.($imis['office_code'] ?? ''),
+            'label' => ImisStaff::fullName($imis).' — '.($imis['office_code'] ?? '').($role === null ? ' (no TRAINS role in IMIS)' : ''),
             'name' => ImisStaff::fullName($imis),
             'email' => $imis['email'],
             'position' => $imis['position'] ?? null,
@@ -232,8 +238,6 @@ class UserController extends Controller
             'field_office' => $office?->name,
             'role' => $role?->value,
             'role_label' => $role?->label(),
-            // Whether the role came from an IMIS grant or from the office.
-            'role_granted' => Role::tryFrom((string) ($imis['role_code'] ?? '')) === $role,
             'usable' => $usable,
         ];
     }
@@ -261,7 +265,20 @@ class UserController extends Controller
     {
         abort_unless($user->role->isStaff(), 404);
 
-        $validated = $request->validate([
+        // IMIS decides everything about a linked account except whether it is
+        // switched off here; the rest is refused rather than quietly ignored.
+        $linked = $user->imis_user_id !== null;
+
+        $validated = $linked ? $request->validate([
+            'is_active' => ['required', 'boolean'],
+            'name' => ['prohibited'],
+            'email' => ['prohibited'],
+            'role' => ['prohibited'],
+            'field_office_id' => ['prohibited'],
+            'password' => ['prohibited'],
+        ], [
+            'prohibited' => 'This account is managed in IMIS. Change it there.',
+        ]) + ['role' => $user->role->value] : $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'role' => ['required', Rule::in(self::assignableRoles())],
@@ -295,13 +312,16 @@ class UserController extends Controller
             'email' => $user->email,
         ];
 
-        $user->fill([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-        ]);
+        if (! $linked) {
+            $user->fill([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+            ]);
 
-        $user->role = Role::from($validated['role']);
-        $user->field_office_id = $this->officeFor($validated);
+            $user->role = Role::from($validated['role']);
+            $user->field_office_id = $this->officeFor($validated);
+        }
+
         $user->is_active = $validated['is_active'] ?? true;
 
         if (filled($validated['password'] ?? null)) {

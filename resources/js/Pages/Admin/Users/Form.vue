@@ -20,11 +20,11 @@ import AppSelect from '@/Components/AppSelect.vue';
  * The list holds only Field and Satellite Office, ORD and HRD staff who have
  * no account yet. There is no password: they sign in through IMIS.
  *
- * Editing keeps the role, office and status controls a superadmin needs to
- * correct or switch off an account. Name and address stay editable for the
- * accounts IMIS does not manage; for a linked one they are rewritten from IMIS
- * at every sign-in, which the page says rather than leaving a superadmin to
- * find out.
+ * IMIS also decides the role: an employee it grants none cannot be added.
+ *
+ * Editing a linked account is switching it on or off; everything else is shown
+ * read-only because IMIS owns it. Only an account IMIS does not manage keeps
+ * the editable fields.
  */
 const props = defineProps({
     staffUser: { type: Object, default: null },
@@ -49,6 +49,21 @@ const form = useForm({
 
 const picked = computed(() => props.imis.employees.find((employee) => employee.value === form.imis_user_id) ?? null);
 
+const labelOf = (options, value) => options.find((option) => option.value === value)?.label;
+
+const linkedDetails = computed(() => [
+    { label: 'Full Name', value: props.staffUser.name },
+    { label: 'Email Address', value: props.staffUser.email },
+    { label: 'TRAINS Role', value: labelOf(props.roles, props.staffUser.role) ?? '—' },
+    {
+        label: 'Scope',
+        value:
+            props.staffUser.role === 'field-office'
+                ? (labelOf(props.fieldOffices, props.staffUser.field_office_id) ?? 'No office assigned')
+                : 'The whole region',
+    },
+]);
+
 const needsOffice = computed(() => form.role === 'field-office');
 
 // Only a field-office account carries an office assignment.
@@ -63,7 +78,9 @@ watch(
 
 const submit = () => {
     if (isEdit.value) {
-        form.put(`/admin/users/${props.staffUser.id}`);
+        form.transform((data) => (linked.value ? { is_active: data.is_active } : data)).put(
+            `/admin/users/${props.staffUser.id}`,
+        );
 
         return;
     }
@@ -92,7 +109,7 @@ const unavailableMessage = computed(() =>
             </Link>
 
             <AppAlert v-if="isEdit && Object.keys(form.errors).length" tone="danger">
-                {{ form.errors.role ?? 'Please review the highlighted fields below.' }}
+                {{ form.errors.role ?? form.errors.is_active ?? 'Please review the highlighted fields below.' }}
             </AppAlert>
 
             <!-- Adding: pick the IMIS employee; everything else follows from them. -->
@@ -144,14 +161,11 @@ const unavailableMessage = computed(() =>
                             <dt class="text-xs text-csc-ink-subtle">TRAINS Role</dt>
                             <dd class="mt-0.5">
                                 <span class="rounded-full bg-csc-blue-tint px-2.5 py-1 text-xs font-semibold text-csc-blue">
-                                    {{ picked.role_label ?? '—' }}
+                                    {{ picked.role_label ?? 'None in IMIS' }}
                                 </span>
-                                <p class="mt-1.5 text-xs text-csc-ink-subtle">
-                                    {{ picked.role_granted ? 'As granted in IMIS.' : 'From their office; IMIS grants none yet.' }}
-                                </p>
                             </dd>
                         </div>
-                        <div>
+                        <div v-if="picked.role">
                             <dt class="text-xs text-csc-ink-subtle">Scope</dt>
                             <dd class="mt-0.5 text-csc-ink">
                                 {{ picked.field_office ? `${picked.field_office} only` : 'The whole region' }}
@@ -159,14 +173,14 @@ const unavailableMessage = computed(() =>
                         </div>
                     </dl>
 
-                    <AppAlert v-if="!picked.usable" tone="danger" class="mt-5">
+                    <AppAlert v-if="!picked.role" tone="warning" title="No TRAINS role in IMIS" class="mt-5">
+                        Roles are decided in IMIS. Give this employee a role in the Training Information System there,
+                        then reload this page.
+                    </AppAlert>
+                    <AppAlert v-else-if="!picked.usable" tone="danger" class="mt-5">
                         Their IMIS office does not match a TRAINS field office, so a Field Office account would see
                         nobody. Correct their office in IMIS first.
                     </AppAlert>
-                    <p v-else-if="!picked.role_granted" class="mt-5 text-xs leading-relaxed text-csc-ink-subtle">
-                        They sign in from the IMIS portal once IMIS grants them access to the Training Information
-                        System. IMIS's grant decides their role from then on.
-                    </p>
                 </AppFormSection>
 
                 <div
@@ -187,12 +201,20 @@ const unavailableMessage = computed(() =>
             <!-- Editing. -->
             <form v-else class="space-y-5" novalidate @submit.prevent="submit">
                 <AppAlert v-if="linked" tone="info" title="Managed in IMIS">
-                    This account is linked to IMIS. Its name, email, role and office are rewritten from IMIS each time
-                    the person signs in, so lasting changes belong there. Deactivating it here still ends their access
-                    to TRAINS.
+                    Name, email, role and office come from IMIS and update each time the person signs in. Deactivating
+                    the account here ends their access to TRAINS right away.
                 </AppAlert>
 
-                <AppFormSection title="Account">
+                <AppFormSection v-if="linked" title="Account" description="Read from IMIS. Change these in IMIS.">
+                    <dl class="grid gap-x-5 gap-y-4 text-sm sm:grid-cols-2">
+                        <div v-for="detail in linkedDetails" :key="detail.label">
+                            <dt class="text-xs text-csc-ink-subtle">{{ detail.label }}</dt>
+                            <dd class="mt-0.5 font-medium text-csc-ink">{{ detail.value }}</dd>
+                        </div>
+                    </dl>
+                </AppFormSection>
+
+                <AppFormSection v-if="!linked" title="Account">
                     <div class="grid gap-5 sm:grid-cols-2">
                         <AppInput v-model="form.name" label="Full Name" :error="form.errors.name" required />
                         <AppInput
@@ -205,7 +227,7 @@ const unavailableMessage = computed(() =>
                     </div>
                 </AppFormSection>
 
-                <AppFormSection title="Role and Scope">
+                <AppFormSection v-if="!linked" title="Role and Scope">
                     <div class="grid gap-5 sm:grid-cols-2">
                         <AppSelect
                             v-model="form.role"
