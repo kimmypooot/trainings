@@ -110,7 +110,8 @@ class ImisSsoController extends Controller
             return $this->refuse('Your account clashes with an existing TRAINS account. Please contact your administrator.');
         }
 
-        if ($user && ! $user->is_active) {
+        // One the sync switched off comes back with the role IMIS has just confirmed.
+        if ($user && ! $user->is_active && $user->imis_access_ended_at === null) {
             return $this->refuse('This account has been deactivated. Contact the CSC administrator.');
         }
 
@@ -118,13 +119,10 @@ class ImisSsoController extends Controller
 
         $user->forceFill([
             'imis_user_id' => $imis['id'],
-            'name' => ImisStaff::fullName($imis),
-            'email' => $imis['email'],
-            'role' => $role,
-            // Region-wide roles can have no office; keep what is known if IMIS has none.
-            'field_office_id' => $office->id ?? ($role === Role::FieldOffice ? null : $user->field_office_id),
+            ...ImisStaff::details($imis, $role, $office, $user),
             'email_verified_at' => $user->email_verified_at ?? now(),
             'is_active' => true,
+            'imis_access_ended_at' => null,
             'last_login_at' => now(),
         ]);
 

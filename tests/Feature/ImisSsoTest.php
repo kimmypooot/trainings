@@ -195,6 +195,18 @@ class ImisSsoTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_an_account_the_sync_switched_off_comes_back_with_its_role(): void
+    {
+        $user = User::factory()->create(['imis_user_id' => 7, 'role' => Role::Admin, 'is_active' => false]);
+        $user->forceFill(['imis_access_ended_at' => now()])->save();
+        $this->imis();
+
+        $this->signIn()->assertRedirect(route('admin.dashboard'));
+
+        $this->assertTrue($user->refresh()->is_active);
+        $this->assertNull($user->imis_access_ended_at);
+    }
+
     public function test_staff_cannot_use_a_password_but_a_super_admin_and_participants_can(): void
     {
         $staff = User::factory()->create(['role' => Role::Admin, 'profile_completed_at' => now()]);

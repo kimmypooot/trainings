@@ -52,6 +52,9 @@ Schedule::command('tims:backup')->dailyAt('02:00')->withoutOverlapping();
  */
 Schedule::command('tims:complete-ended-trainings')->dailyAt('00:30')->withoutOverlapping();
 
+// Staff roles and offices are IMIS's; this carries a change over without waiting for a sign-in.
+Schedule::command('tims:sync-imis-staff')->everyTenMinutes()->withoutOverlapping(30);
+
 // Sessions IMIS can no longer sign out (it stops tracking them after 30 days).
 Schedule::call(fn () => DB::table('imis_sessions')->where('created_at', '<', now()->subDays(30))->delete())
     ->daily()

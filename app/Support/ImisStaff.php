@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\Role;
 use App\Models\FieldOffice;
+use App\Models\User;
 use Illuminate\Support\Str;
 
 /**
@@ -51,6 +52,22 @@ class ImisStaff
         $granted = Role::tryFrom((string) ($imis['role_code'] ?? ''));
 
         return $granted?->isStaff() ? $granted : null;
+    }
+
+    /**
+     * What IMIS decides about an account, for the sign-in and the sync alike.
+     *
+     * @return array{name: string, email: string, role: Role, field_office_id: int|null}
+     */
+    public static function details(array $imis, Role $role, ?FieldOffice $office, User $user): array
+    {
+        return [
+            'name' => self::fullName($imis),
+            'email' => $imis['email'],
+            'role' => $role,
+            // Region-wide roles can have no office; keep what is known if IMIS has none.
+            'field_office_id' => $office->id ?? ($role === Role::FieldOffice ? null : $user->field_office_id),
+        ];
     }
 
     /**

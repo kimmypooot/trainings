@@ -85,8 +85,8 @@ const submit = () =>
 
             <form class="space-y-5" novalidate @submit.prevent="submit">
                 <AppAlert v-if="linked" tone="info" title="Managed in IMIS">
-                    Name, email, role and office come from IMIS and update each time the person signs in. Deactivating
-                    the account here ends their access to TRAINS right away.
+                    Name, email, role and office come from IMIS and are updated every 10 minutes. Deactivating the
+                    account here ends their access to TRAINS right away.
                 </AppAlert>
 
                 <AppFormSection v-if="linked" title="Account" description="Read from IMIS. Change these in IMIS.">

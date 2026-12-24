@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Notifications\ResetPassword;
 use App\Notifications\VerifyEmail;
 use App\Support\ActingFieldOffice;
+use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail as MustVerifyEmailContract;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -23,6 +24,7 @@ use Illuminate\Support\Str;
 /**
  * @property Role $role
  * @property bool $is_active
+ * @property CarbonImmutable|null $imis_access_ended_at
  * @property Carbon|null $email_verified_at
  * @property Carbon|null $profile_completed_at
  * @property Carbon|null $last_login_at
@@ -77,6 +79,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
             'password' => 'hashed',
             'role' => Role::class,
             'is_active' => 'boolean',
+            'imis_access_ended_at' => 'immutable_datetime',
         ];
     }
 

@@ -184,6 +184,7 @@ class UserController extends Controller
         }
 
         $user->is_active = $validated['is_active'] ?? true;
+        $user->imis_access_ended_at = null; // a person's decision now, not the sync's
 
         if (filled($validated['password'] ?? null)) {
             $user->password = $validated['password'];
@@ -259,6 +260,7 @@ class UserController extends Controller
         }
 
         $user->is_active = ! $user->is_active;
+        $user->imis_access_ended_at = null; // a person's decision now, not the sync's
         $user->save();
 
         // Deactivating is what the office reaches for when a staff member

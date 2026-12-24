@@ -32,6 +32,32 @@ class ImisDirectory
      */
     public static function employees(): ?array
     {
+        $rows = self::read('data');
+
+        return $rows === null ? null : array_values(array_filter(
+            $rows,
+            fn ($row) => is_array($row) && is_int($row['id'] ?? null) && is_string($row['email'] ?? null)
+                && $row['email'] !== '' && ImisStaff::isEligible($row),
+        ));
+    }
+
+    /**
+     * Everyone holding a TRAINS role in IMIS, whatever their office, by IMIS
+     * id. Null when it could not be read, and also when it is empty: somebody
+     * always holds a role, so an empty answer is a fault, not a fact.
+     *
+     * @return array<int, array<string, mixed>>|null
+     */
+    public static function accounts(): ?array
+    {
+        $rows = array_filter(self::read('accounts') ?? [], fn ($row) => is_array($row) && is_int($row['id'] ?? null));
+
+        return $rows === [] ? null : array_column($rows, null, 'id');
+    }
+
+    /** @return array<mixed>|null */
+    private static function read(string $list): ?array
+    {
         if (! self::configured()) {
             return null;
         }
@@ -47,19 +73,15 @@ class ImisDirectory
             return null;
         }
 
-        $rows = $response->successful() ? $response->json('data') : null;
+        $rows = $response->successful() ? $response->json($list) : null;
 
         if (! is_array($rows)) {
-            Log::warning('IMIS employee list was refused', ['status' => $response->status()]);
+            Log::warning('IMIS employee list was refused', ['status' => $response->status(), 'list' => $list]);
 
             return null;
         }
 
-        return array_values(array_filter(
-            $rows,
-            fn ($row) => is_array($row) && is_int($row['id'] ?? null) && is_string($row['email'] ?? null)
-                && $row['email'] !== '' && ImisStaff::isEligible($row),
-        ));
+        return $rows;
     }
 
     /**
