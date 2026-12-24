@@ -26,9 +26,11 @@ const props = defineProps({
     canAct: { type: Boolean, default: false },
     /** Whether a counter payment may be entered against this row. */
     canRecord: { type: Boolean, default: false },
+    /** Whether an already accepted payment may be changed. */
+    canOverride: { type: Boolean, default: false },
 });
 
-defineEmits(['mark-paid', 'return', 'record', 'history']);
+defineEmits(['mark-paid', 'return', 'record', 'override', 'history']);
 
 const payment = computed(() => props.registration.payment);
 const badge = computed(() => `payment_${payment.value.state.replace('-', '_')}`);
@@ -103,7 +105,7 @@ const link =
             Returned: {{ payment.returned_reason }}
         </p>
 
-        <div v-if="canAct && (canRecord || payment.has_history)" class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div v-if="canAct && (canRecord || canOverride || payment.has_history)" class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <button
                 v-if="canRecord"
                 type="button"
@@ -111,6 +113,14 @@ const link =
                 @click="$emit('record', registration)"
             >
                 Record payment
+            </button>
+            <button
+                v-if="canOverride"
+                type="button"
+                :class="link"
+                @click="$emit('override', registration)"
+            >
+                Change status
             </button>
             <button
                 v-if="payment.has_history"

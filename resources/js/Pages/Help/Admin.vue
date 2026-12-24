@@ -217,6 +217,10 @@ const sections = [
                 body: 'Open a training and stay on the Participants tab. The Payment column shows each participant as Unpaid, For Verification, Paid or Promissory Note, and the Payment chips above the list narrow to any one of them — Unpaid is your follow-up list. On a row that is For Verification, View proof opens what the participant sent; Mark as paid asks for the OR number and OR date, and Return sends it back with your reason, which the participant sees and can correct. History shows who did what to that participant\'s fee, and when.',
             },
             {
+                heading: 'Changing a status that was already accepted',
+                body: 'If a fee was marked Paid or Promissory Note by mistake, use Change status in the Payment column, choose the new status and give a reason. The old payment is kept in History as voided, with its OR number, and stops counting as collected. It cannot be changed once a certificate, a refund or a printed receipt depends on it. When someone on a promissory note pays, use Record payment instead.',
+            },
+            {
                 heading: 'One receipt for a group',
                 body: 'When an agency pays for several participants at once — one LDDAP, or one OR for a delegation — tick them on the roster and choose Record Payment for the group. Enter the amount per participant and the receipt once; each participant is recorded as paid under it. Anyone already paid, or whose own proof is still waiting, is skipped and named in the message afterwards.',
             },

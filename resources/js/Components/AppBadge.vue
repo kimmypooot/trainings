@@ -20,6 +20,7 @@ const props = defineProps({
                 'cancelled',
                 'processing',
                 'verified',
+                'voided',
                 // The refund pipeline. It gets its own entries rather than
                 // being mapped onto pending/approved because the stage name is
                 // the whole point of the badge on that screen.
@@ -102,6 +103,11 @@ const variants = {
         classes: 'bg-success-soft text-success',
         icon: 'M5 12.5l4.5 4.5L19 7.5',
         label: 'Verified',
+    },
+    voided: {
+        classes: 'bg-csc-mist text-csc-ink-muted',
+        icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM5.6 5.6l12.8 12.8',
+        label: 'Voided',
     },
     // Refund stages. The three in-flight ones share the warning treatment —
     // they are all "still waiting", and distinguishing them by colour would

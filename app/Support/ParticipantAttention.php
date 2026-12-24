@@ -74,7 +74,7 @@ class ParticipantAttention
             ->where('user_id', $user->getKey())
             ->whereIn('status', RegistrationStatus::occupying())
             ->whereHas('training', fn ($query) => $query->where('payment_required', true))
-            ->whereDoesntHave('payments')
+            ->whereDoesntHave('payments', fn ($payment) => $payment->whereNot('status', PaymentStatus::Voided))
             ->get()
             ->map(fn (Registration $registration) => [
                 'key' => "payments-registration-{$registration->getKey()}",

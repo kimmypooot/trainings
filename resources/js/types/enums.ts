@@ -103,6 +103,7 @@ export const paymentStatusValues = [
     'pending',
     'verified',
     'rejected',
+    'voided',
 ] as const;
 
 export type PaymentStatus = (typeof paymentStatusValues)[number];

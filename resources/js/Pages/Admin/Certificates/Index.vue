@@ -13,6 +13,7 @@ import AppSelect from '@/Components/AppSelect.vue';
 import AppPagination from '@/Components/AppPagination.vue';
 import AppRowActions from '@/Components/AppRowActions.vue';
 import AppStatTile from '@/Components/AppStatTile.vue';
+import CertificateModal from '@/Components/CertificateModal.vue';
 import { useFilters, filteringClass } from '@/useFilters';
 import { useDownload } from '@/useDownload';
 
@@ -115,6 +116,8 @@ const regenerate = () => {
     );
 };
 
+const viewing = ref(null);
+
 const copied = ref(null);
 const copyVerifyUrl = async (certificate) => {
     await navigator.clipboard.writeText(certificate.verify_url);
@@ -131,9 +134,9 @@ const copyVerifyUrl = async (certificate) => {
  * so the control has to be the receipt.
  */
 const actionsFor = (certificate) => [
-    // Opened beside this page, not navigated to — the point is confirming
-    // what a caller is looking at without losing the register underneath it.
-    { label: 'View', icon: 'eye', href: certificate.view_url, external: true, newTab: true },
+    // Over this page, not navigated to — the point is confirming what a
+    // caller is looking at without losing the register underneath it.
+    { label: 'View', icon: 'eye', onClick: () => (viewing.value = certificate) },
     // A file response, not an Inertia visit.
     { label: 'Download', icon: 'download', href: certificate.download_url, external: true },
     copied.value === certificate.id
@@ -327,6 +330,8 @@ const actionsFor = (certificate) => [
                 </template>
             </div>
         </div>
+
+        <CertificateModal :certificate="viewing" @close="viewing = null" />
 
         <AppConfirmModal
             :open="resending !== null"

@@ -119,12 +119,12 @@ watch([statusFilter, methodFilter, refundStatusFilter], () => apply({ immediate:
  * the rows would make every chip but the selected one read zero.
  *
  * The payment strip has no "All": every payment is in exactly one of these
- * three states, so an unfiltered view is the three lists concatenated in an
+ * four states, so an unfiltered view is the three lists concatenated in an
  * order nobody chose. Refunds have more states than fit comfortably, so that
  * strip does offer one.
  */
 const paymentChips = computed(() =>
-    ['pending', 'verified', 'rejected'].map((value) => ({
+    ['pending', 'verified', 'rejected', 'voided'].map((value) => ({
         value,
         label: props.statuses.find((status) => status.value === value)?.label ?? value,
         count: props.paymentCounts[value] ?? 0,

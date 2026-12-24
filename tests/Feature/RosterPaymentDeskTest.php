@@ -4,15 +4,20 @@ namespace Tests\Feature;
 
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Enums\RefundStatus;
 use App\Enums\RegistrationStatus;
 use App\Enums\Role;
+use App\Models\ActivityLog;
+use App\Models\Certificate;
 use App\Models\FieldOffice;
 use App\Models\Payment;
 use App\Models\Profile;
+use App\Models\RefundRequest;
 use App\Models\Registration;
 use App\Models\Training;
 use App\Models\User;
 use App\Support\PaymentService;
+use App\Support\RosterFilter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
@@ -326,6 +331,139 @@ class RosterPaymentDeskTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => Role::Management, 'profile_completed_at' => now()]))
             ->getJson("/admin/registrations/{$theirs->id}/payment-history")
             ->assertForbidden();
+    }
+
+    /*
+     * ── Changing a status already accepted ────────────────────────────────
+     */
+
+    private function override(User $user, Registration $registration, string $status, ?string $reason = 'Recorded against the wrong person')
+    {
+        return $this->actingAs($user)
+            ->from("/admin/trainings/{$this->training->id}/roster")
+            ->post("/admin/registrations/{$registration->id}/payment/override", array_filter([
+                'status' => $status,
+                'reason' => $reason,
+            ]));
+    }
+
+    private function state(Registration $registration): string
+    {
+        return RosterFilter::paymentState($registration->fresh(['training', 'payments']));
+    }
+
+    public function test_the_field_office_changes_paid_back_to_unpaid_and_the_receipt_is_kept_as_voided(): void
+    {
+        $registration = $this->enrol('ALPHA PAID');
+        $payment = $this->pay($registration, PaymentStatus::Verified);
+        $officer = $this->fieldOffice();
+
+        $this->override($officer, $registration, 'unpaid')->assertSessionHasNoErrors();
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Voided, $payment->status);
+        $this->assertSame('OR-77', $payment->or_number);
+        $this->assertSame('unpaid', $this->state($registration));
+        $this->assertSame(RegistrationStatus::Approved, $registration->fresh()->status);
+
+        $log = ActivityLog::where('action', 'payment.voided')->sole();
+        $this->assertSame($officer->id, $log->causer_id);
+        $this->assertSame('Recorded against the wrong person', $log->properties['reason']);
+        $this->assertSame('OR-77', $log->properties['or_number']);
+
+        // The participant owes the fee again, so they are asked for it again.
+        $this->actingAs($registration->user)->get('/my/payments')->assertInertia(
+            fn (AssertableInertia $page) => $page->has('awaitingPayment', 1)
+        );
+    }
+
+    public function test_the_field_office_changes_paid_to_a_promissory_note(): void
+    {
+        $registration = $this->enrol('ALPHA PAID');
+        $this->pay($registration, PaymentStatus::Verified);
+
+        $this->override($this->fieldOffice(), $registration, 'promissory')->assertSessionHasNoErrors();
+
+        $this->assertSame('promissory', $this->state($registration));
+        $this->assertSame(1, $registration->payments()->where('status', PaymentStatus::Voided)->count());
+    }
+
+    public function test_voiding_a_payment_that_cleared_a_note_falls_back_to_that_note(): void
+    {
+        $registration = $this->enrol('ALPHA NOTED THEN PAID');
+        $this->pay($registration, PaymentStatus::Verified, PaymentMethod::Promissory);
+        $this->pay($registration, PaymentStatus::Verified);
+
+        $this->override($this->fieldOffice(), $registration, 'promissory')->assertSessionHasNoErrors();
+
+        $this->assertSame('promissory', $this->state($registration));
+        $this->assertSame(2, $registration->payments()->count());
+    }
+
+    public function test_a_status_change_needs_a_reason_and_an_accepted_payment(): void
+    {
+        $paid = $this->enrol('ALPHA PAID');
+        $this->pay($paid, PaymentStatus::Verified);
+        $unpaid = $this->enrol('BRAVO UNPAID');
+        $officer = $this->fieldOffice();
+
+        $this->override($officer, $paid, 'unpaid', null)->assertSessionHasErrors('reason');
+        $this->override($officer, $unpaid, 'unpaid')->assertSessionHasErrors('status');
+
+        $this->assertSame('paid', $this->state($paid));
+    }
+
+    public function test_a_note_cannot_be_set_where_the_training_does_not_accept_one(): void
+    {
+        $this->training->update(['accepts_promissory' => false]);
+        $registration = $this->enrol('ALPHA PAID');
+        $this->pay($registration, PaymentStatus::Verified);
+
+        $this->override($this->fieldOffice(), $registration, 'promissory')->assertSessionHasErrors('status');
+
+        $this->assertSame('paid', $this->state($registration));
+    }
+
+    public function test_a_payment_something_else_rests_on_cannot_be_voided(): void
+    {
+        $officer = $this->fieldOffice();
+
+        $refunding = $this->enrol('ALPHA REFUNDING');
+        RefundRequest::create([
+            'request_code' => RefundRequest::nextRequestCode(),
+            'payment_id' => $this->pay($refunding, PaymentStatus::Verified)->id,
+            'amount' => 1500,
+            'reason' => 'Cannot attend',
+            'account_name' => 'Alpha',
+            'bank_name' => 'Land Bank',
+            'account_number' => '123456',
+            'status' => RefundStatus::ForReview,
+        ]);
+
+        $certified = $this->enrol('BRAVO CERTIFIED', null, RegistrationStatus::Completed);
+        $this->pay($certified, PaymentStatus::Verified);
+        Certificate::factory()->create([
+            'registration_id' => $certified->id,
+            'generated_at' => now(),
+            'file_path' => 'certificates/x.pdf',
+        ]);
+
+        foreach ([$refunding, $certified] as $registration) {
+            $this->override($officer, $registration, 'unpaid')->assertSessionHasErrors('status');
+            $this->assertSame('paid', $this->state($registration));
+        }
+    }
+
+    public function test_a_status_change_stays_in_the_office_and_with_those_who_handle_payments(): void
+    {
+        $registration = $this->enrol('ZULU OTHER OFFICE', $this->theirs);
+        $this->pay($registration, PaymentStatus::Verified);
+
+        $this->override($this->fieldOffice(), $registration, 'unpaid')->assertNotFound();
+        $this->flushSession();
+        $this->override(User::factory()->create(['role' => Role::Management]), $registration, 'unpaid')->assertForbidden();
+
+        $this->assertSame('paid', $this->state($registration));
     }
 
     public function test_an_accepted_promissory_note_is_never_called_paid(): void

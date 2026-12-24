@@ -10,6 +10,7 @@ import AppCard from '@/Components/AppCard.vue';
 import AppConfirmModal from '@/Components/AppConfirmModal.vue';
 import AppPromptModal from '@/Components/AppPromptModal.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
+import CertificateModal from '@/Components/CertificateModal.vue';
 
 
 const props = defineProps({
@@ -17,6 +18,8 @@ const props = defineProps({
     verifications: { type: Array, required: true },
     can: { type: Object, required: true },
 });
+
+const viewing = ref(null);
 
 const resending = ref(false);
 const processing = ref(false);
@@ -142,7 +145,7 @@ const facts = computed(() => {
                     <p class="mt-1 text-csc-ink-muted">{{ certificate.training }}</p>
 
                     <div class="mt-5 flex flex-wrap gap-2">
-                        <AppButton :href="certificate.view_url" external new-tab size="sm" icon="eye">View</AppButton>
+                        <AppButton size="sm" icon="eye" @click="viewing = certificate">View</AppButton>
                         <AppButton :href="certificate.download_url" external size="sm" variant="ghost" icon="download">
                             Download PDF
                         </AppButton>
@@ -265,5 +268,6 @@ const facts = computed(() => {
             @confirm="revoke"
             @close="revoking = false"
         />
+        <CertificateModal :certificate="viewing" @close="viewing = null" />
     </AuthenticatedLayout>
 </template>

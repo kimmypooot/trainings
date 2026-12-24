@@ -712,7 +712,8 @@ const shows = computed(() => ({
     payment: props.training.payment_required && tab.value === 'participants',
     attendance: tab.value === 'attendance',
     evaluation: props.training.collects_evaluations && tab.value === 'evaluations',
-    actions: tab.value === 'participants',
+    // Every action in the column is HRD's, so nobody else is shown an empty one.
+    actions: tab.value === 'participants' && props.can.manage_roster,
 }));
 
 /*
@@ -992,6 +993,40 @@ const canRecordPayment = (registration) =>
     props.training.payment_required &&
     registration.status !== 'cancelled' &&
     ['unpaid', 'promissory'].includes(registration.payment.state);
+
+/*
+ * Changing a fee the office already accepted. The server voids the old entry
+ * and keeps its OR number; moving a note to paid is Record payment, above.
+ */
+const canOverridePayment = (registration) =>
+    props.can.record_payment &&
+    ['approved', 'completed', 'pending'].includes(registration.status) &&
+    ['paid', 'promissory'].includes(registration.payment.state);
+
+const overriding = ref(null);
+const overrideForm = useForm({ status: '', reason: '' });
+
+const overrideOptions = computed(() => [
+    ...(overriding.value?.payment.state === 'paid' && props.training.accepts_promissory
+        ? [{ value: 'promissory', label: 'Promissory Note' }]
+        : []),
+    { value: 'unpaid', label: 'Unpaid' },
+]);
+
+const startOverride = (registration) => {
+    overrideForm.reset();
+    overrideForm.clearErrors();
+    overriding.value = registration;
+    if (overrideOptions.value.length === 1) overrideForm.status = 'unpaid';
+};
+
+const submitOverride = () =>
+    overrideForm.post(`/admin/registrations/${overriding.value.id}/payment/override`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            overriding.value = null;
+        },
+    });
 
 /*
  * Deciding on a submitted proof from the row — Mark as paid or Return. Both
@@ -1715,6 +1750,12 @@ const printedAt = new Date().toLocaleString();
                                 <td>
                                     <AppBadge :status="registration.status" />
                                     <p
+                                        v-if="registration.certificate_number"
+                                        class="mt-1 font-mono text-2xs text-csc-ink-subtle"
+                                    >
+                                        <span class="sr-only">Certificate </span>{{ registration.certificate_number }}
+                                    </p>
+                                    <p
                                         v-if="registration.review_remarks"
                                         class="mt-1 max-w-48 text-xs text-csc-ink-subtle"
                                     >
@@ -1735,9 +1776,11 @@ const printedAt = new Date().toLocaleString();
                                         layout="row"
                                         :can-act="can.record_payment"
                                         :can-record="canRecordPayment(registration)"
+                                        :can-override="canOverridePayment(registration)"
                                         @mark-paid="startMarkPaid"
                                         @return="returnPayment"
                                         @record="startPayment"
+                                        @override="startOverride"
                                         @history="openHistory"
                                     />
                                 </td>
@@ -1838,6 +1881,13 @@ const printedAt = new Date().toLocaleString();
                                     {{ registration.field_office }}
                                 </p>
 
+                                <p
+                                    v-if="registration.certificate_number"
+                                    class="mt-1 font-mono text-2xs text-csc-ink-subtle"
+                                >
+                                    <span class="sr-only">Certificate </span>{{ registration.certificate_number }}
+                                </p>
+
                                 <div v-if="shows.document && registration.supervisory_document" class="mt-2">
                                     <RosterDocument
                                         :document="registration.supervisory_document"
@@ -1866,9 +1916,11 @@ const printedAt = new Date().toLocaleString();
                                 layout="card"
                                 :can-act="can.record_payment"
                                 :can-record="canRecordPayment(registration)"
+                                :can-override="canOverridePayment(registration)"
                                 @mark-paid="startMarkPaid"
                                 @return="returnPayment"
                                 @record="startPayment"
+                                @override="startOverride"
                                 @history="openHistory"
                             />
                         </div>
@@ -2427,6 +2479,39 @@ const printedAt = new Date().toLocaleString();
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="ghost" @click="paying = null">Cancel</AppButton>
                     <AppButton type="submit" :loading="paymentForm.processing">Record Payment</AppButton>
+                </div>
+            </form>
+        </AppModal>
+
+        <AppModal
+            :open="overriding !== null"
+            title="Change payment status"
+            :subtitle="overriding ? `${overriding.name}, currently ${overriding.payment.state_label}` : ''"
+            @close="overriding = null"
+        >
+            <form class="space-y-4" @submit.prevent="submitOverride">
+                <AppAlert v-if="overriding?.payment.or_number" tone="warning">
+                    OR {{ overriding.payment.or_number }} will be marked as voided and stop counting as collected.
+                    It stays in the payment history.
+                </AppAlert>
+                <AppSelect
+                    v-model="overrideForm.status"
+                    label="New status"
+                    :options="overrideOptions"
+                    :error="overrideForm.errors.status"
+                    required
+                />
+                <AppTextarea
+                    v-model="overrideForm.reason"
+                    label="Reason"
+                    :rows="2"
+                    hint="Kept in the payment history. The participant can see it."
+                    :error="overrideForm.errors.reason"
+                    required
+                />
+                <div class="flex justify-end gap-2">
+                    <AppButton type="button" variant="ghost" @click="overriding = null">Cancel</AppButton>
+                    <AppButton type="submit" :loading="overrideForm.processing">Change status</AppButton>
                 </div>
             </form>
         </AppModal>

@@ -10,6 +10,8 @@ enum PaymentStatus: string
     case Pending = 'pending';
     case Verified = 'verified';
     case Rejected = 'rejected';
+    /** Accepted, then taken back by staff. Kept for its receipt; counts for nothing. */
+    case Voided = 'voided';
 
     /**
      * The words the office already uses for these, carried over from OTRS.
@@ -28,6 +30,7 @@ enum PaymentStatus: string
             self::Pending => 'For Verification',
             self::Verified => 'Paid',
             self::Rejected => 'Returned',
+            self::Voided => 'Voided',
         };
     }
 

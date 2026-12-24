@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\RegistrationStatus;
 use App\Models\Payment;
@@ -479,6 +480,99 @@ class PaymentService
             'or_date' => $data['or_date'] ?? null,
             'collecting_officer_id' => $data['collecting_officer_id'] ?? null,
         ]);
+    }
+
+    /**
+     * Change a fee the office has already accepted, back to unpaid or to a
+     * promissory note.
+     *
+     * The accepted payment is voided, never edited or deleted: its receipt was
+     * issued, and finance has to be able to find what became of it. The
+     * registration keeps its slot, which is HRD's to take away.
+     *
+     * @param  'unpaid'|'promissory'  $to
+     */
+    public static function override(Registration $registration, string $to, User $officer, string $reason): void
+    {
+        $refuse = fn (string $message) => throw ValidationException::withMessages(['status' => $message]);
+
+        $notify = DB::transaction(function () use ($registration, $to, $officer, $reason, $refuse): ?Payment {
+            $locked = Registration::with(['training', 'certificate'])
+                ->whereKey($registration->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $accepted = $locked->payments()
+                ->where('status', PaymentStatus::Verified)
+                ->with(['refundRequests', 'physicalOrRequests'])
+                ->lockForUpdate()
+                ->get();
+
+            // A note stays when the money that cleared it is taken back.
+            $voiding = $to === 'promissory'
+                ? $accepted->filter(fn (Payment $payment) => $payment->payment_method->isSettlement())
+                : $accepted;
+
+            if ($voiding->isEmpty()) {
+                $refuse('There is no accepted payment to change.');
+            }
+
+            if (! $locked->status->occupiesSlot()) {
+                $refuse('This participant no longer holds a slot. Money already paid goes through a refund.');
+            }
+
+            if ($to === 'promissory' && ! $locked->training->accepts_promissory) {
+                $refuse('This training does not accept promissory notes.');
+            }
+
+            if ($locked->certificate?->isReleased() && ! $locked->certificate->isRevoked()) {
+                $refuse('A certificate has been issued on this payment. HRD has to revoke it first.');
+            }
+
+            foreach ($voiding as $payment) {
+                if ($payment->hasPendingRefund() || $payment->hasBeenRefunded()) {
+                    $refuse('This payment has a refund request, so it can no longer be changed.');
+                }
+
+                if ($payment->hasPendingPhysicalOrRequest() || $payment->hasDeliveredPhysicalOrRequest()) {
+                    $refuse('The printed receipt for this payment was already requested, so it can no longer be changed.');
+                }
+            }
+
+            foreach ($voiding as $payment) {
+                $payment->forceFill(['status' => PaymentStatus::Voided, 'rejection_reason' => $reason])->save();
+
+                ActivityLogger::recordTransition(
+                    'payment.voided',
+                    $payment,
+                    PaymentStatus::Verified,
+                    PaymentStatus::Voided,
+                    sprintf('PHP %s voided by %s.', number_format((float) $payment->amount, 2), $officer->name),
+                    ['amount' => (float) $payment->amount, 'reason' => $reason, 'or_number' => $payment->or_number],
+                    $officer,
+                );
+            }
+
+            if ($to === 'promissory' && $voiding->count() === $accepted->count()) {
+                // Sends its own notice, so the void does not need a second one.
+                self::recordAtCounter($locked, $officer, [
+                    'amount' => $locked->training->payment_amount,
+                    'payment_method' => PaymentMethod::Promissory->value,
+                    'payment_date' => now()->toDateString(),
+                    'remarks' => $reason,
+                    'prime_hrm_discount' => $voiding->contains('prime_hrm_discount', true),
+                ]);
+
+                return null;
+            }
+
+            return $voiding->last();
+        });
+
+        if ($notify !== null) {
+            $notify->loadMissing(['user', 'training']);
+            $notify->user->notify(new PaymentReviewed($notify));
+        }
     }
 
     /**

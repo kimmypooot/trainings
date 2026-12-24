@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Enums\PhysicalOrRequestStatus;
 use App\Enums\RefundStatus;
 use App\Enums\RegistrationStatus;
@@ -53,7 +54,7 @@ class PaymentController extends Controller
             ->where('user_id', $request->user()->getKey())
             ->whereIn('status', RegistrationStatus::occupying())
             ->whereHas('training', fn ($query) => $query->where('payment_required', true))
-            ->whereDoesntHave('payments')
+            ->whereDoesntHave('payments', fn ($payment) => $payment->whereNot('status', PaymentStatus::Voided))
             ->get();
 
         $orSetting = PhysicalOrSetting::current();

@@ -191,11 +191,11 @@ class SecurityHeaders
             'connect-src '.implode(' ', $connect),
             // The offline scanning station registers public/scanner-sw.js.
             "worker-src 'self' blob:",
-            // Nothing here is meant to be framed, and nothing here frames
-            // anything. frame-ancestors is the modern half of X-Frame-Options
+            // Nothing here is meant to be framed, and the only thing framed is
+            // a certificate PDF held in memory (CertificateModal). frame-ancestors is the modern half of X-Frame-Options
             // above; it only bites once the policy is enforced.
             "frame-ancestors 'none'",
-            "frame-src 'none'",
+            'frame-src blob:',
             "object-src 'none'",
             "base-uri 'self'",
             // Every form in the app posts to this application. Worth stating

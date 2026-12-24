@@ -704,6 +704,9 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
              */
             Route::post('/trainings/{training}/payments/group', [AdminPaymentController::class, 'recordGroup'])
                 ->name('trainings.payments.group');
+            // Changing a fee already accepted: the old entry is voided, not erased.
+            Route::post('/registrations/{registration}/payment/override', [AdminPaymentController::class, 'override'])
+                ->name('registrations.payment.override');
             Route::get('/registrations/{registration}/payment-history', [AdminPaymentController::class, 'history'])
                 ->name('registrations.payment-history');
         });

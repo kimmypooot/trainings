@@ -563,6 +563,28 @@ class PaymentController extends Controller
         return back()->with($recorded === 0 ? 'error' : 'success', $message);
     }
 
+    /** Change an accepted fee back to unpaid or to a promissory note — see PaymentService::override(). */
+    public function override(Request $request, Registration $registration): RedirectResponse
+    {
+        $officeId = $request->user()->scopedFieldOfficeId();
+
+        $registration = Registration::whereKey($registration->getKey())
+            ->when($officeId !== null, fn ($query) => $query->whereHas(
+                'user.profile',
+                fn ($profile) => $profile->where('field_office_id', $officeId)
+            ))
+            ->firstOr(fn () => abort(404));
+
+        $validated = $request->validate([
+            'status' => ['required', Rule::in(['unpaid', 'promissory'])],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        PaymentService::override($registration, $validated['status'], $request->user(), $validated['reason']);
+
+        return back()->with('success', "{$registration->user->name}'s payment status was changed.");
+    }
+
     /**
      * Everything that has happened to one participant's fee, oldest first.
      *
@@ -603,6 +625,7 @@ class PaymentController extends Controller
             'payment.verified' => 'Marked as paid',
             'payment.rejected' => 'Returned to participant',
             'payment.resubmitted' => 'Corrected and resubmitted',
+            'payment.voided' => 'Status changed, payment voided',
         ];
 
         $events = collect();
@@ -633,13 +656,15 @@ class PaymentController extends Controller
                             ? 'OR '.$properties['or_number'].($payment->or_date ? ' · '.$payment->or_date->format('d M Y') : '')
                             : null,
                         'payment.rejected' => $properties['reason'] ?? null,
+                        'payment.voided' => (filled($properties['or_number'] ?? null) ? 'OR '.$properties['or_number'].' · ' : '')
+                            .($properties['reason'] ?? ''),
                         default => isset($properties['amount'])
                             ? sprintf('₱%s · %s', number_format((float) $properties['amount'], 2), $payment->payment_method->label())
                             : null,
                     },
                     'tone' => match ($log->action) {
                         'payment.verified' => 'success',
-                        'payment.rejected' => 'danger',
+                        'payment.rejected', 'payment.voided' => 'danger',
                         default => 'neutral',
                     },
                 ]);

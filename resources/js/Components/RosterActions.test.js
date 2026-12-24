@@ -150,13 +150,13 @@ describe('RosterActions — the actions themselves', () => {
         expect(actions(approved)).toEqual([]);
     });
 
-    it('still shows what was already decided, so the row is read-only and not blank', () => {
+    it('offers nothing more once the certificate is issued', () => {
         const wrapper = mountWith({
             registration: registration({ status: 'completed', certificate_number: 'CSC-1' }),
-            canManage: false,
             layout: 'row',
         });
 
-        expect(wrapper.text()).toContain('CSC-1');
+        expect(actions(wrapper)).toEqual([]);
+        expect(wrapper.text()).toBe('—');
     });
 });

@@ -83,9 +83,8 @@ const link =
         </AppButton>
 
         <template v-else-if="registration.status === 'completed'">
-            <span v-if="registration.certificate_number" class="font-mono text-2xs text-csc-ink-subtle">
-                {{ registration.certificate_number }}
-            </span>
+            <!-- Issued: the number is under the status, and nothing is left to do. -->
+            <span v-if="registration.certificate_number" class="text-xs text-csc-ink-subtle">—</span>
             <!--
                 A promissory note gets someone into the room but not onto a
                 certificate, so the button is replaced by the reason rather

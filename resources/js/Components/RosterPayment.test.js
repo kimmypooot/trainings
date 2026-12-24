@@ -37,6 +37,16 @@ const pending = {
     proof_url: '/payments/9/proof',
 };
 
+it('offers Change status on both layouts, only when it is allowed', async () => {
+    for (const layout of ['row', 'card']) {
+        const paid = { state: 'paid', state_label: 'Paid', or_number: 'OR-1' };
+        const wrapper = mountWith(paid, { layout, canAct: true, canOverride: true });
+        await wrapper.findAll('button').find((b) => b.text() === 'Change status').trigger('click');
+        expect(wrapper.emitted('override')).toHaveLength(1);
+        expect(mountWith(paid, { layout, canAct: false, canOverride: true }).text()).not.toContain('Change status');
+    }
+});
+
 const mountWith = (paymentOverrides, props = {}) =>
     mount(RosterPayment, {
         props: {
