@@ -196,6 +196,27 @@ class TrainingRegistrationTest extends TestCase
             );
     }
 
+    public function test_catalogue_lists_the_latest_start_date_first(): void
+    {
+        foreach (['Sooner' => 1, 'Latest' => 3, 'Middle' => 2] as $title => $weeks) {
+            $start = now()->addWeeks($weeks);
+            Training::factory()->create([
+                'title' => $title,
+                'starts_at' => $start,
+                'ends_at' => $start->copy()->addHours(6),
+            ]);
+        }
+
+        $this->actingAs($this->participant())
+            ->get('/trainings')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('trainings.data.0.title', 'Latest')
+                ->where('trainings.data.1.title', 'Middle')
+                ->where('trainings.data.2.title', 'Sooner')
+            );
+    }
+
     public function test_catalogue_card_carries_the_registration_status(): void
     {
         $user = $this->participant();

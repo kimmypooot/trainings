@@ -278,7 +278,7 @@ const cardTone = (training) => registrationCardToneFor(training.is_registered, t
                         placeholder="All categories"
                         class="max-lg:order-last max-lg:col-span-2"
                     />
-                    <AppSelect v-model="sort" label="Sort by" :options="sortOptions" placeholder="Start date" />
+                    <AppSelect v-model="sort" label="Sort by" :options="sortOptions" placeholder="Latest start date" />
                 </div>
 
                 <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">

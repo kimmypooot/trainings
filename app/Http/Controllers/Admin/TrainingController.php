@@ -88,6 +88,7 @@ class TrainingController extends Controller
                 'title', 'like', "%{$search}%"
             ))
             ->orderByDesc('starts_at')
+            ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
 
