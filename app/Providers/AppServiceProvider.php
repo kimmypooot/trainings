@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Listeners\RecordAuthenticationEvents;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -81,10 +82,13 @@ class AppServiceProvider extends ServiceProvider
          * NAT do not share a bucket. Guests fall back to the address — and note
          * that the address is only trustworthy because config/trustedproxy.php
          * now actually works; before that every client behind the proxy shared
-         * one key.
+         * one key. A guest's address may be a whole venue on one Wi-Fi, and
+         * signing in costs each person about three requests, hence the higher
+         * figure.
          */
-        RateLimiter::for('authenticated', fn (Request $request) => Limit::perMinute(300)
-            ->by($request->user()?->getAuthIdentifier() ?: $request->ip()));
+        RateLimiter::for('authenticated', fn (Request $request) => $request->user()
+            ? Limit::perMinute(300)->by($request->user()->getAuthIdentifier())
+            : Limit::perMinute(1200)->by($request->ip()));
 
         /*
          * Exports get their own, two orders of magnitude tighter.
@@ -106,8 +110,13 @@ class AppServiceProvider extends ServiceProvider
          * a list of addresses, which is what credential stuffing is. This is
          * that missing half; the two work together, and neither replaces the
          * other.
+         *
+         * Only a sign-in that failed counts. A room of participants shares one
+         * address, and counting the right passwords turned the 21st away.
          */
-        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(20)->by($request->ip()));
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(20)
+            ->by($request->ip())
+            ->after(fn () => ! Auth::check()));
 
         /*
          * The public scanning station, per link and per action.

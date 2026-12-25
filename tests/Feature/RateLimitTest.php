@@ -106,4 +106,29 @@ class RateLimitTest extends TestCase
             'password' => 'whatever-they-guessed',
         ])->assertStatus(429);
     }
+
+    /** A venue's whole room signs in from one address, so a right password must not spend the allowance. */
+    public function test_correct_sign_ins_do_not_use_up_the_address_limit(): void
+    {
+        foreach (User::factory()->count(22)->create() as $user) {
+            $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect();
+            $this->assertAuthenticatedAs($user);
+
+            auth()->logout();
+            $this->flushSession();
+        }
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->post('/login', ['email' => "victim{$i}@example.test", 'password' => 'a-guess'])->assertRedirect();
+        }
+
+        $this->post('/login', ['email' => User::factory()->create()->email, 'password' => 'password'])
+            ->assertStatus(429);
+    }
+
+    public function test_signed_out_visitors_sharing_an_address_get_a_room_sized_limit(): void
+    {
+        $this->get('/login')->assertHeader('X-RateLimit-Limit', 1200);
+        $this->actingAs($this->staff())->get('/admin')->assertHeader('X-RateLimit-Limit', 300);
+    }
 }
