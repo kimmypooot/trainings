@@ -765,4 +765,29 @@ class SmeEvaluationTest extends TestCase
             ],
         ]);
     }
+
+    /** Pending holds a slot, but nobody Pending can be checked in, so they have no session to rate. */
+    public function test_a_pending_participant_cannot_evaluate_and_is_not_expected_to(): void
+    {
+        Notification::fake();
+        [$participant, $training, $registration] = $this->scenario();
+        $registration->forceFill(['status' => RegistrationStatus::Pending])->save();
+
+        $this->actingAs($participant)
+            ->get("/my/evaluations/{$registration->getKey()}/days/1")
+            ->assertRedirect(route('evaluations.index'))
+            ->assertSessionHas('error', 'Your registration is still Pending. You can evaluate once it is approved.');
+
+        $this->artisan('tims:invite-evaluations')->assertSuccessful();
+        Notification::assertNothingSentTo($participant);
+
+        $this->assertCount(0, SmeEvaluationService::pendingFor($participant));
+        $this->assertSame(0, SmeEvaluationService::resultsFor($training)['expected_responses']);
+        $this->assertSame(0, SmeEvaluationService::codeBoard($training)[0]['expected']);
+
+        // A promissory note or a payment approves them, and that opens the form.
+        $registration->forceFill(['status' => RegistrationStatus::Approved])->save();
+        $this->assertCount(1, SmeEvaluationService::pendingFor($participant));
+        $this->assertSame(1, SmeEvaluationService::codeBoard($training)[0]['expected']);
+    }
 }

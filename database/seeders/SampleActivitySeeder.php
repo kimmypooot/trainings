@@ -483,6 +483,15 @@ class SampleActivitySeeder extends Seeder
 
         $this->count('payments');
 
+        // As PaymentService does: accepting the payment approves the slot.
+        if ($status === PaymentStatus::Verified && $registration->status === RegistrationStatus::Pending) {
+            $registration->forceFill([
+                'status' => RegistrationStatus::Approved,
+                'reviewed_by' => $payment->verified_by,
+                'reviewed_at' => $payment->verified_at,
+            ])->save();
+        }
+
         /*
          * The first refundable payment always draws a claim, and only then
          * does it go random — the same reasoning as the payment statuses

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\RegistrationStatus;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\Training;
@@ -36,7 +35,7 @@ class EvaluationController extends Controller
             ->withCount([
                 'subjectMatterExperts',
                 'registrations as expected_count' => fn ($query) => $query
-                    ->whereIn('status', RegistrationStatus::occupying()),
+                    ->whereIn('status', SmeEvaluationService::EVALUATING_STATUSES),
             ])
             ->orderByDesc('starts_at')
             ->limit(100)

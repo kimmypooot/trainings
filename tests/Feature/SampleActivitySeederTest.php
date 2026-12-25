@@ -341,4 +341,13 @@ class SampleActivitySeederTest extends TestCase
                 ->get()
         );
     }
+
+    /** Settling the fee approves the slot, so the demo data must not show one without the other. */
+    public function test_nobody_with_an_accepted_payment_is_left_pending(): void
+    {
+        $accepted = Registration::whereHas('payments', fn ($query) => $query->where('status', PaymentStatus::Verified));
+
+        $this->assertGreaterThan(0, (clone $accepted)->count());
+        $this->assertSame(0, $accepted->where('status', RegistrationStatus::Pending)->count());
+    }
 }

@@ -52,6 +52,12 @@ class SmeEvaluationService
     private const SQLSTATE_INTEGRITY_VIOLATION = '23000';
 
     /**
+     * Who may evaluate, and so who counts as expected to: the same statuses
+     * that can be checked in. Pending holds a slot but cannot attend.
+     */
+    public const EVALUATING_STATUSES = [RegistrationStatus::Approved, RegistrationStatus::Completed];
+
+    /**
      * The training days this registration may evaluate, with what is known
      * about each: the experts on that day, and the submission if one exists.
      *
@@ -155,6 +161,10 @@ class SmeEvaluationService
     ): ?string {
         if (! $registration->status->occupiesSlot()) {
             return 'Only participants holding a slot on this training can evaluate it.';
+        }
+
+        if (! in_array($registration->status, self::EVALUATING_STATUSES, true)) {
+            return 'Your registration is still Pending. You can evaluate once it is approved.';
         }
 
         if ($experts->isEmpty()) {
@@ -336,7 +346,7 @@ class SmeEvaluationService
     }
 
     /**
-     * Forms received per day, from people still holding a slot.
+     * Forms received per day, from people who may still evaluate.
      *
      * The numerator of every response rate, and limited to the same people as
      * its denominator: somebody who answered and was then cancelled is no
@@ -350,7 +360,7 @@ class SmeEvaluationService
         return DB::table('training_day_evaluations')
             ->join('registrations', 'registrations.id', '=', 'training_day_evaluations.registration_id')
             ->whereIn('training_day_evaluations.training_id', $trainingIds)
-            ->whereIn('registrations.status', RegistrationStatus::occupying())
+            ->whereIn('registrations.status', self::EVALUATING_STATUSES)
             ->groupBy('training_day_evaluations.training_id', 'training_day_evaluations.day_number')
             ->selectRaw('training_day_evaluations.training_id, training_day_evaluations.day_number, count(*) as total')
             ->get()
@@ -384,9 +394,9 @@ class SmeEvaluationService
         // One query for the whole run rather than one per day.
         $submitted = self::answeredByDay([$training->getKey()])[$training->getKey()] ?? [];
 
-        // The same denominator resultsFor() uses: everyone holding a slot.
+        // The same denominator resultsFor() uses: everyone who may evaluate.
         $expected = $training->registrations()
-            ->whereIn('status', RegistrationStatus::occupying())
+            ->whereIn('status', self::EVALUATING_STATUSES)
             ->count();
 
         return array_map(function (array $day) use ($training, $submitted, $expected) {
@@ -672,18 +682,18 @@ class SmeEvaluationService
                     $criteria
                 ),
             ])
-            // Every rating counts toward the average; only a current slot
-            // holder's counts toward the rate. See answeredByDay().
+            // Every rating counts toward the average; only somebody who may
+            // still evaluate counts toward the rate. See answeredByDay().
             ->selectRaw(
-                'SUM(registrations.status IN (?, ?, ?)) as expected_responses',
-                array_column(RegistrationStatus::occupying(), 'value')
+                'SUM(registrations.status IN (?, ?)) as expected_responses',
+                array_column(self::EVALUATING_STATUSES, 'value')
             )
             ->get();
 
-        // Slots held on the run, which is the denominator a coordinator means
-        // by "how many replied" — not everyone ever registered.
+        // Everyone who may evaluate, which is the denominator a coordinator
+        // means by "how many replied" — not everyone ever registered.
         $expected = $training->registrations()
-            ->whereIn('status', RegistrationStatus::occupying())
+            ->whereIn('status', self::EVALUATING_STATUSES)
             ->count();
 
         $experts = $training->subjectMatterExperts->keyBy('id');
