@@ -237,6 +237,7 @@ const totals = computed(() => {
                                             </h3>
                                             <AppBadge v-bind="badgeFor(training)" />
                                             <AppBadge v-if="training.is_supervisory" status="supervisory" />
+                                            <AppBadge v-if="training.invite_only" label="Invite only" />
                                         </div>
                                         <p class="mt-1 text-xs text-csc-ink-muted">
                                             {{ formatDateRange(training.starts_at, training.ends_at) }}

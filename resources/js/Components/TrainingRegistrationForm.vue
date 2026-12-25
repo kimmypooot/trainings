@@ -27,6 +27,8 @@ const props = defineProps({
     /** barred, barred_reason, needs_supporting_document, supporting_document_hint. */
     eligibility: { type: Object, required: true },
     chargeOptions: { type: Array, required: true },
+    /** The invitation token, on an invite-only training. */
+    invite: { type: String, default: null },
 });
 
 const emit = defineEmits(['registered']);
@@ -66,6 +68,7 @@ const step = ref('idle');
 const form = useForm({
     charge_to: null,
     supporting_document: null,
+    invite: props.invite,
 });
 
 const money = (value) =>

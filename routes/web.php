@@ -448,6 +448,8 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
                 ->name('trainings.edit');
             Route::put('/trainings/{training}', [AdminTrainingController::class, 'update'])
                 ->name('trainings.update');
+            Route::post('/trainings/{training}/invite-link', [AdminTrainingController::class, 'replaceInviteLink'])
+                ->name('trainings.invite-link');
 
             /*
              * Rescheduling. The form that opens is the create form, prefilled —

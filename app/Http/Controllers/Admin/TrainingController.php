@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Registration;
 use App\Models\SubjectMatterExpert;
 use App\Models\Training;
+use App\Support\ActivityLogger;
 use App\Support\RescheduleService;
 use App\Support\TransferTargets;
 use DateTimeImmutable;
@@ -112,6 +113,7 @@ class TrainingController extends Controller
                     && $training->starts_at <= now()
                     && ($training->ends_at ?? $training->starts_at) >= now(),
                 'is_supervisory' => $training->is_supervisory,
+                'invite_only' => $training->invite_only,
                 'capacity' => $training->capacity,
                 'registered' => $training->paid_count + $training->promissory_count + $training->pending_count,
                 'paid' => $training->paid_count,
@@ -379,9 +381,28 @@ class TrainingController extends Controller
             'accepts_promissory' => $training->accepts_promissory,
             'accepts_walk_ins' => $training->accepts_walk_ins,
             'is_supervisory' => $training->is_supervisory,
+            'invite_only' => $training->invite_only,
             'status' => $training->status->value,
             'rescheduled_from_training_id' => $training->rescheduled_from_training_id,
         ];
+    }
+
+    /** Replace the invitation link, so the one already sent out stops working. */
+    public function replaceInviteLink(Request $request, Training $training): RedirectResponse
+    {
+        abort_unless($training->invite_only, 404);
+
+        $training->forceFill(['invite_token' => Str::random(40)])->save();
+
+        // The token itself stays out of the log, which more people can read.
+        ActivityLogger::record(
+            'training.invite_link_replaced',
+            $training,
+            "Invitation link replaced for “{$training->title}”.",
+            causer: $request->user(),
+        );
+
+        return back()->with('success', 'The invitation link has been replaced. The old one no longer works.');
     }
 
     /**
@@ -622,6 +643,7 @@ class TrainingController extends Controller
             // An SDC obliges the participant to submit an output before the
             // certificate is defensible.
             'is_supervisory' => ['boolean'],
+            'invite_only' => ['boolean'],
             'status' => ['required', Rule::enum(TrainingStatus::class)],
             /*
              * Set once, when a replacement run is created from the form that

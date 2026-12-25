@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * What `casts()` below already does, said in a form Larastan can read.
@@ -48,6 +49,8 @@ use Illuminate\Support\Collection;
  * @property bool $accepts_promissory
  * @property bool $accepts_walk_ins
  * @property bool $is_supervisory
+ * @property bool $invite_only
+ * @property string|null $invite_token
  * @property TrainingMode $mode
  * @property TrainingStatus $status
  */
@@ -56,7 +59,7 @@ use Illuminate\Support\Collection;
     'venue_details', 'meeting_link', 'mode', 'starts_at', 'ends_at', 'duration_days', 'training_hours',
     'registration_opens_at', 'registration_closes_at', 'capacity', 'signatory_name',
     'prerequisites', 'target_participants',
-    'payment_required', 'payment_amount', 'accepts_promissory', 'accepts_walk_ins', 'is_supervisory',
+    'payment_required', 'payment_amount', 'accepts_promissory', 'accepts_walk_ins', 'is_supervisory', 'invite_only',
     'status', 'created_by', 'rescheduled_from_training_id',
 ])]
 class Training extends Model
@@ -78,9 +81,20 @@ class Training extends Model
             'accepts_promissory' => 'boolean',
             'accepts_walk_ins' => 'boolean',
             'is_supervisory' => 'boolean',
+            'invite_only' => 'boolean',
             'mode' => TrainingMode::class,
             'status' => TrainingStatus::class,
         ];
+    }
+
+    /** An invite-only run always has a link, whichever screen or seeder saved it. */
+    protected static function booted(): void
+    {
+        static::saving(function (Training $training) {
+            if ($training->invite_only && blank($training->invite_token)) {
+                $training->invite_token = Str::random(40);
+            }
+        });
     }
 
     public function registrations(): HasMany
@@ -316,6 +330,27 @@ class Training extends Model
     public function scopeVisible(Builder $query): Builder
     {
         return $query->where('status', TrainingStatus::Published);
+    }
+
+    /** Published and open to everyone. Any list a participant or visitor browses reads this, not visible(). */
+    public function scopeListed(Builder $query): Builder
+    {
+        return $query->where('status', TrainingStatus::Published)->where('invite_only', false);
+    }
+
+    /** Whether this token lets its holder see and register for the run. */
+    public function admitsInvite(?string $token): bool
+    {
+        return ! $this->invite_only
+            || (filled($this->invite_token) && hash_equals($this->invite_token, (string) $token));
+    }
+
+    /** The address HRD sends to the people it invites; null on an open run. */
+    public function inviteUrl(): ?string
+    {
+        return $this->invite_only
+            ? route('trainings.show', ['training' => $this->slug, 'invite' => $this->invite_token])
+            : null;
     }
 
     public function scopeUpcoming(Builder $query): Builder

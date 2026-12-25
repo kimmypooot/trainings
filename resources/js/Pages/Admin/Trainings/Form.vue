@@ -71,6 +71,7 @@ const form = useForm({
     // limit, so it is a decision about one event rather than a default.
     accepts_walk_ins: props.training?.accepts_walk_ins ?? false,
     is_supervisory: props.training?.is_supervisory ?? false,
+    invite_only: props.training?.invite_only ?? false,
     status: props.training?.status ?? 'draft',
     // Provenance, carried on a rescheduled copy so the new run knows which one
     // it replaces. Null everywhere else; the server ignores it on an edit.
@@ -596,6 +597,21 @@ const submit = () => {
                         :error="form.errors.status"
                         required
                     />
+
+                    <label class="mt-5 flex items-start gap-3">
+                        <input
+                            v-model="form.invite_only"
+                            type="checkbox"
+                            class="mt-0.5 size-4 rounded border-csc-line text-csc-blue focus:outline-2 focus:outline-offset-1 focus:outline-csc-blue"
+                        />
+                        <span class="text-sm text-csc-ink">
+                            Invite only
+                            <span class="mt-0.5 block text-xs text-csc-ink-subtle">
+                                Hidden from the public site, the catalogue and the calendar. Only people with
+                                the invitation link can register. Copy the link from the training's roster.
+                            </span>
+                        </span>
+                    </label>
                 </AppFormSection>
 
                 <div

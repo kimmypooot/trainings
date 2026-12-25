@@ -29,6 +29,7 @@ import RosterEvaluation from '@/Components/RosterEvaluation.vue';
 // exists for exactly one render — none of which is roster state.
 import RosterScanStations from '@/Components/RosterScanStations.vue';
 import RosterEvaluationCodes from '@/Components/RosterEvaluationCodes.vue';
+import RosterInviteLink from '@/Components/RosterInviteLink.vue';
 import { formatDateRange } from '@/dateRange';
 import { useDownload } from '@/useDownload';
 import { useFilters, filteringClass } from '@/useFilters';
@@ -61,6 +62,8 @@ const props = defineProps({
      */
     printRows: { type: Array, default: null },
     summary: { type: Object, required: true },
+    /** Null unless this is an invite-only run and the reader is HRD. */
+    inviteUrl: { type: String, default: null },
     scopedTo: { type: String, default: null },
     attendanceStatuses: { type: Array, default: () => [] },
     supervisoryDocumentStatuses: { type: Array, default: () => [] },
@@ -1316,6 +1319,7 @@ const printedAt = new Date().toLocaleString();
                             <h2 class="text-xl leading-tight font-semibold tracking-tight text-csc-blue sm:text-2xl">
                                 {{ training.title }}
                             </h2>
+                            <AppBadge v-if="training.invite_only" label="Invite only" class="mt-1.5" />
                             <p class="mt-1.5 text-sm text-csc-ink-muted">{{ trainingDateRange }}</p>
                             <p class="text-sm text-csc-ink-subtle">{{ training.venue }}</p>
                         </div>
@@ -1416,6 +1420,8 @@ const printedAt = new Date().toLocaleString();
                     </div>
                 </dl>
             </section>
+
+            <RosterInviteLink v-if="inviteUrl" :training="training" :url="inviteUrl" />
 
             <AppTabs
                 v-model="tab"

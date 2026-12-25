@@ -107,6 +107,7 @@ class RosterController extends Controller
                 'duration_days' => $training->duration_days,
                 'mode' => $training->mode->value,
                 'is_supervisory' => $training->is_supervisory,
+                'invite_only' => $training->invite_only,
                 // Whether this run collects evaluations at all. A training with
                 // no panel assigned has nothing to chase, so the roster drops
                 // the column rather than showing a page of dashes.
@@ -131,6 +132,8 @@ class RosterController extends Controller
                     'is_past' => $day['date']->isPast() && ! $day['date']->isToday(),
                 ], $training->trainingDays()),
             ],
+            // HRD's to send out, so no other role's page carries it.
+            'inviteUrl' => $request->user()->role->managesTrainings() ? $training->inviteUrl() : null,
             'scopedTo' => $request->user()->workingFieldOffice()?->name,
             'attendanceStatuses' => AttendanceStatus::options(),
             /*

@@ -18,6 +18,9 @@ const props = defineProps({
     registration: { type: Object, default: null },
     eligibility: { type: Object, required: true },
     chargeOptions: { type: Array, required: true },
+    /** False when an invite-only page was opened without the current link. */
+    invited: { type: Boolean, default: true },
+    invite: { type: String, default: null },
 });
 
 const page = usePage();
@@ -247,12 +250,17 @@ const submitWithdrawal = (reason) => {
                         <span class="font-semibold text-csc-ink">{{ training.registration_opens_at }}</span>.
                     </p>
 
+                    <p v-else-if="!invited" class="text-sm text-csc-ink-muted">
+                        This training is by invitation only. Open your invitation link to register again.
+                    </p>
+
                     <!-- Handles its own barred / questions / confirm steps. -->
                     <TrainingRegistrationForm
                         v-else
                         :training="training"
                         :eligibility="eligibility"
                         :charge-options="chargeOptions"
+                        :invite="invite"
                     />
                 </AppCard>
 

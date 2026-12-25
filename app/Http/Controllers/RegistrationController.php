@@ -214,6 +214,7 @@ class RegistrationController extends Controller
                 $needsDocument ? 'required' : 'nullable',
                 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png,doc,docx',
             ],
+            'invite' => ['nullable', 'string', 'max:64'],
         ]);
 
         $registration = RegistrationService::register($request->user(), $training, [
@@ -221,6 +222,7 @@ class RegistrationController extends Controller
             'needs_certificate' => $validated['needs_certificate'] ?? true,
             'supporting_document_path' => $request->file('supporting_document')
                 ?->store('supporting-documents', self::DISK),
+            'invite_token' => $validated['invite'] ?? null,
         ]);
 
         /*

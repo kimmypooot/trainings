@@ -130,6 +130,10 @@ const sections = [
                 body: 'The New Training button and the pencil on each row appear only for HRD and superadmin. Everyone else reads the same list and opens the same rosters; the controls are simply absent rather than shown and refused.',
             },
             {
+                heading: 'Offering a run by invitation only',
+                body: 'HRD ticks Invite only on the training form and copies the invitation link from the roster. The run stays off the public site, the catalogue and the calendar, and only someone with the link can register. Anyone the link is forwarded to can use it too, so if it spreads, press Replace link: the old one stops working and everyone already registered keeps their slot.',
+            },
+            {
                 heading: 'Moving a published run',
                 body: 'Rescheduling shows you who is affected before it does anything, and the preview allocates seats in the order people registered. The transfer that follows uses that same order, so what the screen names is what actually moves.',
             },

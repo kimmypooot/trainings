@@ -43,7 +43,7 @@ class TrainingController extends Controller
         // the overlap rule earlier, went on showing it. Whether the
         // registration window is still open is a separate question the card
         // already answers for itself.
-        $trainings = Training::visible()
+        $trainings = Training::listed()
             ->notEnded()
             ->withCount([
                 'registrations as active_registrations_count' => fn ($query) => $query->whereIn('status', RegistrationStatus::occupying()),
@@ -88,7 +88,7 @@ class TrainingController extends Controller
             ->whereIn('status', RegistrationStatus::occupying())
             // Same window as the catalogue above, or the strip would say
             // "2 registrations" over a page listing three.
-            ->whereHas('training', fn ($query) => $query->visible()->notEnded())
+            ->whereHas('training', fn ($query) => $query->listed()->notEnded())
             ->count();
 
         // The detail a card opens in its modal is fetched on demand, not shipped
@@ -103,7 +103,7 @@ class TrainingController extends Controller
             // a window narrower than the listing's would render cards whose
             // modal comes back empty.
             $selected = Training::query()
-                ->visible()
+                ->listed()
                 ->notEnded()
                 ->whereKey($request->integer('details'))
                 ->first();
@@ -153,6 +153,13 @@ class TrainingController extends Controller
             ->where('user_id', $request->user()->getKey())
             ->where('training_id', $training->getKey())
             ->first();
+
+        // Not found rather than forbidden: without the link, an invite-only run
+        // does not exist. Somebody already on it keeps the page.
+        $invite = $request->string('invite')->toString();
+        $invited = $training->admitsInvite($invite);
+
+        abort_unless($invited || $registration !== null, 404);
 
         $training->loadCount([
             'registrations as active_registrations_count' => fn ($query) => $query->whereIn('status', RegistrationStatus::occupying()),
@@ -212,6 +219,9 @@ class TrainingController extends Controller
             ] : null,
             'eligibility' => self::eligibility($training, $request->user()),
             'chargeOptions' => ChargeTo::options(),
+            'invited' => $invited,
+            // Handed back only when it is the current one, for the form to post.
+            'invite' => $training->invite_only && $invited ? $invite : null,
         ]);
     }
 
@@ -239,7 +249,7 @@ class TrainingController extends Controller
          * so a run beginning 30 September and ending 3 October vanished from
          * the October calendar entirely — the month it was mostly running in.
          */
-        $trainings = Training::visible()
+        $trainings = Training::listed()
             ->where('starts_at', '<=', $end->endOfDay())
             ->where(fn ($query) => $query
                 ->whereNull('ends_at')

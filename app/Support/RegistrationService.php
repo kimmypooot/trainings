@@ -33,7 +33,7 @@ class RegistrationService
      * statements about whether this person may attend at all, and standing in
      * the room is not an argument against any of them.
      *
-     * @param  array{charge_to?: ?ChargeTo, needs_certificate?: bool, supporting_document_path?: ?string}  $details
+     * @param  array{charge_to?: ?ChargeTo, needs_certificate?: bool, supporting_document_path?: ?string, invite_token?: ?string}  $details
      */
     public static function register(
         User $user,
@@ -47,6 +47,14 @@ class RegistrationService
             if (! $locked->status->isOpenToParticipants()) {
                 throw ValidationException::withMessages([
                     'registration' => 'This training is not open for registration.',
+                ]);
+            }
+
+            // Read off the locked row, so a link replaced a moment ago is
+            // already refused. At the door, the desk does the inviting.
+            if (! $walkIn && ! $locked->admitsInvite($details['invite_token'] ?? null)) {
+                throw ValidationException::withMessages([
+                    'registration' => 'This training is by invitation only. Open the current invitation link to register.',
                 ]);
             }
 

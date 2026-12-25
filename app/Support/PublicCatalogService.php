@@ -29,7 +29,8 @@ class PublicCatalogService
     public const CLOSING_SOON_DAYS = 7;
 
     /**
-     * Every published run that has not finished, soonest first.
+     * Every published run that has not finished, soonest first. Invite-only
+     * runs are left out.
      *
      * Left as a Builder so callers can filter and paginate: the landing page
      * takes a fixed few, /programs applies search and facets.
@@ -39,7 +40,7 @@ class PublicCatalogService
     public static function query(): Builder
     {
         return Training::query()
-            ->visible()
+            ->listed()
             ->notEnded()
             ->withCount('activeRegistrations')
             ->orderBy('starts_at')
