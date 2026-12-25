@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps({
     name: { type: String, default: '' },
@@ -12,6 +12,13 @@ const props = defineProps({
 });
 
 const sizes = { sm: 'size-8 text-xs', md: 'size-10 text-sm', lg: 'size-14 text-lg', xl: 'size-28 text-2xl' };
+
+// A photo on record whose file is gone falls back to initials, not a broken image.
+const failed = ref(false);
+watch(
+    () => props.src,
+    () => (failed.value = false)
+);
 
 const initials = computed(() => {
     const parts = (props.name ?? '').trim().split(/\s+/).filter(Boolean);
@@ -26,7 +33,7 @@ const initials = computed(() => {
         class="inline-flex aspect-square shrink-0 items-center justify-center overflow-hidden rounded-full border border-csc-line bg-csc-blue font-semibold text-white"
         :class="sizes[size]"
     >
-        <img v-if="src" :src="src" alt="" class="size-full object-cover" />
+        <img v-if="src && !failed" :src="src" alt="" class="size-full object-cover" @error="failed = true" />
         <template v-else>{{ initials }}</template>
     </span>
 </template>
