@@ -43,24 +43,25 @@ const office = computed(() => usePage().props.office ?? {});
             further. See StationViewport's matching `isolate` on the video's
             own box.
         -->
-        <header class="sticky top-0 z-header will-change-transform border-b border-csc-line bg-white/95 backdrop-blur">
+        <header class="sticky top-0 z-header will-change-transform border-b border-csc-blue-deep bg-csc-blue">
             <div class="station-rule h-[3px]" aria-hidden="true" />
 
             <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 sm:gap-4">
                 <slot name="lead" />
 
+                <!-- The seal is part blue, so on the blue bar it needs its own white plate. -->
                 <img
                     src="/images/csc-logo-256.png"
                     alt=""
                     aria-hidden="true"
-                    class="size-9 shrink-0 object-contain sm:size-10"
+                    class="size-9 shrink-0 rounded-lg bg-white object-contain p-1 sm:size-10"
                 />
 
                 <div class="min-w-0 flex-1">
-                    <p class="truncate text-2xs font-semibold tracking-[0.14em] text-csc-ink-subtle uppercase">
+                    <p class="truncate text-2xs font-semibold tracking-[0.14em] text-white/80 uppercase">
                         {{ office.short_name ?? 'Civil Service Commission' }} · Attendance Station
                     </p>
-                    <p class="truncate text-sm leading-tight font-semibold text-csc-blue sm:text-base">
+                    <p class="truncate text-sm leading-tight font-semibold text-white sm:text-base">
                         {{ title }}
                     </p>
                 </div>
@@ -87,9 +88,9 @@ const office = computed(() => usePage().props.office ?? {});
 
             <!-- Event context: date, venue, which day of the run. Only ever
                  rendered once a roster is loaded, so it never sits empty. -->
-            <div v-if="$slots.meta" class="border-t border-csc-line bg-csc-blue-tint/60">
+            <div v-if="$slots.meta" class="border-t border-white/10 bg-csc-blue-deep">
                 <div
-                    class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1.5 text-2xs text-csc-ink-muted"
+                    class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1.5 text-2xs text-white/85"
                 >
                     <slot name="meta" />
                 </div>

@@ -142,7 +142,7 @@ async function confirmRelease() {
         <template #lead>
             <Link
                 href="/admin"
-                class="-ml-1 shrink-0 rounded-lg p-2 text-csc-ink-muted transition-colors hover:bg-csc-blue-tint hover:text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                class="-ml-1 shrink-0 rounded-lg p-2 text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
                 <AppIcon name="arrow-left" label="Leave the scanner" />
             </Link>
@@ -156,18 +156,18 @@ async function confirmRelease() {
         -->
         <template v-if="roster" #meta>
             <span class="inline-flex items-center gap-1.5">
-                <AppIcon name="calendar" size="sm" class="text-csc-blue" />
+                <AppIcon name="calendar" size="sm" />
                 {{ today ? today.label : 'Not running today' }}
             </span>
-            <span v-if="dayLabel" class="inline-flex items-center gap-1.5 font-semibold text-csc-blue">
+            <span v-if="dayLabel" class="inline-flex items-center gap-1.5 font-semibold text-white">
                 {{ dayLabel }}
             </span>
             <span v-if="roster.training.venue" class="inline-flex items-center gap-1.5">
-                <AppIcon name="map-pin" size="sm" class="text-csc-blue" />
+                <AppIcon name="map-pin" size="sm" />
                 {{ roster.training.venue }}
             </span>
             <span class="inline-flex items-center gap-1.5">
-                <AppIcon name="user" size="sm" class="text-csc-blue" />
+                <AppIcon name="user" size="sm" />
                 {{ operator }}<template v-if="scopedTo"> · {{ scopedTo }}</template>
             </span>
         </template>

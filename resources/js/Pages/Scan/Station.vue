@@ -243,18 +243,18 @@ onMounted(async () => {
         <!-- Event context, once there is an event on the device. -->
         <template v-if="state === 'active' && roster" #meta>
             <span class="inline-flex items-center gap-1.5">
-                <AppIcon name="calendar" size="sm" class="text-csc-blue" />
+                <AppIcon name="calendar" size="sm" />
                 {{ today ? today.label : 'Not running today' }}
             </span>
-            <span v-if="dayLabel" class="inline-flex items-center gap-1.5 font-semibold text-csc-blue">
+            <span v-if="dayLabel" class="inline-flex items-center gap-1.5 font-semibold text-white">
                 {{ dayLabel }}
             </span>
             <span v-if="link.venue" class="inline-flex items-center gap-1.5">
-                <AppIcon name="map-pin" size="sm" class="text-csc-blue" />
+                <AppIcon name="map-pin" size="sm" />
                 {{ link.venue }}
             </span>
             <span v-if="link.label" class="inline-flex items-center gap-1.5">
-                <AppIcon name="qr" size="sm" class="text-csc-blue" />
+                <AppIcon name="qr" size="sm" />
                 {{ link.label }}
             </span>
         </template>
