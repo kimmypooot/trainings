@@ -196,9 +196,9 @@ class TrainingRegistrationTest extends TestCase
             );
     }
 
-    public function test_catalogue_lists_the_latest_start_date_first(): void
+    public function test_catalogue_lists_the_nearest_start_date_first(): void
     {
-        foreach (['Sooner' => 1, 'Latest' => 3, 'Middle' => 2] as $title => $weeks) {
+        foreach (['Nearest' => 1, 'Furthest' => 3, 'Middle' => 2] as $title => $weeks) {
             $start = now()->addWeeks($weeks);
             Training::factory()->create([
                 'title' => $title,
@@ -211,9 +211,9 @@ class TrainingRegistrationTest extends TestCase
             ->get('/trainings')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('trainings.data.0.title', 'Latest')
+                ->where('trainings.data.0.title', 'Nearest')
                 ->where('trainings.data.1.title', 'Middle')
-                ->where('trainings.data.2.title', 'Sooner')
+                ->where('trainings.data.2.title', 'Furthest')
             );
     }
 

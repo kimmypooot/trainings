@@ -42,7 +42,8 @@ class PublicCatalogService
             ->visible()
             ->notEnded()
             ->withCount('activeRegistrations')
-            ->orderBy('starts_at');
+            ->orderBy('starts_at')
+            ->orderBy('id');
     }
 
     /**

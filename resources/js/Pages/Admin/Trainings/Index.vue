@@ -74,8 +74,8 @@ const badgeFor = (training) =>
         : { status: badges[training.status], label: training.status_label };
 
 /*
- * The page's runs under the month they start in. The list arrives newest
- * first, so a month is always one unbroken stretch of it.
+ * The page's runs under the month they start in. Upcoming runs arrive before
+ * finished ones, so the current month can head two separate stretches.
  */
 const months = computed(() => {
     const groups = [];
@@ -215,7 +215,7 @@ const totals = computed(() => {
                         One list at every width: the row stacks on a phone
                         rather than being drawn a second time as a card.
                     -->
-                    <section v-for="group in months" :key="group.label" :aria-label="group.label">
+                    <section v-for="group in months" :key="group.trainings[0].id" :aria-label="group.label">
                         <h2 class="mb-2 text-sm font-semibold text-csc-ink-muted">{{ group.label }}</h2>
                         <ul class="divide-y divide-csc-line overflow-hidden rounded-xl border border-csc-line bg-white shadow-sm">
                             <li

@@ -87,8 +87,12 @@ class TrainingController extends Controller
             ->when($request->string('search')->toString(), fn ($query, $search) => $query->where(
                 'title', 'like', "%{$search}%"
             ))
-            ->orderByDesc('starts_at')
-            ->orderByDesc('id')
+            // Current and upcoming runs first, nearest on top; finished runs
+            // follow, most recent first, so they never bury the next one.
+            ->orderByRaw('CASE WHEN COALESCE(ends_at, starts_at) < ? THEN 1 ELSE 0 END', [now()])
+            ->orderByRaw('CASE WHEN COALESCE(ends_at, starts_at) < ? THEN starts_at END DESC', [now()])
+            ->orderBy('starts_at')
+            ->orderBy('id')
             ->paginate(15)
             ->withQueryString();
 

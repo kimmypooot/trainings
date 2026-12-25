@@ -40,6 +40,26 @@ class ProgramCatalogTest extends TestCase
             );
     }
 
+    public function test_the_catalogue_lists_the_nearest_start_date_first(): void
+    {
+        foreach (['Nearest' => 1, 'Furthest' => 3, 'Middle' => 2] as $title => $weeks) {
+            $start = now()->addWeeks($weeks);
+            Training::factory()->create([
+                'title' => $title,
+                'starts_at' => $start,
+                'ends_at' => $start->copy()->addHours(6),
+            ]);
+        }
+
+        $this->get('/')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('programs.0.title', 'Nearest')
+                ->where('programs.1.title', 'Middle')
+                ->where('programs.2.title', 'Furthest')
+            );
+    }
+
     /**
      * The old catalogue URL was in the sitemap and in real bookmarks, so it
      * keeps working. Permanent, because the content genuinely moved and did not

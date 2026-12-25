@@ -68,7 +68,7 @@ class TrainingController extends Controller
                 // Registrations that close soonest surface first; ones without
                 // a deadline sort after every dated deadline.
                 fn ($query) => $query->orderByRaw('registration_closes_at IS NULL, registration_closes_at ASC'),
-                fn ($query) => $query->orderByDesc('starts_at')->orderByDesc('id')
+                fn ($query) => $query->orderBy('starts_at')->orderBy('id')
             )
             ->paginate(9)
             ->withQueryString();
