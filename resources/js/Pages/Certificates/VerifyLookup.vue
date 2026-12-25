@@ -1,12 +1,11 @@
 <script setup>
 import { computed } from 'vue';
-import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import AppBrandBackdrop from '@/Components/AppBrandBackdrop.vue';
 import AppRibbon from '@/Components/AppRibbon.vue';
-import AppButton from '@/Components/AppButton.vue';
 import AppIcon from '@/Components/AppIcon.vue';
-import AppInput from '@/Components/AppInput.vue';
+import CertificateCodeForm from '@/Components/CertificateCodeForm.vue';
 
 /**
  * The front door to certificate verification.
@@ -20,12 +19,6 @@ import AppInput from '@/Components/AppInput.vue';
  */
 const page = usePage();
 const office = computed(() => page.props.office ?? {});
-
-const form = useForm({
-    code: '',
-});
-
-const submit = () => form.post('/verify');
 </script>
 
 <template>
@@ -94,39 +87,55 @@ const submit = () => form.post('/verify');
             nothing — the tint is what makes them read as cards at all.
         -->
         <div class="bg-csc-blue-tint px-4 py-12 sm:px-6 sm:py-14 lg:px-8">
-            <div class="mx-auto max-w-3xl">
-            <!-- The form, lifted onto its own card so it reads as the one task here. -->
-            <div
-                class="verify-rise mx-auto max-w-xl rounded-2xl border border-csc-line bg-white p-6 shadow-sm sm:p-8"
-                style="--delay: 0.24s"
-            >
-                <form novalidate @submit.prevent="submit">
+            <div class="mx-auto max-w-5xl">
+            <!-- The one task on the left; what helps with it on the right, on screen at the same time. -->
+            <div class="grid items-start gap-6 lg:grid-cols-2 lg:gap-8">
+                <div class="space-y-6 lg:space-y-8">
+                    <div
+                        class="verify-rise rounded-2xl border border-csc-line bg-white p-6 shadow-md sm:p-8"
+                        style="--delay: 0.24s"
+                    >
+                        <CertificateCodeForm autofocus />
+                    </div>
+
                     <!--
-                        Monospaced and letter-spaced, because this field is
-                        filled by transcribing characters off paper rather than
-                        by typing a word. In a proportional face 1/l and 0/O are
-                        a guess, and a mistyped character is the single likeliest
-                        reason a genuine certificate fails to verify here.
+                        Says plainly what a result does and does not prove. The same two
+                        points appear on the result page, deliberately: a verifier should
+                        meet the limits of the answer before they ask and again when they
+                        get it, rather than discovering them later.
                     -->
-                    <AppInput
-                        v-model="form.code"
-                        label="Verification code"
-                        hint="Printed at the foot of the certificate, directly beneath the QR code."
-                        placeholder="3f9a2c7b8e1d4a6f"
-                        autocomplete="off"
-                        autocapitalize="off"
-                        spellcheck="false"
-                        class="[&_input]:font-mono [&_input]:tracking-[0.15em]"
-                        :error="form.errors.code"
-                        required
-                        autofocus
-                    />
+                    <div
+                        class="verify-rise rounded-2xl border border-csc-line bg-white p-6 sm:p-8"
+                        style="--delay: 0.4s"
+                    >
+                        <h2 class="text-sm font-semibold text-csc-blue">What this check tells you</h2>
+                        <ul class="mt-3 space-y-2.5 text-sm leading-relaxed text-csc-ink-muted">
+                            <li class="flex items-start gap-2.5">
+                                <AppIcon name="check" size="sm" class="mt-0.5 shrink-0 text-success" />
+                                A match confirms the Commission issued that certificate, to that person, for that
+                                training.
+                            </li>
+                            <li class="flex items-start gap-2.5">
+                                <AppIcon name="close" size="sm" class="mt-0.5 shrink-0 text-csc-ink-subtle" />
+                                It does not confirm that the paper copy in front of you is the original, only that the
+                                record behind the code is real.
+                            </li>
+                        </ul>
+                        <p class="mt-4 border-t border-csc-line pt-4 text-sm leading-relaxed text-csc-ink-subtle">
+                            If a code will not verify and you believe it should,
+                            <a
+                                href="/#contact"
+                                class="font-medium text-csc-blue underline underline-offset-4 hover:text-csc-blue-deep"
+                            >
+                                contact the office</a>. A mistyped character is far and away the likeliest explanation.
+                        </p>
+                    </div>
+                </div>
 
-                    <AppButton type="submit" size="lg" block class="mt-5" :loading="form.processing" icon="arrow-forward">
-                        {{ form.processing ? 'Checking…' : 'Verify certificate' }}
-                    </AppButton>
-                </form>
-
+                <div
+                    class="verify-rise rounded-2xl border border-csc-line bg-white p-6 shadow-sm sm:p-8"
+                    style="--delay: 0.32s"
+                >
                 <!--
                     Where to look.
 
@@ -136,7 +145,7 @@ const submit = () => form.post('/verify');
                     the page in front of them in about a second, which is faster
                     than reading any description of it would be.
                 -->
-                <div class="mt-8 border-t border-csc-line pt-6">
+                <div>
                     <h2 class="text-sm font-semibold text-csc-blue">Where to find the code</h2>
 
                     <p class="mt-2 text-sm leading-relaxed text-csc-ink-muted">
@@ -257,39 +266,7 @@ const submit = () => form.post('/verify');
                         </g>
                     </svg>
                 </div>
-            </div>
-
-            <!--
-                Says plainly what a result does and does not prove. The same two
-                points appear on the result page, deliberately: a verifier should
-                meet the limits of the answer before they ask and again when they
-                get it, rather than discovering them later.
-            -->
-            <div
-                class="verify-rise mx-auto mt-8 max-w-xl rounded-xl border border-csc-line bg-white px-6 py-5"
-                style="--delay: 0.32s"
-            >
-                <h2 class="text-sm font-semibold text-csc-blue">What this check tells you</h2>
-                <ul class="mt-3 space-y-2.5 text-sm leading-relaxed text-csc-ink-muted">
-                    <li class="flex items-start gap-2.5">
-                        <AppIcon name="check" size="sm" class="mt-0.5 shrink-0 text-success" />
-                        A match confirms the Commission issued that certificate, to that person, for that
-                        training.
-                    </li>
-                    <li class="flex items-start gap-2.5">
-                        <AppIcon name="close" size="sm" class="mt-0.5 shrink-0 text-csc-ink-subtle" />
-                        It does not confirm that the paper copy in front of you is the original, only that the
-                        record behind the code is real.
-                    </li>
-                </ul>
-                <p class="mt-4 border-t border-csc-line pt-4 text-sm leading-relaxed text-csc-ink-subtle">
-                    If a code will not verify and you believe it should,
-                    <a
-                        href="/#contact"
-                        class="font-medium text-csc-blue underline underline-offset-4 hover:text-csc-blue-deep"
-                    >
-                        contact the office</a>. A mistyped character is far and away the likeliest explanation.
-                </p>
+                </div>
             </div>
             </div>
         </div>

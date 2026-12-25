@@ -142,10 +142,8 @@ class AppServiceProvider extends ServiceProvider
      * looks right on its own. `Password::defaults()` is Laravel's answer to
      * exactly that, and every one of those five now asks for it.
      *
-     * Twelve characters rather than eight. This is a policy decision as much as
-     * a technical one and it is the office's to revisit, but for a system
-     * holding government personnel records eight is below what an assessor
-     * expects to find.
+     * Eight characters is the office's decision. It was briefly twelve, while
+     * the forms still told people eight.
      *
      * `uncompromised()` is the half that does the most work. It checks the
      * candidate against Have I Been Pwned's k-anonymity range API — only the
@@ -169,7 +167,7 @@ class AppServiceProvider extends ServiceProvider
      * screen somebody reads *because* their password was rejected. This is
      * the one fact both need, so both read it here.
      */
-    public const PASSWORD_MINIMUM = 12;
+    public const PASSWORD_MINIMUM = 8;
 
     /**
      * Exports allowed per minute, per user.

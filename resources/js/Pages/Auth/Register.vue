@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AppButton from '@/Components/AppButton.vue';
 import AppInput from '@/Components/AppInput.vue';
 import AuthLayout from '@/Layouts/AuthLayout.vue';
@@ -19,10 +19,12 @@ const form = useForm({
     consent: false,
 });
 
-// Live password guidance mirrors the server rule exactly (Password::min(8)->letters()->numbers()),
+const minimum = usePage().props.passwordMinimum;
+
+// Live password guidance mirrors the server rule exactly (AppServiceProvider's Password::defaults()),
 // so a field that reads green here can never bounce on submit.
 const passwordChecks = computed(() => [
-    { label: 'At least 8 characters', passed: form.password.length >= 8 },
+    { label: `At least ${minimum} characters`, passed: form.password.length >= minimum },
     { label: 'Contains a letter', passed: /[a-zA-Z]/.test(form.password) },
     { label: 'Contains a number', passed: /\d/.test(form.password) },
 ]);
@@ -53,7 +55,10 @@ const submit = () => {
     <AuthLayout
         headline="Create your CSC TRAINS account"
         tagline="One account lets you register for training programs, download your certificates, and check in to events with your own QR code."
-        :benefits="['Reserve a slot in CSC programs', 'Keep every certificate in one place', 'Check in to events with a personal QR code']"
+        :steps="[
+            { title: 'Your account', text: 'An email address and a password, or your Google account.' },
+            { title: 'Your profile', text: 'Your name, agency and position. Your certificates are printed from these.' },
+        ]"
     >
         <p class="inline-flex items-center gap-1.5 rounded-full bg-csc-blue-tint px-3 py-1 text-2xs font-semibold tracking-widest text-csc-blue uppercase">
             Step 1 of 2 · Account details

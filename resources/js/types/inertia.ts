@@ -93,6 +93,8 @@ export interface SharedProps {
     /** Absolute base URL from APP_URL — the source for canonical and og:* tags. */
     appUrl: string;
     appVersion: string;
+    /** AppServiceProvider::PASSWORD_MINIMUM. */
+    passwordMinimum: number;
     office: OfficeProps;
     auth: { user: AuthUser | null };
     unreadNotifications: number;

@@ -23,6 +23,8 @@ defineProps({
     tagline: { type: String, required: true },
     // Small benefit bullets beneath the tagline; an empty array hides the list.
     benefits: { type: Array, default: () => [] },
+    // `{ title, text }` in order, the first being the form on screen. For a page that starts a sequence.
+    steps: { type: Array, default: () => [] },
 });
 </script>
 
@@ -82,6 +84,27 @@ defineProps({
                     <p class="mt-6 text-base leading-relaxed text-pretty text-white/75 xl:text-lg">
                         {{ tagline }}
                     </p>
+
+                    <ol v-if="steps.length" class="mt-10">
+                        <li v-for="(step, i) in steps" :key="step.title" class="relative flex gap-4 pb-8 last:pb-0">
+                            <span
+                                v-if="i < steps.length - 1"
+                                class="absolute top-10 bottom-0 left-5 w-px bg-white/30"
+                                aria-hidden="true"
+                            />
+                            <span
+                                class="grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold"
+                                :class="i === 0 ? 'bg-white text-csc-blue' : 'text-white ring-1 ring-white/50 ring-inset'"
+                                aria-hidden="true"
+                            >
+                                {{ i + 1 }}
+                            </span>
+                            <div>
+                                <p class="font-semibold text-white">{{ step.title }}</p>
+                                <p class="mt-1 text-sm leading-relaxed text-white/75">{{ step.text }}</p>
+                            </div>
+                        </li>
+                    </ol>
 
                     <ul v-if="benefits.length" class="mt-8 space-y-3 text-sm text-white/75">
                         <li v-for="benefit in benefits" :key="benefit" class="flex items-start gap-3">
