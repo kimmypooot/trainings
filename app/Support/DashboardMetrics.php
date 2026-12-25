@@ -390,7 +390,8 @@ final class DashboardMetrics
         $items = [];
 
         $awaitingReview = self::scopeToOffice(
-            Registration::where('status', RegistrationStatus::Pending),
+            // Not those whose fee is still due: settling it approves them.
+            Registration::where('status', RegistrationStatus::Pending)->feeSettled(),
             'user.profile',
             $officeId,
         )->count();

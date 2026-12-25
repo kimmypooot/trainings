@@ -17,6 +17,7 @@ use App\Support\ParticipantFilter;
 use App\Support\PhilippineGeography;
 use App\Support\ProfileOptions;
 use App\Support\ProfileService;
+use App\Support\RosterFilter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
@@ -170,7 +171,7 @@ class ParticipantController extends Controller
                 'starts_at' => $registration->training->starts_at->format('d M Y'),
                 'ends_at' => $registration->training->ends_at->format('d M Y'),
                 'registered_at' => $registration->created_at?->format('d M Y'),
-                'payment' => $this->paymentLabel($registration),
+                'badge' => RosterFilter::badge($registration),
                 'roster_url' => route('admin.trainings.roster', $registration->training),
             ])->all(),
             'can' => ['manage' => $user->isParticipant() && $this->mayManage($request)],
@@ -398,40 +399,5 @@ class ParticipantController extends Controller
             [Role::Admin, Role::SuperAdmin, Role::FieldOffice],
             true
         );
-    }
-
-    /**
-     * A registration's payment position, as one badge for the history table.
-     *
-     * v1 rendered `registrations.payment_status` straight out of the column.
-     * v2 has to derive it, because the money lives in its own table and a
-     * registration can carry several attempts — what matters is whether any of
-     * them was verified, and whether the thing verified was money or a promise.
-     *
-     * @return array{label: string, tone: string}
-     */
-    private function paymentLabel(Registration $registration): array
-    {
-        if (! $registration->feeApplies()) {
-            return ['label' => 'No fee', 'tone' => 'neutral'];
-        }
-
-        $verified = $registration->payments->first(
-            fn ($payment) => $payment->status === PaymentStatus::Verified
-        );
-
-        if ($verified) {
-            return $verified->payment_method === PaymentMethod::Promissory
-                ? ['label' => 'Promissory note', 'tone' => 'pending']
-                : ['label' => 'Paid', 'tone' => 'verified'];
-        }
-
-        $pending = $registration->payments->contains(
-            fn ($payment) => $payment->status === PaymentStatus::Pending
-        );
-
-        return $pending
-            ? ['label' => 'Awaiting verification', 'tone' => 'pending']
-            : ['label' => 'Unpaid', 'tone' => 'neutral'];
     }
 }

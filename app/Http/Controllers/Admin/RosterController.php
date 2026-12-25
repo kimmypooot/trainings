@@ -234,17 +234,12 @@ class RosterController extends Controller
              */
             'counts' => [
                 'status' => $registrations
-                    ->countBy(fn (Registration $r) => $r->status->value)
+                    ->countBy(fn (Registration $r) => RosterFilter::standing($r))
+                    ->put('completed', $registrations->where('status', RegistrationStatus::Completed)->count())
                     ->put('all', $registrations->count())
                     ->all(),
                 'evaluation' => $registrations
                     ->countBy(fn (Registration $r) => RosterFilter::evaluationState($r))
-                    ->put('all', $registrations->count())
-                    ->all(),
-                // The payment chips — the Field Office's "who still owes" list,
-                // which OTRS kept on its own unpaid-participants page.
-                'payment' => $registrations
-                    ->countBy(fn (Registration $r) => RosterFilter::paymentState($r))
                     ->put('all', $registrations->count())
                     ->all(),
                 // Keyed the same way, but counted only over the participants
@@ -312,6 +307,8 @@ class RosterController extends Controller
                 'id' => $registration->id,
                 'status' => $registration->status->value,
                 'status_label' => $registration->status->label(),
+                'badge' => RosterFilter::badge($registration),
+                'fee_waived' => $registration->fee_waived,
                 'name' => $registration->user->name,
                 'email' => $registration->user->email,
                 'organization' => $registration->user->profile?->organization_name,
@@ -463,10 +460,11 @@ class RosterController extends Controller
                         'free' => $free->count(),
                         'settled' => $cleared->count(),
                         'promissory' => $promised->count(),
-                        'unpaid' => $active->count()
-                            - $free->count()
-                            - $cleared->count()
-                            - $promised->count(),
+                        // Only people holding a slot owe: not the rejected or
+                        // the waitlisted.
+                        'unpaid' => $charged
+                            ->filter(fn (Registration $r) => $r->status->occupiesSlot() && ! $r->hasSettledFee())
+                            ->count(),
                     ];
                 })
                 ->sortByDesc('count')

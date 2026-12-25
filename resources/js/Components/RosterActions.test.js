@@ -21,7 +21,7 @@ const registration = (overrides = {}) => ({
     can_complete: true,
     certificate_number: null,
     fee_cleared: true,
-    payment: { or_number: null, awaiting_review: false, method: 'cash', settled: false },
+    payment: { or_number: null, awaiting_review: false, method: null, settled: true, state: 'not-required' },
     ...overrides,
 });
 
@@ -83,6 +83,12 @@ describe('RosterActions — the two layouts stay in step', () => {
 describe('RosterActions — the actions themselves', () => {
     it('offers the three review decisions while pending', () => {
         expect(actions(mountWith({ layout: 'row' }))).toEqual(['Approve', 'Reject', 'Waitlist']);
+    });
+
+    it('leaves an unpaid slot to Update status, since settling the fee approves it', () => {
+        const unpaid = registration({ payment: { settled: false, state: 'unpaid' } });
+
+        expect(actions(mountWith({ registration: unpaid, layout: 'row' }))).toEqual([]);
     });
 
     it('emits the decision it was clicked for', async () => {

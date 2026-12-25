@@ -167,7 +167,7 @@ const statusLine = computed(() => {
 
     const sentence = `You have ${parts.join(' and ')}.`;
 
-    return pending ? `${sentence} ${pending} ${pending === 1 ? 'is' : 'are'} awaiting approval.` : sentence;
+    return pending ? `${sentence} ${pending} ${pending === 1 ? 'is' : 'are'} pending payment.` : sentence;
 });
 
 const quickActions = [
@@ -246,7 +246,7 @@ const stats = computed(() => [
         // Amber only when there is something to wait for. A standing amber
         // tile reading zero teaches the participant to stop reading the row.
         tone: props.summary.pending > 0 ? 'warning' : 'brand',
-        caption: props.summary.pending > 0 ? 'Awaiting CSC approval' : 'Nothing awaiting approval',
+        caption: props.summary.pending > 0 ? 'Confirmed once the fee is settled' : 'None waiting on a fee',
     },
     {
         label: 'Approved',

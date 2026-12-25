@@ -31,7 +31,7 @@ describe('AppSeatStrip', () => {
         const wrapper = mount(AppSeatStrip, { props: { forVerification: 3, unpaid: 1, capacity: 8 } });
 
         expect(wrapper.text()).toContain('3 for verification');
-        expect(wrapper.text()).toContain('1 unpaid');
+        expect(wrapper.text()).toContain('1 pending');
         expect(widths(wrapper)).toEqual(['37.5%', '12.5%']);
     });
 });

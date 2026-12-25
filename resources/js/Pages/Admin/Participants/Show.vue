@@ -261,8 +261,12 @@ const confirm = () => {
                                         </p>
                                     </div>
                                     <div class="flex flex-wrap gap-1.5">
-                                        <AppBadge :status="registration.payment.tone" :label="registration.payment.label" />
-                                        <AppBadge :status="registration.status" />
+                                        <!-- One status, as on the roster. A finished course is said beside the fee. -->
+                                        <AppBadge v-bind="registration.badge" />
+                                        <AppBadge
+                                            v-if="registration.status === 'completed' && registration.badge.status !== 'completed'"
+                                            status="completed"
+                                        />
                                     </div>
                                 </div>
                             </li>

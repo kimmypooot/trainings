@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  * owed; the Field Office uses the same screen for its own people.
  *
  * The columns are OTRS's, in TRAINS's words: Paid, For Verification, Promissory
- * Note and Unpaid are the four payment states the roster shows
+ * Note and Pending are the four payment states the roster shows
  * (RosterFilter::paymentState), Free is a slot on a training with no fee, and
  * Waitlisted and Cancelled are counted beside them rather than inside Total —
  * Total is the people who hold a slot, which is what "pax" meant there.
@@ -47,7 +47,7 @@ class TrainingBreakdown
         'paid' => 'Paid',
         'for_verification' => 'For Verification',
         'promissory' => 'Promissory Note',
-        'unpaid' => 'Unpaid',
+        'unpaid' => 'Pending',
         'free' => 'Free',
         'waitlisted' => 'Waitlisted',
         'cancelled' => 'Cancelled',

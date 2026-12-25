@@ -38,7 +38,7 @@ class EmailTemplateRenderer
             'end_date' => 'End date',
             'venue' => 'Venue',
             'registration_status' => "The participant's registration status",
-            'payment_status' => 'Paid, awaiting verification, or unpaid',
+            'payment_status' => 'Paid, For Verification, or Pending',
             'amount_due' => 'Training fee, formatted',
         ];
     }
@@ -124,6 +124,6 @@ class EmailTemplateRenderer
 
         $latest = $registration->payments->sortByDesc('created_at')->first();
 
-        return $latest?->status->label() ?? 'Unpaid';
+        return $latest?->status->label() ?? 'Pending';
     }
 }

@@ -833,6 +833,11 @@ class AdminAreaTest extends TestCase
             RegistrationService::register($participant, $training);
         }
 
+        // Turned away, so owing nothing.
+        $rejected = $this->participant();
+        $rejected->profile->update(['field_office_id' => $office->getKey()]);
+        RegistrationService::register($rejected, $training)->update(['status' => RegistrationStatus::Rejected]);
+
         foreach ([[$paid, PaymentMethod::Cash], [$promised, PaymentMethod::Promissory]] as [$who, $method]) {
             Payment::factory()->verified()->create([
                 'registration_id' => Registration::where('user_id', $who->getKey())->sole()->getKey(),
@@ -847,7 +852,7 @@ class AdminAreaTest extends TestCase
             ->get("/admin/trainings/{$training->id}/roster")
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('officeBreakdown.0.count', 3)
+                ->where('officeBreakdown.0.count', 4)
                 // Only the cash is money in. A verified promissory note is
                 // verified, not paid — folded into Paid it reported an office
                 // that had collected nothing as owing nothing.

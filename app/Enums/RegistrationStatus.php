@@ -3,8 +3,9 @@
 namespace App\Enums;
 
 /**
- * Mirrors the v2 lifecycle: a participant submits, HRD reviews, and only then
- * is the registration approved, waitlisted, or rejected.
+ * Registering takes the slot. Pending holds it until the fee is settled, which
+ * approves it; with no fee to pay it starts out approved. HRD can still
+ * waitlist or reject a pending one.
  */
 enum RegistrationStatus: string
 {
@@ -18,7 +19,7 @@ enum RegistrationStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Pending => 'Pending Approval',
+            self::Pending => 'Pending',
             self::Approved => 'Approved',
             self::Waitlisted => 'Waitlisted',
             self::Rejected => 'Rejected',

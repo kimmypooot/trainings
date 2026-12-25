@@ -244,7 +244,7 @@ const submit = () =>
         >
             <AppIcon name="info" size="sm" class="mt-0.5 shrink-0 text-warning" />
             <span>
-                Your slot is held as <strong class="font-medium">Pending</strong> and is confirmed once the
+                Registering <strong class="font-medium">reserves your slot</strong>. It is confirmed once the
                 fee is settled. Record your payment under <strong class="font-medium">Payments</strong>.
             </span>
         </p>
@@ -252,8 +252,7 @@ const submit = () =>
         <p v-else class="flex items-start gap-2.5 rounded-lg bg-info-soft px-3 py-2.5 text-sm text-csc-ink-muted">
             <AppIcon name="info" size="sm" class="mt-0.5 shrink-0 text-info" />
             <span v-if="training.fee_waived">
-                CSC employees do not pay the training fee. Your slot is held as
-                <strong class="font-medium">Pending</strong> until HRD confirms it.
+                CSC employees do not pay the training fee, so your slot is confirmed straight away.
             </span>
             <span v-else>This training has no fee, so your registration is approved straight away.</span>
         </p>

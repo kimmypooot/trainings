@@ -226,9 +226,9 @@ const deleteTemplate = (template) =>
 
                     <!--
                         Payment, as OTRS addressed it: the meeting link to Paid
-                        and Promissory Note only, a reminder to Unpaid. The same
-                        four states the roster shows, so "Unpaid" here is the
-                        same people as the roster's Unpaid chip.
+                        and Promissory Note only, a reminder to Pending. The same
+                        four states the roster shows, so "Pending" here is the
+                        same people as the roster's Pending chip.
                     -->
                     <fieldset v-if="audienceFilters.payments?.length">
                         <legend class="mb-1.5 text-sm font-medium text-csc-ink">

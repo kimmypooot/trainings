@@ -177,7 +177,7 @@ class StaffAsParticipantTest extends TestCase
         $this->assertDatabaseCount('registrations', 0);
     }
 
-    public function test_an_employee_owes_nothing_and_waits_for_hrd(): void
+    public function test_an_employee_owes_nothing_and_has_the_slot_at_once(): void
     {
         $training = $this->paidTraining();
         $staff = $this->staff();
@@ -190,10 +190,10 @@ class StaffAsParticipantTest extends TestCase
         $this->post(route('registrations.store', $training), ['charge_to' => 'personal'])->assertSessionHasNoErrors();
 
         $registration = Registration::sole();
-        $this->assertSame(RegistrationStatus::Pending, $registration->status);
+        $this->assertSame(RegistrationStatus::Approved, $registration->status);
         $this->assertFalse($registration->feeApplies());
         $this->assertTrue($registration->hasClearedFee());
-        $this->assertFalse($registration->mayViewMeetingLink());
+        $this->assertTrue($registration->mayViewMeetingLink());
         $this->assertSame(0, Registration::awaitingPayment()->count());
         $this->assertSame(1, Registration::feeCleared()->count());
         $this->assertSame(1, Registration::feeSettled()->count());
@@ -226,7 +226,7 @@ class StaffAsParticipantTest extends TestCase
         $this->actingAs($viewer)->get(route('admin.trainings.breakdown'))
             ->assertInertia(fn ($page) => $page->where('totals.free', 1)->where('totals.unpaid', 1)->where('totals.total', 2));
         $this->get(route('admin.trainings.roster', $training))
-            ->assertInertia(fn ($page) => $page->where('counts.payment.not-required', 1)->where('counts.payment.unpaid', 1));
+            ->assertInertia(fn ($page) => $page->where('counts.status.approved', 1)->missing('counts.status.not-required')->where('counts.status.pending', 1));
     }
 
     public function test_an_employee_walking_in_is_let_in_without_a_note(): void

@@ -36,7 +36,7 @@ const groups = computed(() =>
         { key: 'free', label: 'free', count: props.free, fill: seatFill.free },
         { key: 'promissory', label: 'promissory', count: props.promissory, fill: seatFill.promissory },
         { key: 'pending', label: 'pending payment', count: props.pending, fill: seatFill.pending },
-        { key: 'unpaid', label: 'unpaid', count: props.unpaid, fill: seatFill.unpaid },
+        { key: 'unpaid', label: 'pending', count: props.unpaid, fill: seatFill.unpaid },
     ].filter((group) => group.count > 0)
 );
 

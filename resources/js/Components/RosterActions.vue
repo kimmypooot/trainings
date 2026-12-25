@@ -65,8 +65,9 @@ const link =
                 : 'flex flex-wrap items-center justify-end gap-x-4 gap-y-2'
         "
     >
+        <!-- An unpaid slot is decided by its status (RosterPayment): settling the fee approves it. -->
         <AppButton
-            v-if="canManage && registration.status === 'pending'"
+            v-if="canManage && registration.status === 'pending' && registration.payment?.settled"
             size="sm"
             @click="$emit('decide', registration, 'approved')"
         >
@@ -118,10 +119,10 @@ const link =
             two cells of one row.
         -->
         <div
-            v-if="cancellable || (canManage && registration.status === 'pending')"
+            v-if="cancellable || (canManage && registration.status === 'pending' && registration.payment?.state === 'not-required')"
             class="flex flex-wrap items-center justify-end gap-x-3"
         >
-            <template v-if="canManage && registration.status === 'pending'">
+            <template v-if="canManage && registration.status === 'pending' && registration.payment?.state === 'not-required'">
                 <button type="button" :class="[link, 'text-warning']" @click="$emit('decide', registration, 'waitlisted')">
                     Waitlist
                 </button>

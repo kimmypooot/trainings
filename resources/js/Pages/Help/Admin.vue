@@ -101,7 +101,7 @@ const sections = [
             },
             {
                 heading: 'Registering for a training yourself',
-                body: 'Open the menu under your photo and choose Switch to Participant. The first time, you complete a participant profile. CSC employees do not pay the training fee; HRD confirms your slot on a training that has one. Choose Back to Staff View to return.',
+                body: 'Open the menu under your photo and choose Switch to Participant. The first time, you complete a participant profile. CSC employees do not pay the training fee, so your slot is confirmed straight away. Choose Back to Staff View to return.',
             },
             {
                 heading: 'Your own record is for somebody else to decide',
@@ -149,7 +149,7 @@ const sections = [
             },
             {
                 heading: 'Deciding on a registration',
-                body: 'Approve, waitlist or reject from the row. Approving is what releases the participant\'s check-in code, and where there is a fee, payment has to be verified before the code opens.',
+                body: 'Registering takes the slot. Where there is a fee it reads Pending, and marking the payment Paid or Promissory Note approves it for you; with no fee it is approved at once. To take back a pending slot, use Update status and choose Rejected or Cancelled; to waitlist people, tick their rows.',
             },
             {
                 heading: 'Undo is real, and it is brief',
@@ -222,11 +222,11 @@ const sections = [
             },
             {
                 heading: 'Checking payments from the training roster',
-                body: 'Open a training and stay on the Participants tab. The Payment column shows each participant as Unpaid, For Verification, Paid or Promissory Note, and the Payment chips above the list narrow to any one of them — Unpaid is your follow-up list. On a row that is For Verification, View proof opens what the participant sent; Mark as paid asks for the OR number and OR date, and Return sends it back with your reason, which the participant sees and can correct. History shows who did what to that participant\'s fee, and when.',
+                body: 'Open a training and stay on the Participants tab. The Status column shows each participant as Pending, For Verification, Paid or Promissory Note, and the Status chips above the list narrow to any one of them — Pending is your follow-up list. On a row that is For Verification, View proof opens what the participant sent. Update status is the one button for every change: choose Paid and enter the OR number and OR date, choose Promissory Note, or return the proof with your reason, which the participant sees and can correct. HRD can also choose Rejected or Cancelled there. History shows who did what to that participant\'s fee, and when.',
             },
             {
                 heading: 'Changing a status that was already accepted',
-                body: 'If a fee was marked Paid or Promissory Note by mistake, use Change status in the Payment column, choose the new status and give a reason. The old payment is kept in History as voided, with its OR number, and stops counting as collected. It cannot be changed once a certificate, a refund or a printed receipt depends on it. When someone on a promissory note pays, use Record payment instead.',
+                body: 'If a fee was marked Paid or Promissory Note by mistake, use Update status on the row, choose the correct status and give a reason. The old payment is kept in History as voided, with its OR number, and stops counting as collected. It cannot be changed once a certificate, a refund or a printed receipt depends on it. When someone on a promissory note pays, choose Paid.',
             },
             {
                 heading: 'One receipt for a group',

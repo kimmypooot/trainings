@@ -1,15 +1,14 @@
 <script setup>
 import { computed } from 'vue';
-import AppBadge from '@/Components/AppBadge.vue';
 
 /**
- * One participant's fee on the roster, and what can be done about it.
+ * One participant's fee on the roster, and the one button that changes it. The
+ * status itself is the badge the roster draws above this.
  *
  * This is OTRS's proof-of-payment screen folded into the roster: the Field
  * Office opens a training, sees its own participants, looks at each proof and
- * decides on the row. The decisions post to the same review endpoint the
- * payments queue uses, so this is a second door onto one action rather than a
- * second definition of it.
+ * decides on the row. As in OTRS there is a single Update status button; the
+ * roster offers the statuses this row can move to.
  *
  * Shared by both roster layouts, the same as RosterActions — `row` for the
  * table cell, `card` for the phone — so the two cannot offer different things.
@@ -24,17 +23,13 @@ const props = defineProps({
     },
     /** Whether this viewer handles payments (Field Office, HRD). */
     canAct: { type: Boolean, default: false },
-    /** Whether a counter payment may be entered against this row. */
-    canRecord: { type: Boolean, default: false },
-    /** Whether an already accepted payment may be changed. */
-    canOverride: { type: Boolean, default: false },
+    /** Whether there is any status this viewer may move the row to. */
+    canUpdate: { type: Boolean, default: false },
 });
 
-defineEmits(['mark-paid', 'return', 'record', 'override', 'history']);
+defineEmits(['update', 'history']);
 
 const payment = computed(() => props.registration.payment);
-const badge = computed(() => `payment_${payment.value.state.replace('-', '_')}`);
-
 const peso = (value) =>
     Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -46,8 +41,6 @@ const link =
 
 <template>
     <div :class="layout === 'row' ? 'min-w-44 space-y-1.5' : 'space-y-2'">
-        <AppBadge :status="badge" :label="payment.state_label" />
-
         <!-- Paid: the receipt, which is what anyone asking is asking about. -->
         <p v-if="payment.state === 'paid'" class="text-xs text-csc-ink-muted">
             <span class="font-mono text-csc-ink">OR {{ payment.or_number ?? '—' }}</span>
@@ -73,31 +66,15 @@ const link =
                 </span>
             </p>
 
-            <div v-if="canAct" class="flex flex-wrap items-center gap-1.5">
-                <a
-                    v-if="payment.pending.proof_url"
-                    :href="payment.pending.proof_url"
-                    target="_blank"
-                    rel="noopener"
-                    :class="[button, 'border border-csc-line bg-white text-csc-ink hover:border-csc-blue hover:text-csc-blue']"
-                >
-                    View proof
-                </a>
-                <button
-                    type="button"
-                    :class="[button, 'bg-success text-white hover:bg-success/90']"
-                    @click="$emit('mark-paid', registration)"
-                >
-                    {{ payment.pending.is_promissory ? 'Accept note' : 'Mark as paid' }}
-                </button>
-                <button
-                    type="button"
-                    :class="[button, 'border border-danger/40 bg-white text-danger hover:bg-danger-soft']"
-                    @click="$emit('return', registration)"
-                >
-                    Return
-                </button>
-            </div>
+            <a
+                v-if="canAct && payment.pending.proof_url"
+                :href="payment.pending.proof_url"
+                target="_blank"
+                rel="noopener"
+                :class="link"
+            >
+                View proof
+            </a>
         </template>
 
         <!-- Returned: the reason the participant was given, so the office can answer the phone. -->
@@ -105,25 +82,18 @@ const link =
             Returned: {{ payment.returned_reason }}
         </p>
 
-        <div v-if="canAct && (canRecord || canOverride || payment.has_history)" class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div v-if="canUpdate || (canAct && payment.has_history)" class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <button
-                v-if="canRecord"
+                v-if="canUpdate"
                 type="button"
-                :class="link"
-                @click="$emit('record', registration)"
+                :class="[button, 'bg-csc-blue text-white hover:bg-csc-blue-deep']"
+                :aria-label="`Update status of ${registration.name}`"
+                @click="$emit('update', registration)"
             >
-                Record payment
+                Update status
             </button>
             <button
-                v-if="canOverride"
-                type="button"
-                :class="link"
-                @click="$emit('override', registration)"
-            >
-                Change status
-            </button>
-            <button
-                v-if="payment.has_history"
+                v-if="canAct && payment.has_history"
                 type="button"
                 :class="[link, 'text-csc-ink-subtle']"
                 @click="$emit('history', registration)"

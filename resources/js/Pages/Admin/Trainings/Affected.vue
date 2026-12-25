@@ -55,7 +55,7 @@ const peso = (value) =>
 const feeStates = {
     paid: { status: 'verified', label: 'Paid' },
     promissory: { status: 'pending', label: 'Promissory note' },
-    unpaid: { status: 'neutral', label: 'Unpaid' },
+    unpaid: { status: 'neutral', label: 'Pending' },
     free: { status: 'neutral', label: 'No fee' },
 };
 
@@ -78,7 +78,7 @@ const filters = computed(() => [
     { value: '', label: 'All', count: props.summary.total },
     { value: 'paid', label: 'Paid', count: props.summary.paid },
     { value: 'promissory', label: 'Promissory', count: props.summary.promissory },
-    { value: 'unpaid', label: 'Unpaid', count: props.summary.unpaid },
+    { value: 'unpaid', label: 'Pending', count: props.summary.unpaid },
 ]);
 
 const filtered = computed(() =>

@@ -97,7 +97,7 @@ class AnnouncementAudience
         'paid' => 'Paid',
         'promissory' => 'Promissory Note',
         'for-verification' => 'For Verification',
-        'unpaid' => 'Unpaid',
+        'unpaid' => 'Pending',
     ];
 
     private static function wherePaymentState(Builder $query, string $state): void

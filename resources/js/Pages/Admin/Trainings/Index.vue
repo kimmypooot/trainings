@@ -102,7 +102,7 @@ const totals = computed(() => {
     return [
         { label: 'Seats taken', value: sum('registered') + sum('free') },
         { label: 'Paid', value: sum('paid') },
-        { label: 'Pending payment', value: sum('pending') },
+        { label: 'Pending', value: sum('pending') },
         { label: 'Promissory', value: sum('promissory') },
         { label: 'Free', value: sum('free') },
         { label: 'Cancelled', value: sum('cancelled') },

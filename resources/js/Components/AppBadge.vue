@@ -67,7 +67,7 @@ const variants = {
     pending: {
         classes: 'bg-warning-soft text-warning',
         icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3 2',
-        label: 'Pending Approval',
+        label: 'Pending',
     },
     approved: {
         classes: 'bg-info-soft text-info',
@@ -236,12 +236,12 @@ const variants = {
         icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM9 9l6 6M15 9l-6 6',
         label: 'Rejected',
     },
-    // Unpaid is the chase list, so it wears the attention tone; it is not an
+    // Pending (no payment yet) is the chase list, so it wears the attention tone; it is not an
     // error, which is why it is amber rather than red.
     payment_unpaid: {
         classes: 'bg-warning-soft text-warning',
         icon: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 8v4m0 4h.01',
-        label: 'Unpaid',
+        label: 'Pending',
     },
     payment_for_verification: {
         classes: 'bg-info-soft text-info',
@@ -261,7 +261,7 @@ const variants = {
     payment_not_required: {
         classes: 'bg-csc-blue-tint text-csc-ink-muted',
         icon: 'M5 12h14',
-        label: 'No Fee Due',
+        label: 'Free',
     },
 };
 

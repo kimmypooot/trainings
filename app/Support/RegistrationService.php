@@ -151,10 +151,11 @@ class RegistrationService
             ];
 
             /*
-             * A free training is first come, first served.
+             * With no fee to pay — a free training, or a CSC employee, whose
+             * fee is waived — it is first come, first served.
              *
              * On a paid run the slot is confirmed when the fee is settled — see
-             * PaymentService::confirmSlotOnSettlement(). A free run has no fee
+             * PaymentService::confirmSlotOnSettlement(). Otherwise there is no fee
              * to settle, so there is nothing left to wait for: capacity has
              * been dealt with above — checked, or deliberately waived for a
              * walk-in — and holding the registration at pending would only
@@ -165,7 +166,7 @@ class RegistrationService
              * is the honest way to remove someone rather than never letting
              * them in.
              */
-            $initial = $locked->payment_required
+            $initial = $locked->payment_required && ! $submitted['fee_waived']
                 ? RegistrationStatus::Pending
                 : RegistrationStatus::Approved;
 

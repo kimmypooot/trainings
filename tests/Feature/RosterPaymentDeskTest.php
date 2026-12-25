@@ -27,7 +27,7 @@ use Tests\TestCase;
  *
  * Ported in spirit from OTRS's proof-of-payment screen: one training, the
  * office's own participants, each one's fee in the words the office used
- * there (Unpaid, For Verification, Paid, Promissory Note), a group payment
+ * there (Pending, For Verification, Paid, Promissory Note), a group payment
  * under one OR, and a per-participant history. Every new way in is scoped to
  * the office, and each has a case here that fails if it is not.
  */
@@ -110,11 +110,11 @@ class RosterPaymentDeskTest extends TestCase
                 // Somebody cancelled owes nothing, so they are not on the
                 // follow-up list; somebody returned is, because the next move
                 // is theirs.
-                ->where('counts.payment.unpaid', 2)
-                ->where('counts.payment.for-verification', 1)
-                ->where('counts.payment.paid', 1)
-                ->where('counts.payment.promissory', 1)
-                ->where('counts.payment.not-required', 1)
+                ->where('counts.status.pending', 2)
+                ->where('counts.status.for-verification', 1)
+                ->where('counts.status.paid', 1)
+                ->where('counts.status.promissory', 1)
+                ->where('counts.status.cancelled', 1)
                 ->where('registrations.data.1.name', 'BRAVO WAITING')
                 ->where('registrations.data.1.payment.state', 'for-verification')
                 ->where('registrations.data.1.payment.pending.id', $pending->id)
@@ -133,23 +133,47 @@ class RosterPaymentDeskTest extends TestCase
         $this->enrol('ZULU OTHER OFFICE', $this->theirs);
 
         $this->actingAs($this->fieldOffice())
-            ->get("/admin/trainings/{$this->training->id}/roster?payment=unpaid")
+            ->get("/admin/trainings/{$this->training->id}/roster?status=pending")
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('registrations.data', 1)
                 ->where('registrations.data.0.name', 'ALPHA OWES')
-                ->where('filters.payment', 'unpaid')
-                ->where('counts.payment.all', 2)
+                ->where('filters.status', 'pending')
+                ->where('counts.status.all', 2)
             );
     }
 
-    public function test_an_unknown_payment_filter_is_ignored_rather_than_emptying_the_roster(): void
+    public function test_a_participant_has_one_status_and_leaving_the_run_outranks_the_fee(): void
+    {
+        $paid = $this->enrol('ALPHA');
+        $this->pay($paid, PaymentStatus::Verified);
+        $this->assertSame('paid', RosterFilter::standing($paid->refresh()));
+        $this->assertSame('Paid', RosterFilter::standingLabel($paid));
+
+        $paid->update(['status' => RegistrationStatus::Completed]);
+        $this->assertSame('paid', RosterFilter::standing($paid));
+        $this->assertSame('Completed', RosterFilter::standingLabel($paid));
+
+        $paid->update(['status' => RegistrationStatus::Cancelled]);
+        $this->assertSame('cancelled', RosterFilter::standing($paid));
+        $this->assertSame('Cancelled', RosterFilter::standingLabel($paid));
+        $this->assertSame('Pending', RosterFilter::standingLabel($this->enrol('BRAVO')));
+
+        // Free is a free training, never a waived fee on a paid one.
+        $waived = $this->enrol('CHARLIE');
+        $waived->update(['status' => RegistrationStatus::Approved, 'fee_waived' => true]);
+        $this->assertSame(['status' => 'approved', 'label' => 'Approved'], RosterFilter::badge($waived));
+        $waived->training->payment_required = false;
+        $this->assertSame(['status' => 'payment_not_required', 'label' => 'Free'], RosterFilter::badge($waived));
+    }
+
+    public function test_an_unknown_status_filter_is_ignored_rather_than_emptying_the_roster(): void
     {
         $this->enrol('ALPHA');
 
         $this->actingAs($this->fieldOffice())
-            ->get("/admin/trainings/{$this->training->id}/roster?payment=bogus")
+            ->get("/admin/trainings/{$this->training->id}/roster?status=bogus")
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('filters.payment', 'all')
+                ->where('filters.status', 'all')
                 ->has('registrations.data', 1)
             );
     }

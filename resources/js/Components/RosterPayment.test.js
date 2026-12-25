@@ -12,7 +12,7 @@ import RosterPayment from './RosterPayment.vue';
  */
 const payment = (overrides = {}) => ({
     state: 'unpaid',
-    state_label: 'Unpaid',
+    state_label: 'Pending',
     settled: false,
     cleared: false,
     awaiting_review: false,
@@ -37,13 +37,13 @@ const pending = {
     proof_url: '/payments/9/proof',
 };
 
-it('offers Change status on both layouts, only when it is allowed', async () => {
+it('offers one Update status button on both layouts, only when it is allowed', async () => {
     for (const layout of ['row', 'card']) {
         const paid = { state: 'paid', state_label: 'Paid', or_number: 'OR-1' };
-        const wrapper = mountWith(paid, { layout, canAct: true, canOverride: true });
-        await wrapper.findAll('button').find((b) => b.text() === 'Change status').trigger('click');
-        expect(wrapper.emitted('override')).toHaveLength(1);
-        expect(mountWith(paid, { layout, canAct: false, canOverride: true }).text()).not.toContain('Change status');
+        const wrapper = mountWith(paid, { layout, canUpdate: true });
+        await wrapper.findAll('button').find((b) => b.text() === 'Update status').trigger('click');
+        expect(wrapper.emitted('update')[0][0].id).toBe(1);
+        expect(mountWith(paid, { layout, canUpdate: false }).text()).not.toContain('Update status');
     }
 });
 
@@ -61,11 +61,11 @@ const actions = (wrapper) =>
 
 describe('RosterPayment — the two layouts stay in step', () => {
     const cases = [
-        ['unpaid, recordable', {}, { canRecord: true }],
-        ['unpaid after a return', { returned_reason: 'Wrong amount', has_history: true }, { canRecord: true }],
-        ['waiting for verification', { state: 'for-verification', state_label: 'For Verification', pending, has_history: true }, {}],
+        ['unpaid', {}, { canUpdate: true }],
+        ['unpaid after a return', { returned_reason: 'Wrong amount', has_history: true }, { canUpdate: true }],
+        ['waiting for verification', { state: 'for-verification', state_label: 'For Verification', pending, has_history: true }, { canUpdate: true }],
         ['paid', { state: 'paid', state_label: 'Paid', or_number: 'OR-1', has_history: true }, {}],
-        ['a standing promissory note', { state: 'promissory', state_label: 'Promissory Note', has_history: true }, { canRecord: true }],
+        ['a standing promissory note', { state: 'promissory', state_label: 'Promissory Note', has_history: true }, { canUpdate: true }],
         ['read by someone who does not handle payments', { state: 'for-verification', pending }, { canAct: false }],
     ];
 
@@ -78,38 +78,21 @@ describe('RosterPayment — the two layouts stay in step', () => {
 });
 
 describe('RosterPayment — what each state offers', () => {
-    it('lets the Field Office decide on a waiting proof from the row', () => {
-        const wrapper = mountWith({ state: 'for-verification', state_label: 'For Verification', pending });
+    it('shows the proof beside the button that decides on it', () => {
+        const wrapper = mountWith(
+            { state: 'for-verification', state_label: 'For Verification', pending },
+            { canUpdate: true },
+        );
 
-        expect(actions(wrapper)).toEqual(['Mark as paid', 'Return', 'View proof']);
+        expect(actions(wrapper)).toEqual(['Update status', 'View proof']);
         expect(wrapper.find('a').attributes('href')).toBe('/payments/9/proof');
     });
 
-    it('calls accepting a promissory note what it is', () => {
-        const wrapper = mountWith({
-            state: 'for-verification',
-            pending: { ...pending, is_promissory: true, proof_url: null },
-        });
-
-        expect(actions(wrapper)).toEqual(['Accept note', 'Return']);
-    });
-
-    it('emits the decision with the registration', async () => {
-        const wrapper = mountWith({ state: 'for-verification', pending });
-
-        await wrapper.findAll('button').find((b) => b.text() === 'Mark as paid').trigger('click');
-        await wrapper.findAll('button').find((b) => b.text() === 'Return').trigger('click');
-
-        expect(wrapper.emitted('mark-paid')[0][0].id).toBe(1);
-        expect(wrapper.emitted('return')[0][0].id).toBe(1);
-    });
-
-    it('shows the OR once paid, and offers no second payment', () => {
+    it('shows the OR once paid', () => {
         const wrapper = mountWith({ state: 'paid', state_label: 'Paid', or_number: 'OR-4471', or_date: '21 Nov 2026' });
 
         expect(wrapper.text()).toContain('OR OR-4471');
         expect(wrapper.text()).toContain('21 Nov 2026');
-        expect(actions(wrapper)).not.toContain('Record payment');
     });
 
     it('tells the office why a payment was returned', () => {
@@ -121,15 +104,15 @@ describe('RosterPayment — what each state offers', () => {
     it('offers nothing to act on to a reader who does not handle payments', () => {
         const wrapper = mountWith(
             { state: 'for-verification', state_label: 'For Verification', pending, has_history: true },
-            { canAct: false, canRecord: true },
+            { canAct: false },
         );
 
         expect(actions(wrapper)).toEqual([]);
-        expect(wrapper.text()).toContain('For Verification');
+        expect(wrapper.text()).toContain('₱1,500.00');
     });
 
     it('offers the history only where there is some', () => {
-        expect(actions(mountWith({}, { canRecord: true }))).toEqual(['Record payment']);
-        expect(actions(mountWith({ has_history: true }, { canRecord: true }))).toEqual(['History', 'Record payment']);
+        expect(actions(mountWith())).toEqual([]);
+        expect(actions(mountWith({ has_history: true }))).toEqual(['History']);
     });
 });

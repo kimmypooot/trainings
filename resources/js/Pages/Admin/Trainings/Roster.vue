@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppCard from '@/Components/AppCard.vue';
@@ -10,6 +10,7 @@ import AppBadge from '@/Components/AppBadge.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppEmptyState from '@/Components/AppEmptyState.vue';
 import AppInput from '@/Components/AppInput.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import AppModal from '@/Components/AppModal.vue';
 import AppPromptModal from '@/Components/AppPromptModal.vue';
 import AppSelect from '@/Components/AppSelect.vue';
@@ -276,7 +277,8 @@ const isCancellable = (registration) =>
  */
 const figures = computed(() =>
     [
-        { label: 'Pending approval', value: props.counts.pending, work: true },
+        // On a paid training the payment chips say who has not settled yet.
+        !props.training.payment_required && { label: 'To approve', value: props.counts.pending, work: true },
         { label: 'Checked in today', value: props.summary.checked_in_today },
         { label: 'Food restrictions', value: props.summary.with_food_restrictions },
         // Only meaningful on a supervisory course.
@@ -325,8 +327,6 @@ const onlyNotCheckedInToday = ref(Boolean(props.filters.not_checked_in));
 const docFilter = ref(props.filters.document ?? 'all');
 // And the evaluations tab's own filter — see evaluationChips.
 const evalFilter = ref(props.filters.evaluation ?? 'all');
-// The payment chips on Participants — see paymentChips.
-const payFilter = ref(props.filters.payment ?? 'all');
 
 const sortKey = ref(props.filters.sort ?? null);
 const sortDir = ref(props.filters.direction ?? 'asc');
@@ -353,7 +353,6 @@ const { filtering, apply } = useFilters({
         status: statusFilter.value !== 'all' ? statusFilter.value : undefined,
         document: docFilter.value !== 'all' ? docFilter.value : undefined,
         evaluation: evalFilter.value !== 'all' ? evalFilter.value : undefined,
-        payment: payFilter.value !== 'all' ? payFilter.value : undefined,
         not_checked_in: onlyNotCheckedInToday.value ? 1 : undefined,
         sort: sortKey.value ?? undefined,
         direction: sortKey.value ? sortDir.value : undefined,
@@ -370,7 +369,7 @@ const { filtering, apply } = useFilters({
  */
 const applyNow = () => apply({ immediate: true });
 
-watch([statusFilter, docFilter, evalFilter, payFilter, onlyNotCheckedInToday], applyNow);
+watch([statusFilter, docFilter, evalFilter, onlyNotCheckedInToday], applyNow);
 
 // The training day that is happening right now, if any. The "not checked in
 // today" view has nothing to say on a day the training is not running.
@@ -426,6 +425,8 @@ const correctingRow = computed(
  * for pressing it cannot disagree.
  */
 const statusCounts = computed(() => props.counts.status ?? {});
+// Everyone on the run, whatever is filtered: `registrations.total` is only the matches.
+const rosterTotal = computed(() => statusCounts.value.all ?? 0);
 
 const notCheckedInCount = computed(() => props.counts.not_checked_in_today ?? 0);
 
@@ -435,22 +436,33 @@ const notCheckedInCount = computed(() => props.counts.not_checked_in_today ?? 0)
  *
  * Each carries its own label rather than printing the enum value: the stored
  * string is `pending`, but nothing the office reads should be lowercase machine
- * vocabulary, and the badge in the row beside it already says Pending Approval.
+ * vocabulary, and the badge in the row beside it already says Pending.
  * The two now agree.
  */
 const statusChips = [
-    { value: 'pending', label: 'Pending Approval' },
-    { value: 'approved', label: 'Approved' },
-    { value: 'completed', label: 'Completed' },
-    { value: 'cancelled', label: 'Cancelled' },
+    // OTRS's one row of statuses. On a paid training the fee is the status —
+    // RosterFilter::standing() decides it, for the counts and the rows alike.
+    { value: 'pending', label: 'Pending' },
+    ...(props.training.payment_required
+        ? [
+              { value: 'for-verification', label: 'For Verification' },
+              { value: 'paid', label: 'Paid' },
+              { value: 'promissory', label: 'Promissory Note' },
+              // CSC employees, whose fee is waived. Most runs have none.
+              ...(props.counts.status?.approved ? [{ value: 'approved', label: 'Approved' }] : []),
+          ]
+        : [{ value: 'not-required', label: 'Free' }]),
     { value: 'waitlisted', label: 'Waitlisted' },
+    { value: 'rejected', label: 'Rejected' },
+    { value: 'cancelled', label: 'Cancelled' },
+    { value: 'completed', label: 'Completed' },
 ];
 
 /*
  * Where a participant stands on the evaluations they owe.
  *
  * The Evaluations tab needed its own vocabulary. It had been showing the
- * registration status chips, which is how it came to offer "Pending Approval"
+ * registration status chips, which is how it came to offer the pending chip
  * on a list headed Evaluation Responses — a phrase that reads as an evaluation
  * awaiting a verdict, when it actually meant the person's *registration* had
  * not been approved yet. Nothing in this app approves an evaluation; a form is
@@ -484,21 +496,6 @@ const evaluationChips = [
 ];
 
 const evaluationCounts = computed(() => props.counts.evaluation ?? {});
-
-/*
- * Where each participant stands on the fee, in the words the Field Office used
- * in OTRS. Unpaid leads because it is the follow-up list — OTRS kept it on its
- * own "unpaid participants" page. Which bucket a row is in is decided by
- * RosterFilter::paymentState(), so the count and the rows cannot disagree.
- */
-const paymentChips = [
-    { value: 'unpaid', label: 'Unpaid' },
-    { value: 'for-verification', label: 'For Verification' },
-    { value: 'paid', label: 'Paid' },
-    { value: 'promissory', label: 'Promissory Note' },
-];
-
-const paymentCounts = computed(() => props.counts.payment ?? {});
 
 /** A chip list with "All" in front and each chip carrying its count. */
 const counted = (chips, counts) =>
@@ -552,8 +549,7 @@ const hasActiveFilters = computed(
         statusFilter.value !== 'all' ||
         onlyNotCheckedInToday.value ||
         docFilter.value !== 'all' ||
-        evalFilter.value !== 'all' ||
-        payFilter.value !== 'all'
+        evalFilter.value !== 'all'
 );
 
 const clearFilters = () => {
@@ -562,10 +558,9 @@ const clearFilters = () => {
     onlyNotCheckedInToday.value = false;
     docFilter.value = 'all';
     evalFilter.value = 'all';
-    payFilter.value = 'all';
 
-    // Five watched refs, one visit: the watchers each queue an apply and
-    // useFilters clears the pending timer on every call, so the five collapse
+    // Several watched refs, one visit: the watchers each queue an apply and
+    // useFilters clears the pending timer on every call, so they collapse
     // into the single request the last one schedules.
     applyNow();
 };
@@ -608,7 +603,7 @@ const tabs = computed(() => {
             key: 'participants',
             label: 'Participants',
             icon: 'users',
-            count: props.registrations.total,
+            count: rosterTotal.value,
         },
         {
             key: 'attendance',
@@ -684,7 +679,6 @@ watch(tab, (value) => {
 
     if (value !== 'participants') {
         docFilter.value = 'all';
-        payFilter.value = 'all';
         selected.value = new Set();
     }
 
@@ -808,6 +802,12 @@ const selectedRows = computed(() => rows.value.filter((r) => selected.value.has(
 const selectedPending = computed(() =>
     props.can.manage_roster ? selectedRows.value.filter((r) => r.status === 'pending').length : 0
 );
+// Unpaid slots are approved by settling the fee, so they are not offered here.
+const selectedApprovable = computed(() =>
+    props.can.manage_roster
+        ? selectedRows.value.filter((r) => r.status === 'pending' && r.payment.settled).length
+        : 0
+);
 const selectedApproved = computed(() =>
     props.can.manage_roster ? selectedRows.value.filter((r) => r.status === 'approved').length : 0
 );
@@ -930,12 +930,13 @@ const primeHrm = computed(() => {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-const startPayment = (registration) => {
+const startPayment = (registration, method = 'cash') => {
     paymentForm.reset();
     paymentForm.clearErrors();
     // Pre-filled with the run's fee and today's date — the overwhelmingly
     // common case is the exact amount, handed over now.
     paymentForm.amount = props.training.payment_amount ?? '';
+    paymentForm.payment_method = method;
     paymentForm.payment_date = today();
     paymentForm.or_date = today();
     paying.value = registration;
@@ -1003,6 +1004,78 @@ const canOverridePayment = (registration) =>
     ['approved', 'completed', 'pending'].includes(registration.status) &&
     ['paid', 'promissory'].includes(registration.payment.state);
 
+/*
+ * One status per person on a paid training, as in OTRS. While a place is held
+ * the fee is the status — settling it approves. The server picks the badge
+ * (RosterFilter::badge), so every tab and screen shows the same one.
+ */
+const isOffTheRun = (registration) => ['cancelled', 'rejected', 'waitlisted'].includes(registration.status);
+const hasFeeStatus = (registration) =>
+    shows.value.payment && !isOffTheRun(registration) && registration.payment.state !== 'not-required';
+// The fee's line: its receipt and history. Nothing to say for someone who owes nothing.
+const showsFee = (registration) => shows.value.payment && registration.payment.state !== 'not-required';
+const showsWaiver = (registration) => shows.value.payment && registration.fee_waived && !isOffTheRun(registration);
+
+/*
+ * The statuses this viewer may move a row to, each opening the form that
+ * already does it. Nothing is decided here: every one posts to its own
+ * endpoint, with that endpoint's rules.
+ */
+const finishedToo = (registration) =>
+    registration.status === 'completed' && registration.badge.status !== 'completed';
+
+const updating = ref(null);
+
+const statusOptions = (registration) => {
+    if (!hasFeeStatus(registration)) return [];
+
+    const { state, pending } = registration.payment;
+    const options = [];
+
+    if (props.can.record_payment && state === 'for-verification' && pending) {
+        options.push(
+            pending.is_promissory
+                ? { label: 'Promissory Note', hint: 'Accept the note they sent. The slot is confirmed.', icon: 'check', run: startMarkPaid }
+                : { label: 'Paid', hint: 'The proof is correct. Enter the OR number and date.', icon: 'check', run: startMarkPaid },
+            { label: 'Return to participant', hint: 'The proof has a problem. They can correct it and send it again.', icon: 'refresh', run: returnPayment }
+        );
+    }
+
+    if (canRecordPayment(registration)) {
+        options.push({ label: 'Paid', hint: 'They paid at the office. Enter the OR number and date.', icon: 'check', run: (row) => startPayment(row) });
+
+        if (state === 'unpaid' && props.training.accepts_promissory) {
+            options.push({ label: 'Promissory Note', hint: 'They will pay later. The slot is confirmed.', icon: 'clock', run: (row) => startPayment(row, 'promissory') });
+        }
+    }
+
+    if (canOverridePayment(registration)) {
+        if (state === 'paid' && props.training.accepts_promissory) {
+            options.push({ label: 'Promissory Note', hint: 'Marked Paid by mistake. The old OR is kept as voided.', icon: 'clock', run: (row) => startOverride(row, 'promissory') });
+        }
+
+        options.push({ label: 'Pending', hint: 'Marked by mistake. The old entry is kept as voided.', icon: 'refresh', run: (row) => startOverride(row, 'unpaid') });
+    }
+
+    if (isCancellable(registration)) {
+        if (registration.status === 'pending') {
+            options.push({ label: 'Rejected', hint: 'Not qualified for this training. Give a reason. The slot is freed.', icon: 'close', danger: true, run: (row) => decide(row, 'rejected') });
+        }
+
+        options.push({ label: 'Cancelled', hint: 'They are no longer attending. The slot is freed.', icon: 'close', danger: true, run: cancelRegistration });
+    }
+
+    return options;
+};
+
+// Close this dialog before opening the next, so focus lands in the new one.
+const chooseStatus = async (option) => {
+    const registration = updating.value;
+    updating.value = null;
+    await nextTick();
+    option.run(registration);
+};
+
 const overriding = ref(null);
 const overrideForm = useForm({ status: '', reason: '' });
 
@@ -1010,14 +1083,14 @@ const overrideOptions = computed(() => [
     ...(overriding.value?.payment.state === 'paid' && props.training.accepts_promissory
         ? [{ value: 'promissory', label: 'Promissory Note' }]
         : []),
-    { value: 'unpaid', label: 'Unpaid' },
+    { value: 'unpaid', label: 'Pending' },
 ]);
 
-const startOverride = (registration) => {
+const startOverride = (registration, to) => {
     overrideForm.reset();
     overrideForm.clearErrors();
     overriding.value = registration;
-    if (overrideOptions.value.length === 1) overrideForm.status = 'unpaid';
+    overrideForm.status = to;
 };
 
 const submitOverride = () =>
@@ -1370,11 +1443,11 @@ const printedAt = new Date().toLocaleString();
                 v-if="tab !== 'offices' && !(tab === 'evaluations' && !training.collects_evaluations)"
                 :title="rosterCardTitle"
                 :subtitle="rosterCardSubtitle"
-                :padded="registrations.total > 0"
+                :padded="rosterTotal > 0"
                 class="print:hidden"
             >
                 <AppEmptyState
-                    v-if="!registrations.total"
+                    v-if="!rosterTotal"
                     title="No one has registered yet"
                     description="Registrations will appear here as participants sign up."
                     icon="users"
@@ -1393,7 +1466,7 @@ const printedAt = new Date().toLocaleString();
                         v-model="query"
                         label=""
                         type="search"
-                        :placeholder="`Find ${registrations.total} participant(s) by name, email or agency…`"
+                        :placeholder="`Find ${rosterTotal} participant(s) by name, email or agency…`"
                         aria-label="Find participants"
                         class="lg:max-w-xl"
                     />
@@ -1406,13 +1479,13 @@ const printedAt = new Date().toLocaleString();
                     -->
                     <div class="grid gap-x-4 gap-y-2 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-y-3 sm:[&>span]:pt-1.5">
                         <template v-if="tab !== 'evaluations'">
-                            <span class="text-sm font-medium text-csc-ink-subtle">Registration</span>
+                            <span class="text-sm font-medium text-csc-ink-subtle">Status</span>
                             <div class="flex flex-wrap gap-2">
                                 <AppFilterChips
                                     v-model="statusFilter"
                                     :options="counted(statusChips, statusCounts)"
                                     size="sm"
-                                    aria-label="Filter by registration status"
+                                    aria-label="Filter by status"
                                 />
                                 <button
                                     v-if="tab === 'attendance' && todayDay !== null"
@@ -1472,21 +1545,6 @@ const printedAt = new Date().toLocaleString();
                             />
                         </template>
 
-                        <!--
-                            The fee, on a paid training. Unpaid is the Field
-                            Office's follow-up list and For Verification is the
-                            work waiting on it, which is why those two lead.
-                        -->
-                        <template v-if="shows.payment">
-                            <span class="text-sm font-medium text-csc-ink-subtle">Payment</span>
-                            <AppFilterChips
-                                v-model="payFilter"
-                                :options="counted(paymentChips, paymentCounts)"
-                                size="sm"
-                                aria-label="Filter by payment"
-                            />
-                        </template>
-
                     </div>
                 </div>
 
@@ -1534,13 +1592,13 @@ const printedAt = new Date().toLocaleString();
 
                     <div class="ml-auto flex flex-wrap gap-2">
                         <AppButton
-                            v-if="selectedPending"
+                            v-if="selectedApprovable"
                             size="sm"
                             variant="ghost"
                             :loading="applying"
                             @click="applyBulk('approved')"
                         >
-                            Approve {{ selectedPending }}
+                            Approve {{ selectedApprovable }}
                         </AppButton>
                         <AppButton
                             v-if="selectedPending"
@@ -1664,9 +1722,6 @@ const printedAt = new Date().toLocaleString();
                                         </button>
                                     </template>
                                 </th>
-                                <th v-if="shows.payment" scope="col" class="py-3 font-semibold text-csc-ink-muted">
-                                    Payment
-                                </th>
                                 <th v-if="shows.attendance" scope="col" class="py-3 font-semibold text-csc-ink-muted">
                                     Attendance
                                     <span
@@ -1748,7 +1803,23 @@ const printedAt = new Date().toLocaleString();
                                     </p>
                                 </td>
                                 <td>
-                                    <AppBadge :status="registration.status" />
+                                    <div class="flex flex-wrap gap-1">
+                                        <AppBadge v-bind="registration.badge" />
+                                        <AppBadge v-if="finishedToo(registration)" status="completed" />
+                                    </div>
+                                    <p v-if="showsWaiver(registration)" class="mt-1.5 text-xs text-csc-ink-muted">
+                                        CSC employee, no fee to pay
+                                    </p>
+                                    <RosterPayment
+                                        v-if="showsFee(registration)"
+                                        class="mt-1.5"
+                                        :registration="registration"
+                                        layout="row"
+                                        :can-act="can.record_payment"
+                                        :can-update="statusOptions(registration).length > 0"
+                                        @update="updating = $event"
+                                        @history="openHistory"
+                                    />
                                     <p
                                         v-if="registration.certificate_number"
                                         class="mt-1 font-mono text-2xs text-csc-ink-subtle"
@@ -1770,20 +1841,6 @@ const printedAt = new Date().toLocaleString();
                                         />
                                     </div>
                                 </td>
-                                <td v-if="shows.payment" class="w-58">
-                                    <RosterPayment
-                                        :registration="registration"
-                                        layout="row"
-                                        :can-act="can.record_payment"
-                                        :can-record="canRecordPayment(registration)"
-                                        :can-override="canOverridePayment(registration)"
-                                        @mark-paid="startMarkPaid"
-                                        @return="returnPayment"
-                                        @record="startPayment"
-                                        @override="startOverride"
-                                        @history="openHistory"
-                                    />
-                                </td>
                                 <td v-if="shows.attendance" class="w-80">
                                     <RosterAttendance
                                         :registration="registration"
@@ -1804,7 +1861,7 @@ const printedAt = new Date().toLocaleString();
                                         :registration="registration"
                                         layout="row"
                                         :can-manage="can.manage_roster"
-                                        :cancellable="isCancellable(registration)"
+                                        :cancellable="isCancellable(registration) && !hasFeeStatus(registration)"
                                         @decide="decide"
                                         @complete="markComplete"
                                         @issue="releaseCertificate"
@@ -1870,8 +1927,14 @@ const printedAt = new Date().toLocaleString();
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-start justify-between gap-2">
                                     <p class="text-sm font-semibold text-csc-ink">{{ registration.name }}</p>
-                                    <AppBadge :status="registration.status" />
+                                    <div class="flex flex-wrap justify-end gap-1">
+                                        <AppBadge v-bind="registration.badge" />
+                                        <AppBadge v-if="finishedToo(registration)" status="completed" />
+                                    </div>
                                 </div>
+                                <p v-if="showsWaiver(registration)" class="mt-0.5 text-xs text-csc-ink-muted">
+                                    CSC employee, no fee to pay
+                                </p>
                                 <p class="mt-0.5 text-xs text-csc-ink-subtle">{{ registration.email }}</p>
                                 <p class="mt-1 text-xs text-csc-ink-muted">
                                     {{ registration.organization ?? '—' }}
@@ -1907,20 +1970,13 @@ const printedAt = new Date().toLocaleString();
                             </div>
                         </div>
 
-                        <div v-if="shows.payment" class="mt-3 border-t border-csc-line pt-3">
-                            <p class="mb-1.5 text-xs font-medium text-csc-ink-subtle">
-                                Payment
-                            </p>
+                        <div v-if="showsFee(registration)" class="mt-3 border-t border-csc-line pt-3">
                             <RosterPayment
                                 :registration="registration"
                                 layout="card"
                                 :can-act="can.record_payment"
-                                :can-record="canRecordPayment(registration)"
-                                :can-override="canOverridePayment(registration)"
-                                @mark-paid="startMarkPaid"
-                                @return="returnPayment"
-                                @record="startPayment"
-                                @override="startOverride"
+                                :can-update="statusOptions(registration).length > 0"
+                                @update="updating = $event"
                                 @history="openHistory"
                             />
                         </div>
@@ -1946,7 +2002,7 @@ const printedAt = new Date().toLocaleString();
                                 :registration="registration"
                                 layout="card"
                                 :can-manage="can.manage_roster"
-                                :cancellable="isCancellable(registration)"
+                                :cancellable="isCancellable(registration) && !hasFeeStatus(registration)"
                                 @decide="decide"
                                 @complete="markComplete"
                                 @issue="releaseCertificate"
@@ -2095,7 +2151,11 @@ const printedAt = new Date().toLocaleString();
                                 <!-- Where the office's own work is: a decision
                                      nobody has taken, and the places it gave
                                      back. -->
-                                <th scope="col" class="py-2 pr-4 text-right font-semibold text-csc-ink-muted">
+                                <th
+                                    v-if="!training.payment_required"
+                                    scope="col"
+                                    class="py-2 pr-4 text-right font-semibold text-csc-ink-muted"
+                                >
                                     Pending
                                 </th>
                                 <th scope="col" class="py-2 pr-4 text-right font-semibold text-csc-ink-muted">
@@ -2126,7 +2186,7 @@ const printedAt = new Date().toLocaleString();
                                          also means a pending request. This column
                                          has only ever been about money. -->
                                     <th scope="col" class="py-2 text-right font-semibold text-csc-ink-muted">
-                                        Fee Unpaid
+                                        Pending
                                     </th>
                                 </template>
                             </tr>
@@ -2136,6 +2196,7 @@ const printedAt = new Date().toLocaleString();
                                 <td class="py-2.5 pr-4 text-csc-ink-muted">{{ office.label }}</td>
                                 <td class="py-2.5 pr-4 text-right font-medium text-csc-ink">{{ office.count }}</td>
                                 <td
+                                    v-if="!training.payment_required"
                                     class="py-2.5 pr-4 text-right font-medium"
                                     :class="office.pending ? 'text-warning' : 'text-csc-ink-subtle'"
                                 >
@@ -2599,6 +2660,37 @@ const printedAt = new Date().toLocaleString();
                     </AppButton>
                 </div>
             </form>
+        </AppModal>
+
+        <!-- OTRS's Update window: one place to choose what the status becomes. -->
+        <AppModal
+            :open="updating !== null"
+            title="Update status"
+            :subtitle="updating ? `${updating.name} is now ${updating.payment.state_label}.` : ''"
+            @close="updating = null"
+        >
+            <ul v-if="updating" class="space-y-2">
+                <li v-for="option in statusOptions(updating)" :key="option.label">
+                    <button
+                        type="button"
+                        class="flex w-full items-start gap-3 rounded-lg border border-csc-line bg-white px-4 py-3 text-left transition-colors duration-150 hover:border-csc-blue hover:bg-csc-blue-tint/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+                        @click="chooseStatus(option)"
+                    >
+                        <AppIcon
+                            :name="option.icon"
+                            size="sm"
+                            class="mt-0.5 shrink-0"
+                            :class="option.danger ? 'text-danger' : 'text-csc-blue'"
+                        />
+                        <span>
+                            <span class="block text-sm font-semibold" :class="option.danger ? 'text-danger' : 'text-csc-ink'">
+                                {{ option.label }}
+                            </span>
+                            <span class="block text-xs text-csc-ink-subtle">{{ option.hint }}</span>
+                        </span>
+                    </button>
+                </li>
+            </ul>
         </AppModal>
 
         <!-- One participant's payment history, oldest first. -->

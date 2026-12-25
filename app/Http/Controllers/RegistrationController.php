@@ -241,7 +241,7 @@ class RegistrationController extends Controller
          * were sent to do.
          */
         if ($training->payment_required && $registration->fee_waived) {
-            return back()->with('success', "You are registered for {$training->title}. There is no fee for CSC employees; HRD will confirm your slot.");
+            return back()->with('success', "You are registered for {$training->title}. There is no fee for CSC employees.");
         }
 
         if (! $training->payment_required) {

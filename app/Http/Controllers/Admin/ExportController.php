@@ -17,6 +17,7 @@ use App\Support\ParticipantFilter;
 use App\Support\PillarReport;
 use App\Support\ReportScope;
 use App\Support\RescheduleService;
+use App\Support\RosterFilter;
 use App\Support\SupervisoryMonitoring;
 use App\Support\TrainingBreakdown;
 use Illuminate\Http\Request;
@@ -116,7 +117,7 @@ class ExportController extends Controller
     {
         $this->recordDownload($request, 'a training roster', $request->query());
 
-        $query = Registration::with(['user.profile.fieldOffice', 'attendances', 'certificate'])
+        $query = Registration::with(['user.profile.fieldOffice', 'attendances', 'certificate', 'training', 'payments'])
             ->where('training_id', $training->getKey());
 
         $query = $this->scoped($request, $query);
@@ -140,7 +141,7 @@ class ExportController extends Controller
                     $registration->user->profile?->organization_name,
                     $registration->user->profile?->position_title,
                     $registration->user->profile?->fieldOffice?->name,
-                    $registration->status->label(),
+                    RosterFilter::standingLabel($registration),
                     $registration->registered_at,
                     $registration->user->profile?->food_restrictions_details,
                     ...array_map(
@@ -212,7 +213,7 @@ class ExportController extends Controller
                     'paid' => 'Paid',
                     'promissory' => 'Promissory note (unpaid)',
                     'free' => 'No fee',
-                    default => 'Unpaid',
+                    default => 'Pending',
                 },
                 $row['payment_method'],
                 $row['amount'],

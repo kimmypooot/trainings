@@ -88,7 +88,7 @@ class HelpController extends Controller
         return [
             [
                 'status' => 'pending',
-                'means' => 'You have reserved a slot and CSC has not decided yet. Nothing is required from you unless the training has a fee.',
+                'means' => 'Your slot is held for you. It is confirmed once your training fee is paid, or your promissory note is accepted.',
             ],
             [
                 'status' => 'approved',

@@ -55,15 +55,17 @@ class RosterFilter
     public static function fromRequest(Request $request): array
     {
         $sort = $request->string('sort')->toString();
+        $status = $request->string('status')->toString();
 
         return [
             'search' => $request->string('search')->toString(),
-            'status' => $request->string('status')->toString() ?: 'all',
+            // An unknown status is ignored rather than emptying the roster.
+            'status' => in_array($status, [
+                ...array_column(RegistrationStatus::cases(), 'value'),
+                ...array_keys(self::PAYMENT_STATES),
+            ], true) ? $status : 'all',
             'document' => $request->string('document')->toString() ?: 'all',
             'evaluation' => $request->string('evaluation')->toString() ?: 'all',
-            'payment' => array_key_exists($request->string('payment')->toString(), self::PAYMENT_STATES)
-                ? $request->string('payment')->toString()
-                : 'all',
             'not_checked_in' => $request->boolean('not_checked_in'),
             // An unknown sort key is dropped rather than passed through: it
             // arrives from a query string, and `usort` on a column that does
@@ -90,7 +92,10 @@ class RosterFilter
                 return false;
             }
 
-            if ($filters['status'] !== 'all' && $registration->status->value !== $filters['status']) {
+            if ($filters['status'] !== 'all'
+                && self::standing($registration) !== $filters['status']
+                // Finishing the course is said beside the fee, not instead of it.
+                && ! ($filters['status'] === 'completed' && $registration->status === RegistrationStatus::Completed)) {
                 return false;
             }
 
@@ -105,11 +110,6 @@ class RosterFilter
 
             if ($filters['evaluation'] !== 'all'
                 && self::evaluationState($registration) !== $filters['evaluation']) {
-                return false;
-            }
-
-            if (($filters['payment'] ?? 'all') !== 'all'
-                && self::paymentState($registration) !== $filters['payment']) {
                 return false;
             }
 
@@ -180,12 +180,73 @@ class RosterFilter
      * @var array<string, string>
      */
     public const PAYMENT_STATES = [
-        'unpaid' => 'Unpaid',
+        // OTRS's word: registered, nothing paid yet.
+        'unpaid' => 'Pending',
         'for-verification' => 'For Verification',
         'paid' => 'Paid',
         'promissory' => 'Promissory Note',
-        'not-required' => 'No Fee Due',
+        'not-required' => 'Free',
     ];
+
+    /**
+     * The one status a participant has, decided the way OTRS decided it: off
+     * the run says so whatever was paid, otherwise the fee is the status. Free
+     * is only ever a free training; a CSC employee, whose fee is waived on a
+     * paid one, reads as their registration does.
+     */
+    public static function standing(Registration $registration): string
+    {
+        if (self::isOffTheRun($registration)
+            || ($registration->status === RegistrationStatus::Pending && ! $registration->feeApplies())) {
+            return $registration->status->value;
+        }
+
+        if (! $registration->training->payment_required) {
+            return 'not-required';
+        }
+
+        $state = self::paymentState($registration);
+
+        return match ($state) {
+            'unpaid' => 'pending',
+            'not-required' => $registration->status->value,
+            default => $state,
+        };
+    }
+
+    /**
+     * The badge for that status, the same on every screen that shows one.
+     *
+     * @return array{status: string, label: string}
+     */
+    public static function badge(Registration $registration): array
+    {
+        $standing = self::standing($registration);
+
+        return [
+            'status' => isset(self::PAYMENT_STATES[$standing])
+                ? 'payment_'.str_replace('-', '_', $standing)
+                : $standing,
+            'label' => self::PAYMENT_STATES[$standing] ?? RegistrationStatus::from($standing)->label(),
+        ];
+    }
+
+    /** The status in words, for the exported roster: a finished course says Completed. */
+    public static function standingLabel(Registration $registration): string
+    {
+        $standing = $registration->status === RegistrationStatus::Completed ? 'completed' : self::standing($registration);
+
+        return self::PAYMENT_STATES[$standing] ?? RegistrationStatus::from($standing)->label();
+    }
+
+    public static function isOffTheRun(Registration $registration): bool
+    {
+        return in_array($registration->status, [
+            RegistrationStatus::Cancelled,
+            RegistrationStatus::Rejected,
+            RegistrationStatus::Waitlisted,
+        ], true);
+    }
 
     public static function paymentState(Registration $registration): string
     {
@@ -236,7 +297,7 @@ class RosterFilter
             'name' => (string) $registration->user->name,
             'organization' => (string) $registration->user->profile?->organization_name,
             'field_office' => (string) $registration->user->profile?->fieldOffice?->name,
-            'status' => $registration->status->value,
+            'status' => self::standing($registration),
             'supervisory_document.status_label' => (string) $registration->supervisory_document_status?->label(),
             'evaluation.submitted' => (string) SmeEvaluationService::progressFor($registration)['submitted'],
             /*

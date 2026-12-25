@@ -119,8 +119,9 @@ class RosterPaginationTest extends TestCase
             ->where('registrations.data.0.name', 'CANCELLED PERSON')
         );
 
-        // The negative half: the filter has to exclude, not merely include.
-        $this->roster(['status' => 'approved'])->assertInertia(fn (AssertableInertia $page) => $page
+        // The negative half: the filter has to exclude, not merely include. This
+        // training has no fee, so holding a place on it reads as Free.
+        $this->roster(['status' => 'not-required'])->assertInertia(fn (AssertableInertia $page) => $page
             ->has('registrations.data', 1)
             ->where('registrations.data.0.name', 'APPROVED PERSON')
         );
