@@ -99,6 +99,34 @@ class ScanLinkTest extends TestCase
         );
     }
 
+    /** Every phone at a venue shares its Wi-Fi's one address, so the doors must not share one allowance. */
+    public function test_a_busy_door_does_not_lock_out_a_new_phone_on_the_same_network(): void
+    {
+        [$link] = $this->scenario();
+        [$otherDoor] = $this->scenario();
+
+        for ($i = 0; $i < 40; $i++) {
+            $this->postJson("/station/{$link->token}/sync", ['scans' => []]);
+        }
+
+        $grant = $this->grantFor($link);
+        $this->getJson("/station/{$link->token}/roster", ['X-Scan-Grant' => $grant])->assertOk();
+        $this->grantFor($otherDoor);
+    }
+
+    public function test_guessing_the_code_is_stopped_even_when_the_last_guess_is_right(): void
+    {
+        [$link] = $this->scenario();
+        [$otherDoor] = $this->scenario();
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson("/station/{$link->token}/unlock", ['code' => '000000'])->assertStatus(422);
+        }
+
+        $this->postJson("/station/{$link->token}/unlock", ['code' => ScanLinkFactory::CODE])->assertStatus(429);
+        $this->grantFor($otherDoor);
+    }
+
     public function test_a_wrong_code_is_refused(): void
     {
         [$link] = $this->scenario();
@@ -271,6 +299,29 @@ class ScanLinkTest extends TestCase
         // Attributed to the staff member who put a station on that door.
         $this->assertSame($link->issued_by, $attendance->recorded_by);
         $this->assertSame($training->id, $registration->fresh()->training_id);
+    }
+
+    /**
+     * The form a real device sends: `toISOString()` is always UTC, and before
+     * 8am in Manila that is still yesterday's date.
+     */
+    public function test_a_utc_timestamp_is_recorded_in_office_time(): void
+    {
+        $this->travelTo(CarbonImmutable::today()->setTime(9, 0));
+
+        [$link, , $registration] = $this->scenario();
+
+        $this->postJson("/station/{$link->token}/sync", [
+            'scans' => [[
+                'client_id' => 'utc',
+                'registration_id' => $registration->id,
+                'scanned_at' => CarbonImmutable::today()->setTime(7, 30)->utc()->toIso8601ZuluString(),
+            ]],
+        ], ['X-Scan-Grant' => $this->grantFor($link)])
+            ->assertOk()
+            ->assertJsonPath('results.0.status', 'synced')
+            ->assertJsonPath('results.0.time_in', '07:30:00')
+            ->assertJsonPath('results.0.attendance_status', 'present');
     }
 
     public function test_a_repeated_scan_is_reported_as_a_duplicate_and_writes_once(): void

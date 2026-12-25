@@ -108,6 +108,20 @@ class AppServiceProvider extends ServiceProvider
          * other.
          */
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(20)->by($request->ip()));
+
+        /*
+         * The public scanning station, per link and per action.
+         *
+         * A plain `throttle:10,1` keys a guest by address alone, across every
+         * route that uses one. A venue's phones all share its Wi-Fi's address,
+         * so a busy door's syncs used up the unlock allowance and a new phone
+         * was refused with the right code. The address stays in the key, and
+         * the web group's own limit still caps everything one address sends.
+         */
+        foreach (['show' => 60, 'unlock' => 10, 'roster' => 30, 'sync' => 120] as $action => $perMinute) {
+            RateLimiter::for("station-{$action}", fn (Request $request) => Limit::perMinute($perMinute)
+                ->by($request->route('token').'|'.$request->ip()));
+        }
     }
 
     /**

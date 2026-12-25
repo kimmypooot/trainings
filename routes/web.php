@@ -186,19 +186,19 @@ Route::get('/verify-certificate.php', [LegacyCertificateController::class, 'show
  */
 Route::prefix('station')->name('station.')->group(function () {
     Route::get('/{token}', [ScanLinkController::class, 'show'])
-        ->middleware('throttle:60,1')
+        ->middleware('throttle:station-show')
         ->name('show');
 
     Route::post('/{token}/unlock', [ScanLinkController::class, 'unlock'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:station-unlock')
         ->name('unlock');
 
     Route::get('/{token}/roster', [ScanLinkController::class, 'roster'])
-        ->middleware('throttle:30,1')
+        ->middleware('throttle:station-roster')
         ->name('roster');
 
     Route::post('/{token}/sync', [ScanLinkController::class, 'sync'])
-        ->middleware('throttle:120,1')
+        ->middleware('throttle:station-sync')
         ->name('sync');
 });
 

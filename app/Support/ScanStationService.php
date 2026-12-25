@@ -402,7 +402,8 @@ class ScanStationService
             ];
         }
 
-        $at = CarbonImmutable::parse($scan['scanned_at']);
+        // Devices send UTC; days and arrival times are kept in office time.
+        $at = CarbonImmutable::parse($scan['scanned_at'])->setTimezone(config('app.timezone'));
 
         // A device whose clock has run ahead would otherwise record attendance
         // for a day that has not happened. Trust the server's clock instead of
