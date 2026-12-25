@@ -19,6 +19,8 @@ const props = defineProps({
     // What IMIS already holds about a CSC employee, keyed by form field.
     prefill: { type: Object, default: () => ({}) },
     registration_complete: { type: Boolean, default: false },
+    // Set when the submitted name and birthdate already have an account.
+    duplicate_account: { type: Object, default: null },
 });
 
 // Staff arrive here by switching to the participant view, and can go back.
@@ -429,10 +431,32 @@ const submit = () => {
     // over the "Registration Successful" modal that replaces this page.
     previewOpen.value = false;
 
-    form.post('/profile/complete', {
-        onSuccess: clearDraft,
+    send();
+};
+
+const duplicateDismissed = ref(false);
+const leaving = ref(false);
+
+const send = (notDuplicate = false) => {
+    form.transform((data) => ({ ...data, not_duplicate: notDuplicate })).post('/profile/complete', {
+        onSuccess: () => {
+            duplicateDismissed.value = false;
+            // Nothing was saved when the notice comes back, so keep the draft.
+            if (!props.duplicate_account) clearDraft();
+        },
+        onError: () => {
+            duplicateDismissed.value = true;
+        },
     });
 };
+
+const leaveFor = (url, options = {}) => {
+    leaving.value = true;
+    router.post(url, {}, { ...options, onFinish: () => (leaving.value = false) });
+};
+
+const resetExisting = () => leaveFor('/profile/complete/reset-existing');
+const signInInstead = () => leaveFor('/logout', { onSuccess: () => router.visit('/login') });
 
 // The gate form is long; a stale tab refresh should not cost 27 typed fields.
 // The draft is saved to this device and only written here — Edit.vue never
@@ -1036,6 +1060,49 @@ onMounted(() => {
                     <AppButton variant="ghost" @click="previewOpen = false">Back to form</AppButton>
                     <AppButton :loading="form.processing" icon="check" @click="submit">
                         {{ form.processing ? 'Submitting…' : 'Submit Registration' }}
+                    </AppButton>
+                </div>
+            </template>
+        </AppModal>
+
+        <AppModal
+            :open="Boolean(props.duplicate_account) && !duplicateDismissed"
+            title="You may already have an account"
+            @close="duplicateDismissed = true"
+        >
+            <template v-if="props.duplicate_account">
+                <p class="text-sm leading-relaxed text-csc-ink">
+                    An account with the same name and birthdate is already registered under
+                    <strong class="break-all">{{ props.duplicate_account.email }}</strong>. Please use that account so your
+                    trainings and certificates stay together.
+                </p>
+                <p class="mt-3 text-sm leading-relaxed text-csc-ink-muted">
+                    <template v-if="props.duplicate_account.can_reset">
+                        Forgot your password? We can send a reset link to that email address.
+                    </template>
+                    <template v-else>That account has no password. Sign in the way you did before, such as with Google.</template>
+                </p>
+                <p v-if="page.props.errors?.duplicate_account" role="alert" class="mt-3 text-sm font-medium text-danger">
+                    {{ page.props.errors.duplicate_account }}
+                </p>
+            </template>
+
+            <template #footer>
+                <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
+                    <AppButton variant="ghost" :loading="form.processing" :disabled="leaving" @click="send(true)">
+                        This isn't me, continue
+                    </AppButton>
+                    <AppButton variant="ghost" :disabled="leaving || form.processing" @click="signInInstead">
+                        Sign in instead
+                    </AppButton>
+                    <AppButton
+                        v-if="props.duplicate_account?.can_reset"
+                        icon="key"
+                        :loading="leaving"
+                        :disabled="form.processing"
+                        @click="resetExisting"
+                    >
+                        Reset my password
                     </AppButton>
                 </div>
             </template>

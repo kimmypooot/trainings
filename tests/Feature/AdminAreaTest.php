@@ -541,13 +541,13 @@ class AdminAreaTest extends TestCase
         Training::factory()->create($window(5, 6));
         Training::factory()->create($window(-1, 1));
 
-        // Newest first, so the upcoming run leads.
+        // Nearest first, so the run in session leads.
         $this->actingAs($this->staff())
             ->get('/admin/trainings')
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('trainings.data.0.is_running', false)
-                ->where('trainings.data.0.status_label', 'Published')
-                ->where('trainings.data.1.is_running', true)
+                ->where('trainings.data.0.is_running', true)
+                ->where('trainings.data.1.status_label', 'Published')
+                ->where('trainings.data.1.is_running', false)
                 ->where('summary.running', 1)
             );
     }
@@ -585,6 +585,39 @@ class AdminAreaTest extends TestCase
                     ->where('stats.deactivated', 1)
                 );
         }
+    }
+
+    public function test_participants_directory_flags_accounts_sharing_a_name_and_birthdate(): void
+    {
+        [$mine, $other] = FieldOffice::factory()->count(2)->create();
+
+        foreach ([
+            'a@example.com' => ['JUAN', 'CRUZ', '1990-05-01', $mine],
+            'b@example.com' => ['Juan', 'Cruz', '1990-05-01', $other],
+            'other-birthdate@example.com' => ['JUAN', 'CRUZ', '1991-05-01', $mine],
+            'other-name@example.com' => ['PEDRO', 'CRUZ', '1990-05-01', $mine],
+        ] as $email => [$first, $last, $birthdate, $office]) {
+            $this->participant(['email' => $email])->profile->update([
+                'first_name' => $first,
+                'last_name' => $last,
+                'date_of_birth' => $birthdate,
+                'field_office_id' => $office->id,
+            ]);
+        }
+
+        $flagged = fn (User $staff): array => collect(
+            $this->actingAs($staff)->get('/admin/participants')->assertOk()->inertiaProps('participants.data')
+        )->where('possible_duplicate', true)->pluck('email')->sort()->values()->all();
+
+        $this->assertSame(['a@example.com', 'b@example.com'], $flagged($this->staff()));
+
+        // A field office is not told about a match it cannot see.
+        $fieldOffice = User::factory()->create([
+            'role' => Role::FieldOffice,
+            'field_office_id' => $mine->id,
+            'profile_completed_at' => now(),
+        ]);
+        $this->assertSame([], $flagged($fieldOffice));
     }
 
     public function test_admin_can_correct_a_participant_profile_without_recording_consent(): void
@@ -1037,6 +1070,28 @@ class AdminAreaTest extends TestCase
                 ->where('tabs.1.count', 1)
                 ->where('tabs.2.value', 'published')
                 ->where('tabs.2.count', 2)
+            );
+    }
+
+    public function test_trainings_list_puts_the_nearest_run_first_and_finished_runs_last(): void
+    {
+        foreach (['Long finished' => -8, 'Furthest' => 8, 'Just finished' => -2, 'Nearest' => 2] as $title => $weeks) {
+            $start = now()->addWeeks($weeks);
+            Training::factory()->create([
+                'title' => $title,
+                'starts_at' => $start,
+                'ends_at' => $start->copy()->addHours(6),
+            ]);
+        }
+
+        $this->actingAs($this->staff())
+            ->get('/admin/trainings')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('trainings.data.0.title', 'Nearest')
+                ->where('trainings.data.1.title', 'Furthest')
+                ->where('trainings.data.2.title', 'Just finished')
+                ->where('trainings.data.3.title', 'Long finished')
             );
     }
 }

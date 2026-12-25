@@ -96,6 +96,9 @@ const exceptions = (participant) => [
     ...(participant.is_active ? [] : [{ status: 'cancelled', label: 'Deactivated' }]),
     ...(participant.email_verified ? [] : [{ status: 'pending', label: 'Email unverified' }]),
     ...(participant.profile_complete ? [] : [{ status: 'processing', label: 'Profile incomplete' }]),
+    ...(participant.possible_duplicate
+        ? [{ status: 'pending', label: 'Possible duplicate', title: 'Another account has the same name and birthdate' }]
+        : []),
 ];
 
 const { downloading, start } = useDownload();
@@ -329,7 +332,7 @@ const confirm = () => {
                             :class="participant.is_active ? '' : 'bg-csc-mist'"
                         >
                             <div class="flex min-w-0 gap-3">
-                                <AppAvatar :name="participant.full_name" :src="participant.avatar" />
+                                <AppAvatar :name="participant.full_name || participant.email" :src="participant.avatar" />
                                 <div class="min-w-0">
                                     <Link
                                         :href="participant.url"

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Agency;
 use App\Models\FieldOffice;
+use App\Models\User;
 use App\Support\EmailChangeService;
 use App\Support\ImisProfile;
 use App\Support\PhilippineGeography;
@@ -11,11 +12,16 @@ use App\Support\ProfileOptions;
 use App\Support\ProfileService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ProfileController extends Controller
 {
+    /** Session key: the account the duplicate notice is about. */
+    private const DUPLICATE_ACCOUNT = 'profile.duplicate_account_id';
+
     /**
      * Show the one-time profile form shown after registration.
      */
@@ -37,6 +43,7 @@ class ProfileController extends Controller
             // flash) so the "Registration Successful" modal survives the resend
             // round-trip on the same page.
             'registration_complete' => $user->hasCompletedProfile() && ! $user->hasVerifiedEmail(),
+            'duplicate_account' => $request->session()->get('duplicate_account'),
         ]);
     }
 
@@ -104,7 +111,7 @@ class ProfileController extends Controller
      */
     public function update(Request $request): RedirectResponse
     {
-        $this->save($request);
+        ProfileService::save($request->user(), $this->validated($request), recordConsent: true);
 
         return back()->with('success', 'Your profile has been updated.');
     }
@@ -114,7 +121,21 @@ class ProfileController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $this->save($request);
+        $validated = $this->validated($request);
+        $existing = $request->boolean('not_duplicate')
+            ? null
+            : ProfileService::existingAccount($request->user(), $validated);
+
+        if ($existing) {
+            // The id stays on the server: the page only ever learns the masked
+            // address, and the reset below takes no input to tamper with.
+            $request->session()->put(self::DUPLICATE_ACCOUNT, $existing->getKey());
+
+            return self::duplicateNotice($existing);
+        }
+
+        $request->session()->forget(self::DUPLICATE_ACCOUNT);
+        ProfileService::save($request->user(), $validated, recordConsent: true);
 
         // This is the moment a self-service registration is complete, so this
         // is when the verification email goes out — not at account creation,
@@ -132,9 +153,48 @@ class ProfileController extends Controller
     }
 
     /**
-     * Validate and persist. Shared by the first-time gate and later edits.
+     * Mail a reset link to the account the duplicate notice named, and sign out
+     * of this one so the link and the sign-in page are usable.
      */
-    private function save(Request $request): void
+    public function resetDuplicate(Request $request): RedirectResponse
+    {
+        $existing = User::find($request->session()->get(self::DUPLICATE_ACCOUNT));
+
+        if (! $existing?->hasPassword() || $existing->isImisManaged()) {
+            return redirect()->route('profile.complete');
+        }
+
+        if (Password::broker()->sendResetLink(['email' => $existing->email]) !== Password::RESET_LINK_SENT) {
+            return self::duplicateNotice($existing)->withErrors([
+                'duplicate_account' => 'The reset link could not be sent. Please try again in a minute.',
+            ]);
+        }
+
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login')->with(
+            'status',
+            'A password reset link has been sent to '.ProfileService::maskedEmail($existing->email).'.'
+        );
+    }
+
+    /** Back to the form, with the notice open. */
+    private static function duplicateNotice(User $existing): RedirectResponse
+    {
+        return redirect()->route('profile.complete')->with('duplicate_account', [
+            'email' => ProfileService::maskedEmail($existing->email),
+            'can_reset' => $existing->hasPassword() && ! $existing->isImisManaged(),
+        ]);
+    }
+
+    /**
+     * Shared by the first-time gate and later edits.
+     *
+     * @return array<string, mixed>
+     */
+    private function validated(Request $request): array
     {
         // The field rules live with the service so the HRD editor cannot drift
         // from what the participant's own form enforces. Consent is the one
@@ -149,8 +209,6 @@ class ProfileController extends Controller
         ]);
 
         // Sector and field office follow the picked agency rather than the post.
-        $validated = ProfileService::resolveEmployer($validated);
-
-        ProfileService::save($request->user(), $validated, recordConsent: true);
+        return ProfileService::resolveEmployer($validated);
     }
 }

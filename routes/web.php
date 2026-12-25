@@ -1071,7 +1071,13 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
 // The profile form sits outside the completeness gate, or it would redirect to itself.
 Route::middleware('auth')->group(function () {
     Route::get('/profile/complete', [ProfileController::class, 'create'])->name('profile.complete');
-    Route::post('/profile/complete', [ProfileController::class, 'store'])->name('profile.complete.store');
+    // Limited because the answer can reveal that a name and birthdate have an account.
+    Route::post('/profile/complete', [ProfileController::class, 'store'])
+        ->middleware('throttle:10,1,profile-complete')
+        ->name('profile.complete.store');
+    Route::post('/profile/complete/reset-existing', [ProfileController::class, 'resetDuplicate'])
+        ->middleware('throttle:3,1,profile-reset-existing')
+        ->name('profile.complete.reset-existing');
 
     /*
      * The participant guide, outside the completeness gate for the same reason

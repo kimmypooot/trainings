@@ -160,6 +160,40 @@ class ProfileService
     }
 
     /**
+     * Another active participant account with this name and birthdate.
+     *
+     * Asked before a first profile is saved, because that is the earliest the
+     * system knows who is signing up. The most recently used account wins when
+     * there are several.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    public static function existingAccount(User $user, array $validated): ?User
+    {
+        return User::query()
+            ->trainees()
+            ->whereKeyNot($user->getKey())
+            ->where('is_active', true)
+            ->whereHas('profile', fn ($profile) => $profile
+                ->where('first_name', $validated['first_name'])
+                ->where('last_name', $validated['last_name'])
+                ->whereDate('date_of_birth', $validated['date_of_birth']))
+            ->orderByDesc('last_login_at')
+            ->first();
+    }
+
+    /**
+     * Enough of an address for its owner to recognise, and no more: a name and
+     * a birthdate are not proof that the person asking is the owner.
+     */
+    public static function maskedEmail(string $email): string
+    {
+        [$local, $domain] = explode('@', $email, 2);
+
+        return mb_substr($local, 0, mb_strlen($local) > 4 ? 3 : 1).'•••@'.$domain;
+    }
+
+    /**
      * Persist a validated profile against its owner.
      *
      * `$recordConsent` is what separates the two callers. Consent is the

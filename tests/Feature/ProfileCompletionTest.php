@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Agency;
 use App\Models\FieldOffice;
+use App\Models\Profile;
 use App\Models\User;
+use App\Notifications\ResetPassword;
 use App\Notifications\VerifyEmail;
 use App\Support\AgencyReference;
 use App\Support\FieldOfficeReference;
@@ -12,6 +14,7 @@ use App\Support\ProfileOptions;
 use Database\Seeders\AgencySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
@@ -69,6 +72,110 @@ class ProfileCompletionTest extends TestCase
         $this->assertNotNull($user);
         $this->assertNull($user->email_verified_at);
         Notification::assertNotSentTo($user, VerifyEmail::class);
+    }
+
+    /** An account that already belongs to the person validProfile() describes. */
+    private function existingAccount(array $attributes = []): User
+    {
+        $existing = User::factory()->create([
+            'email' => 'juandelacruz@example.com',
+            'profile_completed_at' => now(),
+            ...$attributes,
+        ]);
+        Profile::factory()->for($existing)->create([
+            'first_name' => 'JUAN', 'last_name' => 'DELA CRUZ', 'date_of_birth' => '1990-05-04',
+        ]);
+
+        return $existing;
+    }
+
+    public function test_a_second_account_for_the_same_person_is_stopped_with_a_notice(): void
+    {
+        $this->existingAccount();
+        $user = User::factory()->create(['profile_completed_at' => null]);
+
+        $this->actingAs($user)->post('/profile/complete', $this->validProfile())
+            ->assertRedirect('/profile/complete');
+
+        $this->assertNull($user->fresh()->profile);
+        $this->get('/profile/complete')
+            ->assertDontSee('juandelacruz@example.com')
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('duplicate_account.email', 'jua•••@example.com')
+                ->where('duplicate_account.can_reset', true)
+            );
+    }
+
+    public function test_a_namesake_can_continue_past_the_notice(): void
+    {
+        $this->existingAccount();
+        $user = User::factory()->create(['profile_completed_at' => null]);
+
+        $this->actingAs($user)->post('/profile/complete', $this->validProfile(['not_duplicate' => true]));
+
+        $this->assertNotNull($user->fresh()->profile);
+    }
+
+    public function test_a_different_birthdate_or_a_deactivated_account_raises_no_notice(): void
+    {
+        $existing = $this->existingAccount();
+        $first = User::factory()->create(['profile_completed_at' => null]);
+        $this->actingAs($first)->post('/profile/complete', $this->validProfile(['date_of_birth' => '1991-05-04']));
+        $this->assertNotNull($first->fresh()->profile);
+
+        $existing->forceFill(['is_active' => false])->save();
+        $second = User::factory()->create(['profile_completed_at' => null]);
+        $this->actingAs($second)->post('/profile/complete', $this->validProfile());
+        $this->assertNotNull($second->fresh()->profile);
+    }
+
+    public function test_the_notice_can_mail_a_reset_link_to_the_existing_account(): void
+    {
+        Notification::fake();
+        $existing = $this->existingAccount();
+        $user = User::factory()->create(['profile_completed_at' => null]);
+
+        // Without a notice first there is no account to act on.
+        $this->actingAs($user)->post('/profile/complete/reset-existing')->assertRedirect('/profile/complete');
+        Notification::assertNothingSent();
+
+        $this->post('/profile/complete', $this->validProfile());
+        $this->post('/profile/complete/reset-existing')
+            ->assertRedirect('/login')
+            ->assertSessionHas('status', 'A password reset link has been sent to jua•••@example.com.');
+
+        Notification::assertSentTo($existing, ResetPassword::class);
+        Notification::assertNotSentTo($user, ResetPassword::class);
+        $this->assertGuest();
+    }
+
+    public function test_a_reset_that_cannot_be_sent_keeps_the_notice_open(): void
+    {
+        Notification::fake();
+        $existing = $this->existingAccount();
+        $user = User::factory()->create(['profile_completed_at' => null]);
+        $this->actingAs($user)->post('/profile/complete', $this->validProfile());
+
+        // The broker refuses a second link inside a minute.
+        Password::broker()->sendResetLink(['email' => $existing->email]);
+
+        $this->post('/profile/complete/reset-existing')
+            ->assertSessionHasErrors('duplicate_account')
+            ->assertSessionHas('duplicate_account.can_reset', true);
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_an_account_without_a_password_is_not_offered_a_reset(): void
+    {
+        Notification::fake();
+        $this->existingAccount(['password' => null, 'google_id' => 'g-1']);
+        $user = User::factory()->create(['profile_completed_at' => null]);
+
+        $this->actingAs($user)->post('/profile/complete', $this->validProfile())
+            ->assertSessionHas('duplicate_account.can_reset', false);
+        $this->post('/profile/complete/reset-existing')->assertRedirect('/profile/complete');
+
+        Notification::assertNothingSent();
     }
 
     public function test_profile_form_renders_with_its_option_lists(): void
@@ -626,6 +733,7 @@ class ProfileCompletionTest extends TestCase
 
         $typed = User::factory()->create(['profile_completed_at' => null]);
         $this->actingAs($typed)->post('/profile/complete', $this->validProfile([
+            'first_name' => 'Pedro',
             'agency_id' => null,
             'organization_name' => 'Palo Water District',
         ]));

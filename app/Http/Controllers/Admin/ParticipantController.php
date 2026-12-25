@@ -62,6 +62,8 @@ class ParticipantController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        $duplicateIds = ParticipantFilter::possibleDuplicateIds($participants->getCollection(), $officeId);
+
         return Inertia::render('Admin/Participants/Index', [
             'participants' => $participants->through(fn (User $user) => [
                 'id' => $user->id,
@@ -84,6 +86,7 @@ class ParticipantController extends Controller
                 'is_staff' => $user->role->isStaff(),
                 'email_verified' => $user->email_verified_at !== null,
                 'profile_complete' => $user->hasCompletedProfile(),
+                'possible_duplicate' => in_array($user->id, $duplicateIds, true),
                 'url' => route('admin.participants.show', $user),
             ]),
             'filters' => $filters,

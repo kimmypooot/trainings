@@ -6,6 +6,7 @@ use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 /**
  * The participants directory's filter set, in one place.
@@ -92,6 +93,38 @@ class ParticipantFilter
                 'profile',
                 fn (Builder $p) => $p->where('region', $region)
             ));
+    }
+
+    /**
+     * Which of these participants share a name and birthdate with another account.
+     *
+     * Looked up inside base(), so a field office is never told that a match
+     * exists in an office it cannot see.
+     *
+     * @param  Collection<int, User>  $participants
+     * @return array<int, int> user ids
+     */
+    public static function possibleDuplicateIds(Collection $participants, ?int $officeId): array
+    {
+        $birthdates = $participants
+            ->map(fn (User $user) => $user->profile?->date_of_birth?->toDateString())
+            ->filter()
+            ->unique();
+
+        return Profile::query()
+            ->whereIn('user_id', self::base($officeId)->select('id'))
+            ->whereIn('date_of_birth', $birthdates)
+            // A half-filled profile has no name to match on.
+            ->where('first_name', '!=', '')
+            ->where('last_name', '!=', '')
+            ->get(['user_id', 'first_name', 'last_name', 'date_of_birth'])
+            ->groupBy(fn (Profile $profile) => mb_strtoupper(
+                trim($profile->first_name).'|'.trim($profile->last_name).'|'.$profile->date_of_birth?->toDateString()
+            ))
+            ->filter(fn (Collection $matches) => $matches->count() > 1)
+            ->flatten()
+            ->pluck('user_id')
+            ->all();
     }
 
     /**
