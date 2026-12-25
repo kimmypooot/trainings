@@ -309,4 +309,60 @@ class WalkInTest extends TestCase
 
         $this->assertSame(0, Registration::count());
     }
+
+    public function test_a_registered_but_unpaid_participant_is_sent_to_the_payment_desk(): void
+    {
+        $training = $this->training(['payment_required' => true, 'payment_amount' => 1500]);
+        $participant = $this->participant();
+        $registration = Registration::factory()->create([
+            'user_id' => $participant->getKey(),
+            'training_id' => $training->getKey(),
+            'status' => RegistrationStatus::Pending,
+        ]);
+        $digest = hash('sha256', $participant->qr_token);
+        $operator = $this->operator();
+
+        // The station can say so by itself, without learning who it is.
+        $this->actingAs($operator)->getJson(route('admin.scanner.roster', $training))
+            ->assertOk()
+            ->assertJsonPath('participants', [])
+            ->assertJsonPath('unpaid', [$digest])
+            ->assertDontSee($participant->name);
+
+        $this->admit($operator, $training, $participant)
+            ->assertStatus(422)
+            ->assertJsonPath('errors.registration.0', "{$participant->name} is registered, but the fee is not settled yet. Send them to the payment desk.");
+
+        PaymentService::recordAtCounter($registration, $operator, [
+            'amount' => 1500,
+            'payment_method' => PaymentMethod::Cash->value,
+            'payment_date' => now()->toDateString(),
+            'or_number' => 'OR-1',
+        ]);
+
+        // A refresh moves them from one list to the other.
+        $this->getJson(route('admin.scanner.roster', $training).'?since='.urlencode(now()->subMinute()->toIso8601String()))
+            ->assertJsonPath('unpaid', [])
+            ->assertJsonPath('participants.0.token_hash', $digest);
+    }
+
+    public function test_the_unpaid_list_stays_inside_the_field_office(): void
+    {
+        $training = $this->training(['payment_required' => true, 'payment_amount' => 1500]);
+        $participant = $this->participant();
+        Registration::factory()->create([
+            'user_id' => $participant->getKey(),
+            'training_id' => $training->getKey(),
+            'status' => RegistrationStatus::Pending,
+        ]);
+        $elsewhere = User::factory()->create([
+            'role' => Role::FieldOffice,
+            'field_office_id' => FieldOffice::factory()->create()->getKey(),
+            'profile_completed_at' => now(),
+        ]);
+
+        $this->actingAs($elsewhere)->getJson(route('admin.scanner.roster', $training))
+            ->assertOk()
+            ->assertJsonPath('unpaid', []);
+    }
 }

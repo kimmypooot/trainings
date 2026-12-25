@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, unref, watch } from 'vue';
 import { Scanner, beep, buzz } from './camera';
-import { localTime, resolveScan } from './resolve';
+import { existingFor, localDate, localTime, resolveScan } from './resolve';
 import {
     addScan,
     deleteRoster,
@@ -39,6 +39,8 @@ export function useScanStation({
      * could not act on it.
      */
     walkInUrl = null,
+    // Training id to its roster address, so a manual sync can refresh the list.
+    rosterUrlFor = null,
     grant = null,
     storageKey = 'csc-tims-scanner:last-training',
     // A reopened tablet should land back on the training it was scanning. The
@@ -107,6 +109,10 @@ export function useScanStation({
 
     let syncTimer = null;
 
+    // Held as state so a tablet left open overnight moves on to the next day.
+    const date = ref(localDate());
+    const refreshDate = () => (date.value = localDate());
+
     /* ---------------------------------------------------------------------- */
     /* Derived                                                                 */
     /* ---------------------------------------------------------------------- */
@@ -114,6 +120,16 @@ export function useScanStation({
     const pendingCount = computed(() => scans.value.filter((scan) => scan.state === 'pending').length);
     const failedCount = computed(() => scans.value.filter((scan) => scan.state === 'failed').length);
     const syncedCount = computed(() => scans.value.filter((scan) => scan.state === 'synced').length);
+
+    /**
+     * The scans that decide whether somebody is already marked.
+     *
+     * Rehearsals stay on the device after test mode ends. Counted at a live
+     * door, one would read as "already recorded" and the arrival would be lost.
+     */
+    const countedScans = computed(() =>
+        unref(testMode) ? scans.value : scans.value.filter((scan) => !scan.dry_run)
+    );
 
     /**
      * How many of today's participants are accounted for.
@@ -126,12 +142,7 @@ export function useScanStation({
             return null;
         }
 
-        const date = new Date();
-        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-            date.getDate()
-        ).padStart(2, '0')}`;
-
-        const running = roster.value.training.days.find((day) => day.date === key) ?? null;
+        const running = roster.value.training.days.find((day) => day.date === date.value) ?? null;
 
         // A practice station stands in on day 1 when the training is not
         // running, so the roster panel, the "x of y marked" count and marking
@@ -151,15 +162,8 @@ export function useScanStation({
 
         const day = today.value.day;
 
-        return roster.value.participants.filter(
-            (participant) =>
-                participant.attendance?.[String(day)] ||
-                scans.value.some(
-                    (scan) =>
-                        scan.registration_id === participant.registration_id &&
-                        scan.training_day === day &&
-                        scan.state !== 'failed'
-                )
+        return roster.value.participants.filter((participant) =>
+            existingFor(participant, countedScans.value, day)
         ).length;
     });
 
@@ -180,21 +184,13 @@ export function useScanStation({
 
         return roster.value.participants
             .map((participant) => {
-                const fromServer = day === null ? null : participant.attendance?.[String(day)];
-                const local = scans.value.find(
-                    (scan) =>
-                        scan.registration_id === participant.registration_id &&
-                        scan.training_day === day &&
-                        scan.state !== 'failed'
-                );
+                const existing = day === null ? null : existingFor(participant, countedScans.value, day);
 
                 return {
                     ...participant,
-                    marked: Boolean(fromServer || local),
-                    time_in: fromServer?.time_in ?? local?.time_in ?? null,
-                    status_label:
-                        fromServer?.status_label ??
-                        (local?.status === 'late' ? 'Late' : local ? 'Present' : null),
+                    marked: Boolean(existing),
+                    time_in: existing?.time_in ?? null,
+                    status_label: existing?.status_label ?? null,
                 };
             })
             .filter(
@@ -382,11 +378,27 @@ export function useScanStation({
             onError: () => {},
         });
 
+        const starting = scanner.value;
+
         try {
-            await scanner.value.start();
+            await starting.start();
+
+            // Stopped while the permission prompt was open: let the camera go.
+            if (scanner.value !== starting) {
+                starting.stop();
+
+                return;
+            }
+
             cameraState.value = 'running';
-            hasTorch.value = scanner.value.hasTorch();
+            hasTorch.value = starting.hasTorch();
         } catch (error) {
+            starting.stop();
+
+            if (scanner.value !== starting) {
+                return;
+            }
+
             cameraState.value = 'denied';
             cameraError.value =
                 error?.name === 'NotAllowedError'
@@ -423,7 +435,7 @@ export function useScanStation({
             return;
         }
 
-        const result = await resolveScan(text, roster.value, scans.value, {
+        const result = await resolveScan(text, roster.value, countedScans.value, {
             practice: unref(testMode),
             canAdmit: Boolean(walkInUrl),
         });
@@ -644,6 +656,16 @@ export function useScanStation({
                     summary.sent === 0
                         ? 'Nothing was waiting — everything is already on the server.'
                         : `${summary.synced} recorded, ${summary.duplicate} already present, ${summary.rejected} refused.`;
+
+                // Pressed by hand, it also fetches: somebody who has just paid
+                // at the desk is not on this device's list until it does.
+                const sent = syncMessage.value;
+                const id = roster.value.training_id;
+                const url = rosterUrlFor?.(id);
+
+                if (url && (await download({ id, roster_url: url }))) {
+                    syncMessage.value = `${sent} The participant list is up to date.`;
+                }
             }
         } catch (error) {
             syncState.value = 'error';
@@ -725,10 +747,13 @@ export function useScanStation({
 
         window.addEventListener('online', handleOnline);
         window.addEventListener('offline', handleOffline);
+        document.addEventListener('visibilitychange', refreshDate);
 
         // A slow safety net under the `online` event, which some Android
         // browsers fire late or not at all after a screen lock.
         syncTimer = setInterval(() => {
+            refreshDate();
+
             if (online.value && pendingCount.value > 0 && !credentialExpired.value) {
                 void sync({ quiet: true });
             }
@@ -748,6 +773,7 @@ export function useScanStation({
     onBeforeUnmount(() => {
         window.removeEventListener('online', handleOnline);
         window.removeEventListener('offline', handleOffline);
+        document.removeEventListener('visibilitychange', refreshDate);
         clearInterval(syncTimer);
         clearTimeout(verdictTimer);
         stopCamera();
@@ -759,6 +785,14 @@ export function useScanStation({
         () => roster.value?.training_id,
         () => scanner.value?.forget()
     );
+
+    // The viewfinder leaves the page on "Switch event" and when the code is
+    // asked for again. A camera left running would have no picture to read.
+    watch(video, (element) => {
+        if (!element) {
+            stopCamera();
+        }
+    });
 
     return {
         // state
@@ -874,6 +908,7 @@ export const verdictStyles = {
     duplicate: { fill: 'bg-warning', icon: 'clock', title: 'Already recorded' },
     'off-day': { fill: 'bg-danger', icon: 'warning', title: 'Not running today' },
     unknown: { fill: 'bg-danger', icon: 'warning', title: 'Participant not found' },
+    unpaid: { fill: 'bg-warning', icon: 'clock', title: 'Registered — fee due' },
     invalid: { fill: 'bg-danger', icon: 'close', title: 'Invalid QR code' },
     /*
      * Walk-ins read as success because that is what they are: the person is in

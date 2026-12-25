@@ -247,6 +247,7 @@ export function beep(verdict) {
         duplicate: [520, 0.18],
         'off-day': [300, 0.3],
         unknown: [300, 0.3],
+        unpaid: [300, 0.3],
         invalid: [220, 0.3],
     };
 

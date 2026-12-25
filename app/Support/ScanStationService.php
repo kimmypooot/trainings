@@ -118,6 +118,18 @@ class ScanStationService
                 ], $training->trainingDays()),
             ],
             'participants' => $participants,
+            // Digests only, and always the whole list: registered here but the
+            // fee is not settled, so the door can say that instead of "not found".
+            'unpaid' => $training->payment_required
+                ? User::whereIn('id', Registration::where($scoped)
+                    ->where('status', RegistrationStatus::Pending)
+                    ->where('fee_waived', false)
+                    ->select('user_id'))
+                    ->whereNotNull('qr_token')
+                    ->pluck('qr_token')
+                    ->map(fn (string $token) => hash('sha256', $token))
+                    ->all()
+                : [],
             /*
              * Who stopped counting.
              *

@@ -94,6 +94,7 @@ const {
     retry,
 } = useScanStation({
     syncUrl: props.syncUrl,
+    rosterUrlFor: () => props.rosterUrl,
     grant,
     // Namespaced per link, and never auto-restored: opening a different link
     // must not resurrect the previous training's roster on the same phone.

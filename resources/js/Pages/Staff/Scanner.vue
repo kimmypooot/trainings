@@ -97,7 +97,12 @@ const {
     sync,
     retry,
     restoring,
-} = useScanStation({ syncUrl: props.syncUrl, walkInUrl: props.walkInUrl, testMode });
+} = useScanStation({
+    syncUrl: props.syncUrl,
+    walkInUrl: props.walkInUrl,
+    rosterUrlFor: (id) => props.trainings.find((training) => training.id === id)?.roster_url,
+    testMode,
+});
 
 const confirmingRelease = ref(false);
 
@@ -446,11 +451,22 @@ async function confirmRelease() {
                 <div v-if="confirmingRelease" class="rounded-2xl border border-danger/30 bg-danger-soft p-4">
                     <p class="text-sm leading-relaxed text-csc-ink">
                         Remove “{{ roster.training.title }}” and its {{ scans.length }} recorded scans from
-                        this device? Everything has been sent to the server; this only clears the local
-                        copy.
+                        this device?
+                        <template v-if="pendingCount">
+                            {{ pendingCount }} still waiting to be sent. Sync first.
+                        </template>
+                        <template v-else-if="failedCount">
+                            The server refused {{ failedCount }} of them, so they are not in the attendance
+                            record. Removing deletes them for good. Check them under Recent scans first.
+                        </template>
+                        <template v-else>
+                            Everything has been sent to the server; this only clears the local copy.
+                        </template>
                     </p>
                     <div class="mt-3 flex gap-2">
-                        <AppButton size="sm" variant="accent" @click="confirmRelease">Remove</AppButton>
+                        <AppButton size="sm" variant="accent" :disabled="pendingCount > 0" @click="confirmRelease">
+                            Remove
+                        </AppButton>
                         <AppButton size="sm" variant="ghost" @click="confirmingRelease = false">
                             Keep it
                         </AppButton>

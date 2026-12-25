@@ -66,6 +66,20 @@ class WalkInService
             ]);
         }
 
+        // The device's list can be older than the registration, so the desk may
+        // be offered somebody who is already on it. Say what to do about it.
+        $existing = Registration::where('user_id', $participant->getKey())
+            ->where('training_id', $training->getKey())
+            ->first();
+
+        if ($existing?->isActive()) {
+            throw ValidationException::withMessages([
+                'registration' => $existing->status === RegistrationStatus::Pending && $existing->feeApplies()
+                    ? "{$participant->name} is registered, but the fee is not settled yet. Send them to the payment desk."
+                    : "{$participant->name} is already registered. Press Sync now and scan again.",
+            ]);
+        }
+
         /*
          * A walk-in is defined by being at the door while the training runs.
          * Without this, the desk becomes a way to backfill somebody onto a

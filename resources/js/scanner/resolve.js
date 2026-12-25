@@ -131,7 +131,7 @@ export function existingFor(participant, scans, day) {
 /**
  * The full verdict for one scan.
  *
- * Five outcomes, each with its own colour and sound at the door:
+ * Six outcomes, each with its own colour and sound at the door:
  *
  *  - `success`   recognised, first time today — record it;
  *  - `duplicate` recognised, already marked — do nothing, say so plainly;
@@ -145,6 +145,8 @@ export function existingFor(participant, scans, day) {
  *                operator has the wrong training loaded or the person never
  *                registered, and the station cannot tell which. Where walk-ins
  *                are allowed it offers to admit them rather than guessing;
+ *  - `unpaid`    registered here, but the fee is not settled, so there is no
+ *                approved slot to mark yet;
  *  - `invalid`   not a CSC participant code at all.
  */
 export async function resolveScan(text, roster, scans, { practice = false, canAdmit = false } = {}) {
@@ -156,6 +158,14 @@ export async function resolveScan(text, roster, scans, { practice = false, canAd
 
     const hash = await digest(token);
     const participant = roster.participants.find((row) => row.token_hash === hash);
+
+    // Optional: a list saved on the device before this field existed has none.
+    if (!participant && roster.unpaid?.includes(hash)) {
+        return {
+            verdict: 'unpaid',
+            message: `Registered for “${roster.training.title}”, but the fee is not settled yet. Send them to the payment desk. If they have just paid, press Sync now and scan again.`,
+        };
+    }
 
     if (!participant) {
         /*
