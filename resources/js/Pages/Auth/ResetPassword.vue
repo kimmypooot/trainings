@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AppButton from '@/Components/AppButton.vue';
 import AppInput from '@/Components/AppInput.vue';
 import AuthLayout from '@/Layouts/AuthLayout.vue';
@@ -17,9 +17,11 @@ const form = useForm({
     password_confirmation: '',
 });
 
-// Same live guidance as the register screen (Password::min(8)->letters()->numbers()).
+const minimum = usePage().props.passwordMinimum;
+
+// Same live guidance as the register screen.
 const passwordChecks = computed(() => [
-    { label: 'At least 8 characters', passed: form.password.length >= 8 },
+    { label: `At least ${minimum} characters`, passed: form.password.length >= minimum },
     { label: 'Contains a letter', passed: /[a-zA-Z]/.test(form.password) },
     { label: 'Contains a number', passed: /\d/.test(form.password) },
 ]);

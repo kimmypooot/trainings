@@ -121,7 +121,7 @@ export function processMaps(office = {}) {
             nodes: {
                 p1: { c: 0, l: 0, n: 1, lines: ['Opens Register', 'on the website'],
                     what: 'Opens Register on the TRAINS website, enters an email address and a password, and accepts the Privacy Policy and Terms of Service.',
-                    control: 'The address must not already have an account. The password needs at least 12 characters with letters and numbers. Consent is required.' },
+                    control: 'The address must not already have an account. The password needs at least 8 characters with letters and numbers. Consent is required.' },
                 g: { c: 1, l: 0, kind: 'dash', lines: ['Or signs up', 'with Google'],
                     what: 'Alternatively, signs up with a Google account instead of a password.',
                     control: 'If Google has already confirmed the same address, step 6 is skipped.' },
@@ -263,7 +263,7 @@ export function processMaps(office = {}) {
                     what: 'Sees Paid with the OR number on My Payments.',
                     control: 'A refund or a mailed official receipt can be requested from here.' },
                 h10: { c: 6, l: 3, n: 11, lines: ['Releases', 'certificates'],
-                    what: 'HRD releases certificates after the training.',
+                    what: 'HRD releases certificates after the training. Online ones are issued automatically once the evaluations are in.',
                     control: 'The fee must actually be paid; a promissory note admits the participant but does not earn a certificate.' },
                 p11: { c: 6, l: 0, kind: 'ok', n: 12, lines: ['Downloads', 'certificate'],
                     what: 'Downloads the certificate from Certificates.',

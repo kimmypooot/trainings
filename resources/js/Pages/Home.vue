@@ -10,6 +10,7 @@ import AppIcon from '@/Components/AppIcon.vue';
 import AppInput from '@/Components/AppInput.vue';
 import AppRibbon from '@/Components/AppRibbon.vue';
 import AppSelect from '@/Components/AppSelect.vue';
+import CertificateCodeForm from '@/Components/CertificateCodeForm.vue';
 import HeroPhotoStack from '@/Components/HeroPhotoStack.vue';
 import ProgramCard from '@/Components/ProgramCard.vue';
 import ProgramDetailModal from '@/Components/ProgramDetailModal.vue';
@@ -51,10 +52,10 @@ const seals = [
  * What an account does, in the order it happens.
  *
  * These are a real sequence: each step only becomes possible after the one
- * before it, which is why they are an ordered list on a line rather than four
+ * before it, which is why they are an ordered list on a line rather than five
  * unrelated tiles.
  *
- * Three of the four need an account and so land on sign-in, and each says so.
+ * All but the first need an account and so land on sign-in, and each says so.
  * A visitor tapping "Collect your certificate" would otherwise get a login form
  * with no way to have known that was coming.
  */
@@ -68,8 +69,15 @@ const steps = [
     },
     {
         title: 'Register for a training',
-        description: 'Pick a program from the calendar and reserve your slot while it is open.',
+        description: 'Pick a program from the calendar. Registering takes your slot.',
         icon: 'calendar',
+        href: '/login',
+        requiresAccount: true,
+    },
+    {
+        title: 'Pay the fee, if there is one',
+        description: 'Upload your proof of payment, or pay at your field office. Your slot stays Pending until the payment is verified.',
+        icon: 'card',
         href: '/login',
         requiresAccount: true,
     },
@@ -225,6 +233,47 @@ const clearFilters = () => {
     category.value = '';
     status.value = '';
 };
+
+// Nothing on the calendar at all, as opposed to nothing matching. props.filters is
+// read too: it still holds the old search while a cleared one is reloading.
+const nothingScheduled = computed(
+    () => !props.programs.length && !hasActiveFilters.value && !Object.values(props.filters).some(Boolean)
+);
+
+/*
+ * The soonest run a visitor can still join leads the unfiltered first page.
+ * Not simply the first card: that is often a run already under way.
+ */
+const lead = computed(() =>
+    hasActiveFilters.value || props.meta.current_page > 1 ? undefined : props.programs.find((p) => p.is_registrable)
+);
+
+const ordered = computed(() =>
+    lead.value ? [lead.value, ...props.programs.filter((p) => p !== lead.value)] : props.programs
+);
+
+/*
+ * What people ask the office before they register. Each answer restates a rule
+ * the services enforce, so a change to one of those moves the line here too.
+ */
+const questions = [
+    {
+        q: 'When is my slot really mine?',
+        a: 'Registering takes the slot. If the training is free, you are approved straight away. If it has a fee, your status is Pending until the payment is verified.',
+    },
+    {
+        q: 'How do I pay the fee?',
+        a: 'Deposit it to the account shown on your Payments page, then upload a photo or scan of the proof. You can also pay in person at your field office. Some trainings accept a promissory note.',
+    },
+    {
+        q: 'What if I can no longer attend?',
+        a: 'Request a withdrawal from your registration. Your slot is held until the office reviews the request.',
+    },
+    {
+        q: 'My name is wrong. Will it be wrong on the certificate?',
+        a: 'The certificate is printed from your profile when it is released, and is not reprinted when you edit your details later. Correct your profile before the training ends.',
+    },
+];
 
 /*
  * The three dropdowns fold away on a phone, and this is why.
@@ -506,14 +555,14 @@ const pages = computed(() => {
                     <h2 class="text-3xl font-semibold tracking-tight text-balance text-csc-blue sm:text-4xl">
                         Programs we are offering
                     </h2>
-                    <p class="mt-4 text-base leading-relaxed text-pretty text-csc-ink-muted">
+                    <p v-if="!nothingScheduled" class="mt-4 text-base leading-relaxed text-pretty text-csc-ink-muted">
                         Every program on the Regional Office calendar, including those whose registration has
                         not opened yet and those already full. Each card shows where it stands.
                     </p>
                 </div>
 
                 <!-- Filters -->
-                <div class="mt-8 rounded-2xl bg-csc-blue-tint p-5 sm:mt-10 sm:p-6">
+                <div v-if="!nothingScheduled" class="mt-8 rounded-2xl bg-csc-blue-tint p-5 sm:mt-10 sm:p-6">
                     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <AppInput
                             v-model="search"
@@ -638,9 +687,10 @@ const pages = computed(() => {
                     :aria-busy="filtering"
                 >
                     <ProgramCard
-                        v-for="program in programs"
+                        v-for="program in ordered"
                         :key="program.id"
                         :program="program"
+                        :lead="program === lead"
                         @open="selected = $event"
                     />
                 </div>
@@ -655,7 +705,7 @@ const pages = computed(() => {
                     more use to a visitor than an absent section.
                 -->
                 <div
-                    v-else
+                    v-else-if="!nothingScheduled"
                     class="mx-auto mt-10 max-w-xl rounded-2xl border border-csc-line bg-csc-blue-tint px-6 py-10 text-center sm:px-8 sm:py-12"
                     :class="filteringClass(filtering)"
                     :aria-busy="filtering"
@@ -666,7 +716,6 @@ const pages = computed(() => {
                         </svg>
                     </span>
 
-                    <template v-if="hasActiveFilters">
                         <h3 class="mt-5 text-lg font-semibold text-csc-blue">No programs match those filters</h3>
                         <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-csc-ink-muted">
                             Try widening your search, or clear the filters to see the whole calendar.
@@ -674,39 +723,43 @@ const pages = computed(() => {
                         <div class="mt-6">
                             <AppButton @click="clearFilters">Clear filters</AppButton>
                         </div>
-                    </template>
-                    <!--
-                        This used to promise "we will email you as soon as
-                        registration opens". Nothing in the system sends that
-                        mail, and nothing should: every notification we have is
-                        transactional — it answers something a participant
-                        already did. A catalogue announcement is the opposite,
-                        one message fanned out to the entire user table, and at
-                        a regional office's eventual roll size that is thousands
-                        of sends against a daily quota measured in far fewer.
-                        The first published program of the quarter would burn
-                        the allowance that the registration receipts, payment
-                        confirmations and certificate releases depend on.
+                </div>
 
-                        So the copy now offers only what an account actually
-                        does for someone standing in front of an empty
-                        calendar: a completed profile is a prerequisite for
-                        registering at all (EnsureProfileIsComplete gates the
-                        whole participant area), so getting it out of the way
-                        now is a real head start on a slot rather than a
-                        subscription we would have to honour.
-                    -->
-                    <template v-else>
-                        <h3 class="mt-5 text-lg font-semibold text-csc-blue">No programs scheduled right now</h3>
-                        <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-csc-ink-muted">
-                            The next batch has not been published yet — new programs appear on this page as
-                            soon as the Regional Office schedules them. Creating an account now gets your
-                            profile ready, so you can reserve a slot the moment registration opens.
+                <!--
+                    Promises only what an account does. Nothing mails visitors
+                    when a program is published, so this must not say it will.
+                -->
+                <div
+                    v-else
+                    class="mt-10 grid items-center gap-8 rounded-2xl bg-csc-blue-tint p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-16"
+                >
+                    <div>
+                        <h3 class="text-2xl font-semibold text-balance text-csc-blue">No programs scheduled right now</h3>
+                        <p class="mt-3 max-w-prose text-base leading-relaxed text-pretty text-csc-ink-muted">
+                            New programs appear on this page as soon as the Regional Office schedules them. Slots go
+                            to whoever registers first, so it helps to have your profile ready.
                         </p>
-                        <div class="mt-6">
+                        <div class="mt-6 flex flex-wrap gap-3">
                             <AppButton href="/register">Create your account</AppButton>
+                            <AppButton href="/#contact" variant="ghost">Ask the office</AppButton>
                         </div>
-                    </template>
+                    </div>
+
+                    <!-- A blank calendar page, drawn: the date tile's shape with nothing on it yet. -->
+                    <div class="mx-auto hidden w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-lg lg:block" aria-hidden="true">
+                        <div class="flex h-12 items-center justify-around bg-csc-blue px-10">
+                            <span class="size-3 rounded-full bg-white/60" />
+                            <span class="size-3 rounded-full bg-white/60" />
+                        </div>
+                        <div class="grid grid-cols-7 gap-2 p-5">
+                            <span
+                                v-for="n in 28"
+                                :key="n"
+                                class="aspect-square rounded-md"
+                                :class="n === 18 ? 'border-2 border-dashed border-csc-red' : 'bg-csc-blue-tint'"
+                            />
+                        </div>
+                    </div>
                 </div>
 
                 <!--
@@ -819,11 +872,11 @@ const pages = computed(() => {
                         across a line break, which is not a path anyone can read.
                     -->
                     <span
-                        class="journey-line absolute top-7 right-[calc(25%-1.5rem)] left-0 hidden h-0.5 bg-csc-blue/25 lg:block"
+                        class="journey-line absolute top-7 right-[calc(20%-1.5rem)] left-0 hidden h-0.5 bg-csc-blue/25 lg:block"
                         aria-hidden="true"
                     />
 
-                    <ol class="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+                    <ol class="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-5">
                         <li v-for="step in steps" :key="step.title" class="relative">
                             <Link
                                 :href="step.href"
@@ -916,7 +969,7 @@ const pages = computed(() => {
                 <!--
                     A drawing of a certificate, plainly a drawing: bars for the
                     body copy and no name, number or signature on it, so nobody
-                    can take it for a record. What it is for is the button.
+                    can take it for a record. What it is for is the form.
                 -->
                 <div class="relative mx-auto w-full max-w-md">
                     <div class="overflow-hidden rounded-2xl border border-csc-line bg-white shadow-xl">
@@ -935,16 +988,10 @@ const pages = computed(() => {
                                 <span class="mx-auto block h-2 w-4/5 rounded-full bg-csc-line" />
                                 <span class="mx-auto block h-2 w-2/3 rounded-full bg-csc-line" />
                             </div>
-                            <div class="mt-7 flex items-center gap-4 rounded-xl bg-csc-blue-tint p-4 text-left">
-                                <AppIcon name="qr" size="lg" class="shrink-0 text-csc-blue" />
-                                <p class="text-sm leading-snug text-csc-ink-muted">
-                                    <span class="block font-semibold text-csc-ink">Holding a certificate?</span>
-                                    Check that it is genuine with the code under its QR.
-                                </p>
+                            <div class="mt-7 text-left">
+                                <h3 class="mb-4 font-semibold text-csc-blue">Holding a certificate? Check it here.</h3>
+                                <CertificateCodeForm />
                             </div>
-                            <AppButton href="/verify" block icon="arrow-forward" class="mt-4">
-                                Verify a certificate
-                            </AppButton>
                         </div>
                     </div>
                 </div>
@@ -966,6 +1013,37 @@ const pages = computed(() => {
                 <div v-for="stat in stats" :key="stat.label" class="text-center">
                     <p class="text-3xl font-semibold tracking-tight text-white sm:text-4xl">{{ stat.figure }}</p>
                     <p class="mt-2 text-sm text-white/75">{{ stat.label }}</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="questions" class="bg-white py-14 sm:py-20 lg:py-24">
+            <div class="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-20 lg:px-8">
+                <div>
+                    <h2 class="text-3xl font-semibold tracking-tight text-balance text-csc-blue sm:text-4xl">
+                        Before you register
+                    </h2>
+                    <p class="mt-4 text-base leading-relaxed text-pretty text-csc-ink-muted">
+                        Something else?
+                        <a href="/#contact" class="font-semibold text-csc-blue underline underline-offset-4 hover:text-csc-blue-deep">Ask the office</a>.
+                    </p>
+                </div>
+
+                <div class="divide-y divide-csc-line border-y border-csc-line">
+                    <details v-for="item in questions" :key="item.q" class="group">
+                        <summary
+                            class="flex cursor-pointer list-none items-center justify-between gap-6 rounded-lg py-5 text-lg font-semibold text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue [&::-webkit-details-marker]:hidden"
+                        >
+                            {{ item.q }}
+                            <AppIcon
+                                name="chevron-down"
+                                class="shrink-0 transition-transform duration-200 group-open:rotate-180"
+                            />
+                        </summary>
+                        <p class="max-w-prose pb-6 text-base leading-relaxed text-pretty text-csc-ink-muted">
+                            {{ item.a }}
+                        </p>
+                    </details>
                 </div>
             </div>
         </section>

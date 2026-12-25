@@ -18,6 +18,8 @@ import { spansMultipleDays } from '@/dateRange';
  */
 const props = defineProps({
     program: { type: Object, required: true },
+    /** The soonest run that can still be joined: twice the width, with its description. */
+    lead: { type: Boolean, default: false },
 });
 
 defineEmits(['open']);
@@ -53,11 +55,13 @@ const money = (value) =>
     <button
         type="button"
         class="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-csc-line bg-white text-left shadow-sm transition duration-200 hover:-translate-y-1 hover:border-csc-blue/30 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
+        :class="lead ? 'sm:col-span-2' : ''"
         @click="$emit('open', program)"
     >
         <span class="flex flex-1 flex-col p-6">
             <!-- Status first: it decides whether the rest of the card is actionable. -->
             <span class="flex flex-wrap items-center gap-2">
+                <span v-if="lead" class="text-sm font-semibold text-csc-blue">Next you can join</span>
                 <ProgramStatusPill :status="program.status" :label="program.status_label" />
                 <AppBadge v-if="program.is_supervisory" status="supervisory" />
             </span>
@@ -65,7 +69,7 @@ const money = (value) =>
             <span class="mt-4 flex gap-4">
                 <AppDateTile :day="startsOn.day" :month="startsOn.month" />
                 <span class="min-w-0">
-                    <h3 class="text-lg leading-snug font-semibold text-balance text-csc-blue">{{ program.title }}</h3>
+                    <h3 class="leading-snug font-semibold text-balance text-csc-blue" :class="lead ? 'text-xl sm:text-2xl' : 'text-lg'">{{ program.title }}</h3>
                     <span class="mt-1 block text-sm text-csc-ink-muted">
                         {{ program.starts_at }}
                         <!-- A single-day run stores the same date twice; "Oct 4 – Oct 4" is noise. -->
@@ -74,6 +78,13 @@ const money = (value) =>
                         </template>
                     </span>
                 </span>
+            </span>
+
+            <span
+                v-if="lead && program.description"
+                class="mt-5 line-clamp-3 max-w-prose text-sm leading-relaxed text-csc-ink-muted"
+            >
+                {{ program.description }}
             </span>
 
             <span class="mt-5 block space-y-2.5 text-sm text-csc-ink-muted">

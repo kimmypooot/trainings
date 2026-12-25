@@ -7,6 +7,7 @@ use App\Models\Registration;
 use App\Models\Training;
 use App\Models\User;
 use App\Notifications\ResetPassword;
+use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -352,6 +353,8 @@ class PublicPagesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('Auth/Register')
+                // The live ticks read this; at a stale 8 they passed what the server refused.
+                ->where('passwordMinimum', AppServiceProvider::PASSWORD_MINIMUM)
                 ->has('googleEnabled')
             );
     }

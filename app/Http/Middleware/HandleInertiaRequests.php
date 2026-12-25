@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\SiteSetting;
+use App\Providers\AppServiceProvider;
 use App\Support\ActingFieldOffice;
 use App\Support\ParticipantView;
 use App\Support\PendingActionCounter;
@@ -52,6 +53,8 @@ class HandleInertiaRequests extends Middleware
              */
             'appUrl' => rtrim(config('app.url'), '/'),
             'appVersion' => config('app.version'),
+            // Read by every form that sets a password, so its live ticks match the rule.
+            'passwordMinimum' => AppServiceProvider::PASSWORD_MINIMUM,
             'office' => [
                 'name' => config('office.name'),
                 'short_name' => config('office.short_name'),

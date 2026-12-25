@@ -46,12 +46,13 @@ watch(
 );
 
 // The same policy the register and reset forms enforce server-side:
-// Password::min(8)->letters()->numbers().
+// AppServiceProvider's Password::defaults().
+const minimum = computed(() => page.props.passwordMinimum);
 const requirements = computed(() => {
     const p = form.password ?? '';
 
     return [
-        { label: 'At least 8 characters', met: p.length >= 8 },
+        { label: `At least ${minimum.value} characters`, met: p.length >= minimum.value },
         { label: 'At least one letter', met: /[a-zA-Z]/.test(p) },
         { label: 'At least one number', met: /[0-9]/.test(p) },
     ];
@@ -121,8 +122,8 @@ const submit = () =>
             <p class="text-sm text-csc-ink-subtle">
                 {{
                     creating
-                        ? 'Choose a password — at least 8 characters with a letter and a number.'
-                        : 'Enter your current password, then a new one — at least 8 characters with a letter and a number.'
+                        ? `Choose a password — at least ${minimum} characters with a letter and a number.`
+                        : `Enter your current password, then a new one — at least ${minimum} characters with a letter and a number.`
                 }}
             </p>
 
