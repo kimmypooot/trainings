@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppFormSection from '@/Components/AppFormSection.vue';
 import AppAlert from '@/Components/AppAlert.vue';
@@ -35,6 +35,21 @@ const pageTitle = computed(() => {
     if (props.rescheduling) return 'Reschedule Training';
 
     return isEdit.value ? 'Edit Training' : 'New Training';
+});
+
+const page = usePage();
+
+// What the server will make of the link name, so HRD sees the link while typing it.
+const inviteLink = computed(() => {
+    const name = (form.invite_token ?? '')
+        .normalize('NFD')
+        .toLowerCase()
+        .replaceAll('@', '-at-')
+        .replace(/[^a-z0-9\s_-]/g, '')
+        .replace(/[\s_-]+/g, '-')
+        .replace(/^-|-$/g, '');
+
+    return `${page.props.appUrl}/i/${name || '…'}`;
 });
 
 const form = useForm({
@@ -72,6 +87,7 @@ const form = useForm({
     accepts_walk_ins: props.training?.accepts_walk_ins ?? false,
     is_supervisory: props.training?.is_supervisory ?? false,
     invite_only: props.training?.invite_only ?? false,
+    invite_token: props.training?.invite_token ?? '',
     status: props.training?.status ?? 'draft',
     // Provenance, carried on a rescheduled copy so the new run knows which one
     // it replaces. Null everywhere else; the server ignores it on an edit.
@@ -612,6 +628,24 @@ const submit = () => {
                             </span>
                         </span>
                     </label>
+
+                    <div v-if="form.invite_only" class="mt-4">
+                        <AppInput
+                            v-model="form.invite_token"
+                            label="Link name"
+                            placeholder="raccs-2025"
+                            maxlength="60"
+                            hint="Anyone who guesses this name can register, so avoid an obvious one. Leave it blank for a random code."
+                            :error="form.errors.invite_token"
+                        />
+                        <p class="mt-2 text-sm break-all text-csc-ink-muted">
+                            Invitation link: <span class="font-medium text-csc-ink">{{ inviteLink }}</span>
+                        </p>
+                        <p v-if="isEdit && training.invite_only" class="mt-1 text-xs text-csc-ink-subtle">
+                            Changing the name stops the link you have already sent. People already registered keep
+                            their slots.
+                        </p>
+                    </div>
                 </AppFormSection>
 
                 <div

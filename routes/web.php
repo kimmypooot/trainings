@@ -91,6 +91,11 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
  */
 Route::permanentRedirect('/programs', '/#upcoming')->name('programs');
 
+// An invite-only training's short link. Open to guests; the page it leads to
+// asks them to sign in. The site-wide limiter is what makes guessing hopeless.
+Route::get('/i/{token}', [TrainingController::class, 'invited'])
+    ->name('trainings.invited');
+
 /*
  * robots.txt and sitemap.xml come from routes rather than public/ so the
  * Sitemap location always carries the configured APP_URL, whatever the

@@ -66,13 +66,27 @@ class InviteOnlyTrainingTest extends TestCase
         $this->actingAs($participant);
         $this->get(route('trainings.show', $training->slug))->assertNotFound();
         $this->get(route('trainings.show', ['training' => $training->slug, 'invite' => 'wrong']))->assertNotFound();
-        $this->get($training->inviteUrl())->assertOk();
+        $this->followingRedirects()->get($training->inviteUrl())->assertOk();
 
         Registration::factory()->create(['user_id' => $participant->id, 'training_id' => $training->id]);
 
         $this->get(route('trainings.show', $training->slug))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('invited', false)->where('invite', null));
+    }
+
+    public function test_the_short_link_leads_a_guest_to_the_training_after_signing_in(): void
+    {
+        $training = $this->inviteOnly();
+        $page = route('trainings.show', ['training' => $training->slug, 'invite' => $training->invite_token]);
+
+        $this->assertLessThanOrEqual(10, strlen($training->invite_token));
+        $this->get('/i/'.strtoupper($training->invite_token))->assertRedirect($page);
+        $this->get($page)->assertRedirect(route('login'))->assertSessionHas('url.intended', $page);
+
+        $this->get('/i/wrong')->assertNotFound();
+        $training->update(['invite_only' => false]);
+        $this->get('/i/'.$training->invite_token)->assertNotFound();
     }
 
     public function test_registering_needs_the_current_link(): void
@@ -90,6 +104,57 @@ class InviteOnlyTrainingTest extends TestCase
 
         $post(['invite' => $training->invite_token])->assertSessionHasNoErrors();
         $this->assertSame(1, Registration::count());
+    }
+
+    /** @return array<string, mixed> */
+    private function form(array $extra): array
+    {
+        return [
+            'title' => 'RACCS',
+            'venue' => 'Tacloban',
+            'starts_at' => now()->addMonth()->format('Y-m-d\TH:i'),
+            'ends_at' => now()->addMonth()->addHours(6)->format('Y-m-d\TH:i'),
+            'status' => 'published',
+            'invite_only' => true,
+            ...$extra,
+        ];
+    }
+
+    public function test_hrd_names_the_link(): void
+    {
+        $this->actingAs($this->staff(Role::Admin));
+
+        $this->post(route('admin.trainings.store'), $this->form(['invite_token' => 'RACCS 2025']))->assertSessionHasNoErrors();
+        $training = Training::sole();
+        $this->assertStringEndsWith('/i/raccs-2025', $training->inviteUrl());
+
+        // One name, one training.
+        $this->post(route('admin.trainings.store'), $this->form(['invite_token' => 'raccs-2025']))
+            ->assertSessionHasErrors('invite_token');
+
+        // Saving with the name unchanged is not a replacement; changing it is.
+        $this->put(route('admin.trainings.update', $training), $this->form(['invite_token' => 'raccs-2025']))->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('activity_logs', ['action' => 'training.invite_link_replaced']);
+
+        $this->put(route('admin.trainings.update', $training), $this->form(['invite_token' => 'raccs-leyte']));
+        $this->assertDatabaseHas('activity_logs', ['action' => 'training.invite_link_replaced']);
+        $this->get('/i/raccs-2025')->assertNotFound();
+        $this->get('/i/raccs-leyte')->assertRedirect();
+
+        // A rescheduled copy must not claim the original's link.
+        $this->get(route('admin.trainings.reschedule', $training))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('training.invite_only', true)
+                ->where('training.invite_token', null));
+    }
+
+    public function test_a_blank_link_name_gives_a_random_code(): void
+    {
+        $this->actingAs($this->staff(Role::Admin))
+            ->post(route('admin.trainings.store'), $this->form(['invite_token' => '']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(10, strlen(Training::sole()->invite_token));
     }
 
     public function test_a_walk_in_needs_no_link(): void

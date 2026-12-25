@@ -59,7 +59,7 @@ use Illuminate\Support\Str;
     'venue_details', 'meeting_link', 'mode', 'starts_at', 'ends_at', 'duration_days', 'training_hours',
     'registration_opens_at', 'registration_closes_at', 'capacity', 'signatory_name',
     'prerequisites', 'target_participants',
-    'payment_required', 'payment_amount', 'accepts_promissory', 'accepts_walk_ins', 'is_supervisory', 'invite_only',
+    'payment_required', 'payment_amount', 'accepts_promissory', 'accepts_walk_ins', 'is_supervisory', 'invite_only', 'invite_token',
     'status', 'created_by', 'rescheduled_from_training_id',
 ])]
 class Training extends Model
@@ -87,12 +87,12 @@ class Training extends Model
         ];
     }
 
-    /** An invite-only run always has a link, whichever screen or seeder saved it. */
+    /** An invite-only run always has a link: the name HRD typed, or a random code when it left that blank. */
     protected static function booted(): void
     {
         static::saving(function (Training $training) {
             if ($training->invite_only && blank($training->invite_token)) {
-                $training->invite_token = Str::random(40);
+                $training->invite_token = self::newInviteToken();
             }
         });
     }
@@ -345,12 +345,20 @@ class Training extends Model
             || (filled($this->invite_token) && hash_equals($this->invite_token, (string) $token));
     }
 
-    /** The address HRD sends to the people it invites; null on an open run. */
+    /**
+     * Ten characters keeps the link short enough to read out or print, and is
+     * still far past guessing under the site-wide rate limit. Lower case, because
+     * people retype it.
+     */
+    public static function newInviteToken(): string
+    {
+        return Str::lower(Str::random(10));
+    }
+
+    /** The short address HRD sends to the people it invites; null on an open run. */
     public function inviteUrl(): ?string
     {
-        return $this->invite_only
-            ? route('trainings.show', ['training' => $this->slug, 'invite' => $this->invite_token])
-            : null;
+        return $this->invite_only ? route('trainings.invited', $this->invite_token) : null;
     }
 
     public function scopeUpcoming(Builder $query): Builder

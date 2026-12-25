@@ -25,6 +25,11 @@ every eligible participant, and a draft can be joined by nobody.
   accepts them. Capacity, fees, supervisory rules, attendance and certificates
   do not change.
 
+**Link format (decided later the same day).** The link is short,
+`/i/raccs-2025`, and HRD chooses the name on the training form. A name plus a
+random suffix was offered, because a plain name can be guessed; the office chose
+the plain name. Leaving it blank gives a random code, and so does Replace link.
+
 **Left out.** A typed code, per-person links, link expiry dates, and sending the
 invitations from TRAINS.
 

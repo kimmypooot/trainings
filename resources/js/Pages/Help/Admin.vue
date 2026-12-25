@@ -131,7 +131,7 @@ const sections = [
             },
             {
                 heading: 'Offering a run by invitation only',
-                body: 'HRD ticks Invite only on the training form and copies the invitation link from the roster. The run stays off the public site, the catalogue and the calendar, and only someone with the link can register. Anyone the link is forwarded to can use it too, so if it spreads, press Replace link: the old one stops working and everyone already registered keeps their slot.',
+                body: 'HRD ticks Invite only on the training form, names the link (or leaves the name blank for a random code), and copies it from the roster. The run stays off the public site, the catalogue and the calendar, and only someone with the link can register. Anyone the link is forwarded to can use it too, so if it spreads, press Replace link: the old one stops working and everyone already registered keeps their slot.',
             },
             {
                 heading: 'Moving a published run',

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\SupervisoryEligibility;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -140,6 +141,14 @@ class TrainingController extends Controller
             // detail payload the modal fetches.
             'chargeOptions' => ChargeTo::options(),
         ]);
+    }
+
+    /** The short invitation link, which opens the training's own page. */
+    public function invited(string $token): RedirectResponse
+    {
+        $training = Training::where('invite_only', true)->where('invite_token', $token)->firstOrFail();
+
+        return redirect()->route('trainings.show', ['training' => $training->slug, 'invite' => $training->invite_token]);
     }
 
     /**

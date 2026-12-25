@@ -64,7 +64,7 @@ function replace() {
         <AppConfirmModal
             :open="confirming"
             title="Replace the invitation link?"
-            description="The current link stops working, so you will need to send the new one to anyone who has not registered yet. People already registered keep their slots."
+            description="The new link is a random code; to choose its name yourself, edit the training instead. The current link stops working, so send the new one to anyone who has not registered yet. People already registered keep their slots."
             confirm-label="Replace link"
             :processing="replacing"
             @confirm="replace"

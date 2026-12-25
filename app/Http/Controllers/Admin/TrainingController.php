@@ -382,6 +382,7 @@ class TrainingController extends Controller
             'accepts_walk_ins' => $training->accepts_walk_ins,
             'is_supervisory' => $training->is_supervisory,
             'invite_only' => $training->invite_only,
+            'invite_token' => $training->invite_token,
             'status' => $training->status->value,
             'rescheduled_from_training_id' => $training->rescheduled_from_training_id,
         ];
@@ -392,17 +393,21 @@ class TrainingController extends Controller
     {
         abort_unless($training->invite_only, 404);
 
-        $training->forceFill(['invite_token' => Str::random(40)])->save();
+        $training->update(['invite_token' => Training::newInviteToken()]);
+        $this->recordInviteLinkReplaced($training, $request);
 
-        // The token itself stays out of the log, which more people can read.
+        return back()->with('success', 'The invitation link has been replaced. The old one no longer works.');
+    }
+
+    /** The link itself stays out of the log, which more people can read. */
+    private function recordInviteLinkReplaced(Training $training, Request $request): void
+    {
         ActivityLogger::record(
             'training.invite_link_replaced',
             $training,
             "Invitation link replaced for “{$training->title}”.",
             causer: $request->user(),
         );
-
-        return back()->with('success', 'The invitation link has been replaced. The old one no longer works.');
     }
 
     /**
@@ -433,6 +438,8 @@ class TrainingController extends Controller
                 // A code identifies one run, so the copy must not claim the
                 // original's — the column is unique and would reject it anyway.
                 'training_code' => null,
+                // Nor its invitation link, which still opens the original.
+                'invite_token' => null,
                 'rescheduled_from_training_id' => $training->getKey(),
             ],
             'rescheduling' => [
@@ -523,7 +530,14 @@ class TrainingController extends Controller
         $data = $this->validated($request, $training);
         $experts = $this->pullExperts($data);
 
+        $hadLink = $training->invite_only;
+
         $training->update($data);
+
+        if ($hadLink && $training->wasChanged('invite_token')) {
+            $this->recordInviteLinkReplaced($training, $request);
+        }
+
         $this->syncExperts($training, $experts);
 
         return redirect()
@@ -562,6 +576,11 @@ class TrainingController extends Controller
      */
     private function validated(Request $request, ?Training $training = null): array
     {
+        // "RACCS 2025" is a fine thing to type; the link it makes is raccs-2025.
+        if ($request->has('invite_token')) {
+            $request->merge(['invite_token' => Str::slug($request->string('invite_token')->toString()) ?: null]);
+        }
+
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'training_code' => [
@@ -644,6 +663,10 @@ class TrainingController extends Controller
             // certificate is defensible.
             'is_supervisory' => ['boolean'],
             'invite_only' => ['boolean'],
+            'invite_token' => [
+                'nullable', 'string', 'min:4', 'max:60',
+                Rule::unique('trainings', 'invite_token')->ignore($training),
+            ],
             'status' => ['required', Rule::enum(TrainingStatus::class)],
             /*
              * Set once, when a replacement run is created from the form that
@@ -658,6 +681,10 @@ class TrainingController extends Controller
                 Rule::notIn(array_filter([$training?->getKey()])),
                 Rule::exists('trainings', 'id'),
             ],
+        ], [
+            'invite_token.unique' => 'Another training already uses this link name. Choose a different one.',
+        ], [
+            'invite_token' => 'link name',
         ]);
 
         if ($training !== null) {
