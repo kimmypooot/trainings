@@ -90,9 +90,13 @@ const facts = computed(() => {
     const certificate = props.certificate;
 
     return [
+        { label: 'Type', value: certificate.type },
         { label: 'Issued', value: certificate.issued_at },
-        { label: 'Emailed', value: certificate.email_sent_at ?? 'Not yet', note: certificate.email },
-        {
+        // Issued to a listed name, with no account to email.
+        certificate.email
+            ? { label: 'Emailed', value: certificate.email_sent_at ?? 'Not yet', note: certificate.email }
+            : { label: 'Emailed', value: 'No email address', note: 'Issued from a list of names' },
+        certificate.verify_url && {
             label: 'Checked by the public',
             value: times(certificate.verifications, 'time'),
             note: certificate.last_verified_at && `Last on ${certificate.last_verified_at}`,
@@ -102,12 +106,12 @@ const facts = computed(() => {
             value: times(certificate.downloads, 'time'),
             note: certificate.last_downloaded_at && `Last on ${certificate.last_downloaded_at}`,
         },
-    ];
+    ].filter(Boolean);
 });
 </script>
 
 <template>
-    <Head :title="certificate.number" />
+    <Head :title="certificate.number ?? certificate.type" />
 
     <AuthenticatedLayout title="Certificate" current="admin-certificates">
         <div class="mx-auto max-w-7xl space-y-5">
@@ -122,10 +126,12 @@ const facts = computed(() => {
             <AppAlert v-if="certificate.revoked" tone="danger">
                 Revoked {{ certificate.revoked.at }}<template v-if="certificate.revoked.by">
                     by {{ certificate.revoked.by }}</template>. Reason: {{ certificate.revoked.reason }}.
-                The verify page reports this certificate as no longer valid, and the participant can
-                no longer download it.
+                <template v-if="certificate.verify_url">
+                    The verify page reports this certificate as no longer valid.
+                </template>
+                <template v-if="certificate.email">The participant can no longer download it.</template>
             </AppAlert>
-            <AppAlert v-else-if="!certificate.email_sent_at" tone="warning">
+            <AppAlert v-else-if="certificate.email && !certificate.email_sent_at" tone="warning">
                 This certificate has never been emailed to the participant.
             </AppAlert>
 
@@ -135,7 +141,7 @@ const facts = computed(() => {
             >
                 <div class="min-w-0 p-5 sm:p-6 lg:p-8">
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                        <p class="font-mono text-sm font-semibold text-csc-blue">{{ certificate.number }}</p>
+                        <p class="font-mono text-sm font-semibold text-csc-blue">{{ certificate.number ?? certificate.type }}</p>
                         <AppBadge v-if="certificate.revoked" status="cancelled" label="Revoked" />
                         <AppBadge v-else status="verified" label="Valid" />
                     </div>
@@ -194,7 +200,14 @@ const facts = computed(() => {
                     the page next to a printout and confirm they are looking
                     at the same certificate.
                 -->
+                <p
+                    v-if="!certificate.verify_url"
+                    class="border-t border-csc-line bg-csc-blue-tint/40 p-5 text-sm text-csc-ink-muted sm:p-6 lg:border-t-0 lg:border-l"
+                >
+                    A Certificate of Appearance has no number or QR code, so there is no public verification page for it.
+                </p>
                 <div
+                    v-else
                     class="flex flex-col items-center gap-4 border-t border-csc-line bg-csc-blue-tint/40 p-5 sm:p-6 lg:border-t-0 lg:border-l"
                 >
                     <figure class="text-center">
@@ -212,6 +225,7 @@ const facts = computed(() => {
             </section>
 
             <AppCard
+                v-if="certificate.verify_url"
                 title="Verification History"
                 subtitle="Every public lookup of this certificate, newest first. Capped at the last 100."
                 :padded="verifications.length > 0"

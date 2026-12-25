@@ -60,7 +60,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>{{ $certificate->certificate_number }}</title>
+    <title>{{ $certificate->reference() }}</title>
     <style>
         @page { margin: 0; }
 
@@ -73,12 +73,8 @@
             and the Windows separator does not survive its URL parser.
 
             Only the four faces CertificateEngine::renderA4() actually uses
-            for this category are registered — Calibri Regular/Italic for
-            body text, Roboto Bold for the title, Mirante Bold for the name
-            and training title. Certification/Appearance are not issued by
-            this deployment (see CLAUDE.md's note on certificate categories),
-            so their extra faces (Calibri Bold, Roboto Regular/Italic) are not
-            copied in until one of those is actually built.
+            are registered, plus the two its letters need: Roboto Regular for
+            the Certification and Calibri Bold for the Appearance's bold text.
         */
         @font-face {
             font-family: 'Calibri';
@@ -92,6 +88,20 @@
             font-weight: 400;
             font-style: italic;
             src: url("{{ str_replace(DIRECTORY_SEPARATOR, '/', resource_path('fonts/Calibri-Italic.ttf')) }}") format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Calibri';
+            font-weight: 700;
+            font-style: normal;
+            src: url("{{ str_replace(DIRECTORY_SEPARATOR, '/', resource_path('fonts/Calibri-Bold.ttf')) }}") format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Roboto';
+            font-weight: 400;
+            font-style: normal;
+            src: url("{{ str_replace(DIRECTORY_SEPARATOR, '/', resource_path('fonts/Roboto-Regular.ttf')) }}") format('truetype');
         }
 
         @font-face {
@@ -112,22 +122,28 @@
             margin: 0;
             font-family: 'Calibri', 'DejaVu Sans', sans-serif;
             color: #1f2937;
-            /* A4 portrait at 96dpi — matches v1's renderA4(), which is
-               'P' (portrait) throughout; only the merged/landscape formats
-               (a different certificate category this deployment does not
-               issue) are landscape in v1. */
+        }
+
+        /* One A4 portrait sheet at 96dpi. A merged certificate is two of them,
+           each scaled to half of a landscape page (1/√2, less a hair so
+           rounding cannot spill onto a second page). */
+        .sheet {
+            position: absolute;
+            top: 0;
+            left: 0;
             width: 794px;
             height: 1123px;
-            position: relative;
-            background-image: url("{{ str_replace(DIRECTORY_SEPARATOR, '/', resource_path('images/certificates/certificate_bg.jpg')) }}");
-            /* The supplied artwork is already A4-portrait proportioned
-               (4419×6250 ≈ the same 0.7071 ratio as 210×297mm), so a plain
-               100%/100% fill reaches every edge with no crop and no
-               distortion — cover would do the same here, but only because
-               the ratios already match. */
-            background-size: 100% 100%;
-            background-repeat: no-repeat;
         }
+
+        /* An <img>, not a background: dompdf copies a JPEG in as it is, but
+           redraws a background as a PNG, larger and at half the sharpness.
+           certificate_bg_150dpi.jpg is certificate_bg.jpg at 1240×1754, A4 at
+           150dpi; make it again if the artwork changes. */
+        .artwork { position: absolute; top: 0; left: 0; width: 794px; height: 1123px; }
+
+        .half { transform: scale(0.7065); transform-origin: 0 0; }
+        .half-right { left: 562px; }
+        .divider { position: absolute; top: 15px; left: 561px; height: 764px; border-left: 1px solid #bebebe; }
 
         /*
             Every text element shares this base — position is the only thing
@@ -282,9 +298,12 @@
             this template's equivalent of v1's own cursor moving further
             down the page after a wrapped MultiCell().
         */
-        .el-venue-1 { left: 113px; width: 567px; font-size: 19px; }
-        .el-venue-2 { left: 113px; width: 567px; font-size: 19px; }
-        .el-venue-3 { left: 113px; width: 567px; font-size: 19px; }
+        .el-venue { left: 113px; width: 567px; font-size: 19px; }
+
+        /* OTRS's credit line, italic, straight under the training title. */
+        .el-hours { left: 0; width: 794px; font-style: italic; font-size: 19px; }
+
+        .el-signature { position: absolute; }
 
         /*
             Ln(6) after the venue block; writeHTML(...). The offline branch
@@ -317,7 +336,6 @@
            (93px above its own top at this position, checked against the
            rendered PDF). */
         .el-signature-name {
-            top: 762px;
             left: 0;
             width: 794px;
             font-family: 'Mirante', 'DejaVu Sans', sans-serif;
@@ -330,7 +348,6 @@
            gap between the two cells. Moved down the same net 40px as the
            name above, to stay flush beneath it. */
         .el-signature-title {
-            top: 796px;
             left: 0;
             width: 794px;
             font-size: 23px;
@@ -366,44 +383,39 @@
             font-size: 11px;
             color: #4b5563;
         }
+
+        /* The two letters, Certification and Appearance: a flowing column, so a
+           long title pushes the signature down by itself. */
+        .letter-title {
+            left: 0;
+            width: 794px;
+            font-family: 'Roboto', 'DejaVu Sans', sans-serif;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #ec1c2d;
+        }
+        .letter { position: absolute; }
+        .letter p { position: static; margin: 0 0 12px; text-align: justify; text-indent: 40px; line-height: 1.4; }
+        .letter sup { font-size: 70%; }
+        .letter .letter-strong { font-weight: 700; color: #2a338f; }
+        .letter .letter-notice { font-weight: 700; }
+        /* OTRS set the whole Certification in Roboto, its number included. */
+        .sheet-certification .letter, .sheet-certification .cert-no { font-family: 'Roboto', 'DejaVu Sans', sans-serif; }
+        .letter-ink { height: 90px; text-align: center; }
+        .letter .letter-signatory, .letter .letter-signatory-title { margin: 0; text-align: center; text-indent: 0; line-height: 1; color: #2a338f; }
+        .letter .letter-signatory { font-family: 'Mirante', 'DejaVu Sans', sans-serif; font-size: 23px; margin-bottom: 10px; }
+        .letter .letter-signatory-title { font-size: 18px; margin-bottom: 4px; }
     </style>
 </head>
 <body>
-    <p class="el-this">This</p>
-    <p class="el-title">Certificate of Completion</p>
-
-    <p class="el-preamble">is given to</p>
-    <p class="el-name" style="font-size: {{ $nameSize }}px;">{{ $participant->name }}</p>
-    <div class="el-name-rule"></div>
-
-    <p class="el-action">for completing</p>
-    <p class="el-training" style="font-size: {{ $titleSize }}px;">
-        {!! implode('<br>', array_map('e', $trainingTitleLines)) !!}
-    </p>
-
-    @if ($training->mode === \App\Enums\TrainingMode::Online)
-        <p class="el-venue-1" style="top: {{ 492 + $titleWrapOffset }}px;">conducted online by the</p>
-        <p class="el-venue-2" style="top: {{ 518 + $titleWrapOffset }}px;">{{ config('office.name') }} on</p>
-        <p class="el-venue-3" style="top: {{ 545 + $titleWrapOffset }}px;">{{ $displayDate }}.</p>
-        <p class="el-given" style="top: {{ 590 + $titleWrapOffset }}px;">
-            Given this {{ $givenDay }}<sup>{{ $givenSuffix }}</sup> day of {{ $givenMonthYear }}.
-        </p>
-    @else
-        <p class="el-venue-1" style="top: {{ 492 + $titleWrapOffset }}px;">held on {{ $displayDate }} at the</p>
-        <p class="el-venue-2" style="top: {{ 522 + $titleWrapOffset }}px;">{{ $training->venue }}.</p>
-        <p class="el-given" style="top: {{ 567 + $titleWrapOffset }}px;">
-            Given this {{ $givenDay }}<sup>{{ $givenSuffix }}</sup> day of {{ $givenMonthYear }}.
-        </p>
+    @foreach ($sheets as $sheet)
+        <div class="sheet sheet-{{ $sheet['view'] }} {{ count($sheets) > 1 ? 'half' : '' }} {{ $loop->index > 0 ? 'half-right' : '' }}">
+            <img class="artwork" src="{{ str_replace(DIRECTORY_SEPARATOR, '/', resource_path('images/certificates/certificate_bg_150dpi.jpg')) }}" alt="">
+            @include('certificates.sheets.'.$sheet['view'], $sheet)
+        </div>
+    @endforeach
+    @if (count($sheets) > 1)
+        <div class="divider"></div>
     @endif
-
-    <p class="el-signature-name">{{ $signatoryName }}</p>
-    @if ($signatoryTitle)
-        <p class="el-signature-title">{{ $signatoryTitle }}</p>
-    @endif
-
-    <div class="verification">
-        <img class="qr" src="{{ $qr }}" alt="Verification QR code">
-        <p class="cert-no">Cert No: {{ $certificate->certificate_number }}</p>
-    </div>
 </body>
 </html>

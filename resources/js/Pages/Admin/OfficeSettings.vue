@@ -39,6 +39,8 @@ const form = useForm({
     certificate_prefix: props.office.certificate_prefix ?? '',
     default_signatory_name: props.office.default_signatory_name ?? '',
     default_signatory_title: props.office.default_signatory_title ?? '',
+    hrd_signatory_name: props.office.hrd_signatory_name ?? '',
+    hrd_signatory_title: props.office.hrd_signatory_title ?? '',
 });
 
 // Shown beside the region picker so the consequence of changing it is on the
@@ -158,8 +160,8 @@ const submit = () => form.post('/admin/office', { preserveScroll: true });
                 </AppFormSection>
 
                 <AppFormSection
-                    title="Certificate signatory"
-                    description="Who signs when the training itself does not name someone; a name on the training's own form always wins. Left blank, a certificate prints “Authorized Signatory”."
+                    title="Certificate signatories"
+                    description="The Director signs a Certificate of Completion, unless the training's own form names someone else. The HRD chief signs a Certification and a Certificate of Appearance. On online trainings their e-signature is printed too, taken from IMIS, so each name here must match the head of that office in IMIS."
                 >
                     <div class="grid gap-4 sm:grid-cols-2">
                         <AppInput
@@ -174,6 +176,20 @@ const submit = () => form.post('/admin/office', { preserveScroll: true });
                             label="Signatory's title"
                             hint="Printed beneath the name, e.g. &quot;Director IV&quot;."
                             :error="form.errors.default_signatory_title"
+                        />
+
+                        <AppInput
+                            v-model="form.hrd_signatory_name"
+                            label="HRD chief's name"
+                            hint="Printed on a Certification and a Certificate of Appearance."
+                            :error="form.errors.hrd_signatory_name"
+                        />
+
+                        <AppInput
+                            v-model="form.hrd_signatory_title"
+                            label="HRD chief's title"
+                            hint="Printed beneath the name, above “Human Resource Division”."
+                            :error="form.errors.hrd_signatory_title"
                         />
                     </div>
                 </AppFormSection>

@@ -87,7 +87,9 @@ const tile = (date) => {
                                         {{ certificate.title }}
                                     </Link>
                                 </h3>
-                                <p class="mt-1 text-sm text-csc-ink-muted">Issued {{ certificate.issued_at }}</p>
+                                <p class="mt-1 text-sm text-csc-ink-muted">
+                                    {{ certificate.type }}, issued {{ certificate.issued_at }}
+                                </p>
                                 <AppBadge v-if="certificate.revoked" status="cancelled" label="Withdrawn" class="mt-2" />
                             </div>
                         </div>
@@ -97,7 +99,7 @@ const tile = (date) => {
                             quote to an HR office, so it gets a line of its own
                             and one tap selects the whole of it.
                         -->
-                        <dl class="mt-4 rounded-lg bg-csc-blue-tint/60 px-4 py-3">
+                        <dl v-if="certificate.number" class="mt-4 rounded-lg bg-csc-blue-tint/60 px-4 py-3">
                             <dt class="text-xs text-csc-ink-subtle">Certificate No.</dt>
                             <dd class="mt-0.5 font-mono text-base font-semibold tracking-wide break-all text-csc-ink select-all">
                                 {{ certificate.number }}
@@ -125,6 +127,7 @@ const tile = (date) => {
                                 the download, quiet and still reachable.
                             -->
                             <a
+                                v-if="certificate.verify_url"
                                 :href="certificate.verify_url"
                                 class="inline-flex items-center justify-center gap-1.5 rounded py-1 text-sm font-medium text-csc-ink-muted transition-colors hover:text-csc-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue"
                             >

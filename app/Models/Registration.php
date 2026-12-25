@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CertificateType;
 use App\Enums\ChargeTo;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
@@ -96,10 +97,24 @@ class Registration extends Model
         return $this->hasMany(Attendance::class);
     }
 
-    /** @return HasOne<Certificate, $this> */
+    /**
+     * The certificate that proves completion, whichever format it was issued
+     * in. A valid one comes before a revoked one; an Appearance never counts.
+     *
+     * @return HasOne<Certificate, $this>
+     */
     public function certificate(): HasOne
     {
-        return $this->hasOne(Certificate::class);
+        return $this->hasOne(Certificate::class)
+            ->whereNot('type', CertificateType::Appearance)
+            ->orderByRaw('revoked_at IS NOT NULL')
+            ->orderBy('id');
+    }
+
+    /** @return HasMany<Certificate, $this> */
+    public function certificates(): HasMany
+    {
+        return $this->hasMany(Certificate::class);
     }
 
     /** The participant's end-of-day evaluations of this run's experts. */

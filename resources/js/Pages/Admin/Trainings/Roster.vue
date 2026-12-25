@@ -64,6 +64,8 @@ const props = defineProps({
     scopedTo: { type: String, default: null },
     attendanceStatuses: { type: Array, default: () => [] },
     supervisoryDocumentStatuses: { type: Array, default: () => [] },
+    /** The certificate formats this training's mode allows. */
+    certificateTypes: { type: Array, default: () => [] },
     scanLinks: { type: Array, default: () => [] },
     /** Null for roles that may not cut evaluation codes; the panel is then absent. */
     evaluationCodes: { type: Object, default: null },
@@ -190,11 +192,32 @@ const attendanceChoices = computed(() =>
     }))
 );
 
-const releaseCertificate = (id) =>
-    router.post(`/admin/registrations/${id}/certificate`, {}, { preserveScroll: true });
+// Which format to issue: to one participant, or to all of them when `registration` is null.
+const issuing = ref(null);
+const issueForm = useForm({ type: '' });
 
-const releaseAll = () =>
-    router.post(`/admin/trainings/${props.training.id}/certificates`, {}, { preserveScroll: true });
+const issuableTypes = computed(() => {
+    const allowed = issuing.value?.registration?.issuable_certificates;
+
+    return allowed ? props.certificateTypes.filter((type) => allowed.includes(type.value)) : props.certificateTypes;
+});
+
+const chooseCertificate = (registration = null) => {
+    issuing.value = { registration };
+    issueForm.type = issuableTypes.value[0]?.value ?? '';
+};
+
+const issueCertificates = () => {
+    const { registration } = issuing.value;
+
+    issueForm.post(
+        registration
+            ? `/admin/registrations/${registration.id}/certificate`
+            : `/admin/trainings/${props.training.id}/certificates`,
+        // Closed either way: a refusal is shown at the top of the page.
+        { preserveScroll: true, onFinish: () => (issuing.value = null) }
+    );
+};
 
 const awaitingCertificates = computed(() => props.counts.awaiting_certificates);
 
@@ -1321,6 +1344,15 @@ const printedAt = new Date().toLocaleString();
                         >
                             Export Roster (Excel)
                         </AppButton>
+                        <AppButton
+                            v-if="can.manage_roster && counts.status?.completed"
+                            variant="ghost"
+                            size="sm"
+                            icon="certificate"
+                            @click="chooseCertificate()"
+                        >
+                            Issue Certificates
+                        </AppButton>
                         <AppButton variant="ghost" size="sm" icon="print" :loading="printing" @click="printAttendanceSheet">
                             Print Attendance Sheet
                         </AppButton>
@@ -1402,7 +1434,7 @@ const printedAt = new Date().toLocaleString();
                 <p>
                     {{ awaitingCertificates }} completed participant(s) have no certificate yet.
                 </p>
-                <AppButton class="mt-3" size="sm" icon="certificate" @click="releaseAll">Issue All Certificates</AppButton>
+                <AppButton class="mt-3" size="sm" icon="certificate" @click="chooseCertificate()">Issue All Certificates</AppButton>
             </AppAlert>
 
             <!-- Catering needs this as a list, not buried per-row -->
@@ -1864,7 +1896,7 @@ const printedAt = new Date().toLocaleString();
                                         :cancellable="isCancellable(registration) && !hasFeeStatus(registration)"
                                         @decide="decide"
                                         @complete="markComplete"
-                                        @issue="releaseCertificate"
+                                        @issue="chooseCertificate"
                                         @cancel="cancelRegistration"
                                     />
                                 </td>
@@ -2005,7 +2037,7 @@ const printedAt = new Date().toLocaleString();
                                 :cancellable="isCancellable(registration) && !hasFeeStatus(registration)"
                                 @decide="decide"
                                 @complete="markComplete"
-                                @issue="releaseCertificate"
+                                @issue="chooseCertificate"
                                 @cancel="cancelRegistration"
                             />
                         </div>
@@ -2826,6 +2858,29 @@ const printedAt = new Date().toLocaleString();
                     <AppButton type="button" variant="ghost" @click="groupPaying = false">Cancel</AppButton>
                     <AppButton type="submit" :loading="groupForm.processing">
                         Record {{ selectedPayable.length }} Payment(s)
+                    </AppButton>
+                </div>
+            </form>
+        </AppModal>
+
+        <AppModal
+            :open="issuing !== null"
+            :title="issuing?.registration ? 'Issue a certificate' : 'Issue certificates to everyone'"
+            :subtitle="issuing?.registration?.name ?? 'Completed participants who do not have this format yet'"
+            @close="issuing = null"
+        >
+            <form class="space-y-5" @submit.prevent="issueCertificates">
+                <AppSelect v-model="issueForm.type" label="Certificate" :options="issuableTypes" required />
+                <p class="text-xs text-csc-ink-subtle">
+                    A Certificate of Appearance only confirms attendance and can be issued before the fee is paid.
+                    <template v-if="training.mode === 'online'">
+                        This is an online training, so the signatory's e-signature is added from IMIS.
+                    </template>
+                </p>
+                <div class="flex justify-end gap-2">
+                    <AppButton type="button" variant="ghost" @click="issuing = null">Cancel</AppButton>
+                    <AppButton type="submit" icon="certificate" :loading="issueForm.processing" :disabled="!issueForm.type">
+                        Issue
                     </AppButton>
                 </div>
             </form>

@@ -55,6 +55,15 @@ class ImportOtrsCertificates extends Command
             return self::SUCCESS;
         }
 
+        // OTRS's Certificates of Appearance carry no number and no QR code:
+        // there is nothing to verify, and without a number they would all
+        // overwrite one another in a single row.
+        [$rows, $unnumbered] = $rows->partition(fn (array $row) => $row['certificate_number'] !== '');
+
+        if ($unnumbered->isNotEmpty()) {
+            $this->line("{$unnumbered->count()} unnumbered certificate(s) (Appearance) left out: they have no QR code to verify.");
+        }
+
         $revoked = $rows->where('status', 'revoked')->count();
 
         if ($this->option('dry-run')) {

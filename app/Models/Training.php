@@ -42,6 +42,8 @@ use Illuminate\Support\Collection;
  * @property Carbon|null $registration_opens_at
  * @property Carbon|null $registration_closes_at
  * @property int|null $duration_days
+ * @property int|null $training_hours
+ * @property string|null $category
  * @property bool $payment_required
  * @property bool $accepts_promissory
  * @property bool $accepts_walk_ins
@@ -51,7 +53,7 @@ use Illuminate\Support\Collection;
  */
 #[Fillable([
     'title', 'slug', 'training_code', 'description', 'category', 'pillar', 'venue',
-    'venue_details', 'meeting_link', 'mode', 'starts_at', 'ends_at', 'duration_days',
+    'venue_details', 'meeting_link', 'mode', 'starts_at', 'ends_at', 'duration_days', 'training_hours',
     'registration_opens_at', 'registration_closes_at', 'capacity', 'signatory_name',
     'prerequisites', 'target_participants',
     'payment_required', 'payment_amount', 'accepts_promissory', 'accepts_walk_ins', 'is_supervisory',
@@ -70,6 +72,7 @@ class Training extends Model
             'registration_opens_at' => 'datetime',
             'registration_closes_at' => 'datetime',
             'duration_days' => 'integer',
+            'training_hours' => 'integer',
             'payment_required' => 'boolean',
             'payment_amount' => 'decimal:2',
             'accepts_promissory' => 'boolean',

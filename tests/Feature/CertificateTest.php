@@ -19,7 +19,9 @@ use App\Support\CertificateService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View as ViewInstance;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
@@ -782,45 +784,17 @@ class CertificateTest extends TestCase
 
     // --- The issuing office is a deployment fact, not a literal -----------
 
-    /**
-     * Render the stored certificate template the way CertificateService does,
-     * minus dompdf — the office strings are what is under test, not the PDF.
-     */
+    /** The signature line as the released certificate prints it. */
     private function renderCertificate(?Training $training = null): string
     {
-        $registration = $training
-            ? $this->completedRegistration($training)
-            : $this->completedRegistration();
-        $certificate = CertificateService::release($registration, $this->staff());
-        $certificate->loadMissing(['user.profile', 'training']);
-        $issuedOn = $certificate->generated_at ?? now();
+        $html = '';
+        View::composer('certificates.default', function (ViewInstance $view) use (&$html) {
+            $html = view()->file($view->getPath(), $view->getData())->render();
+        });
 
-        // Mirrors CertificateService::render()'s own resolution, so a test
-        // against this helper is a test against what actually ships — see
-        // that method for why the title only ever pairs with the default name.
-        $usingDefaultSignatory = $certificate->training->signatory_name === null
-            && config('office.default_signatory_name');
+        CertificateService::release($this->completedRegistration($training), $this->staff());
 
-        return view('certificates.default', [
-            'certificate' => $certificate,
-            'participant' => $certificate->user,
-            'training' => $certificate->training,
-            'qr' => 'data:image/png;base64,',
-            'givenDay' => (int) $issuedOn->format('j'),
-            'givenSuffix' => CertificateService::ordinalSuffix((int) $issuedOn->format('j')),
-            'givenMonthYear' => $issuedOn->format('F Y'),
-            'displayDate' => CertificateService::displayDateRange(
-                $certificate->training->starts_at,
-                $certificate->training->ends_at ?? $certificate->training->starts_at,
-            ),
-            'signatoryName' => $certificate->training->signatory_name
-                ?: (config('office.default_signatory_name') ?: 'Authorized Signatory'),
-            'signatoryTitle' => $usingDefaultSignatory ? config('office.default_signatory_title') : null,
-            'nameSize' => 34,
-            'titleSize' => 19,
-            'trainingTitleLines' => [$certificate->training->title],
-            'titleWrapOffset' => 0,
-        ])->render();
+        return $html;
     }
 
     /**
@@ -872,7 +846,7 @@ class CertificateTest extends TestCase
         $html = $this->renderCertificate();
 
         $this->assertStringContainsString('Authorized Signatory', $html);
-        $this->assertStringNotContainsString('class="signature-title"', $html);
+        $this->assertStringNotContainsString('class="el-signature-title"', $html);
     }
 
     /**

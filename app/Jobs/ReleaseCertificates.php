@@ -2,8 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Enums\RegistrationStatus;
-use App\Models\Registration;
+use App\Enums\CertificateType;
 use App\Models\Training;
 use App\Models\User;
 use App\Support\CertificateService;
@@ -26,29 +25,22 @@ class ReleaseCertificates implements ShouldQueue
         private readonly Training $training,
         private readonly User $releasedBy,
         private readonly ?int $fieldOfficeId = null,
+        private readonly CertificateType $type = CertificateType::Completion,
     ) {}
 
     public function handle(): void
     {
-        Registration::with(['user', 'training', 'payments'])
-            ->where('training_id', $this->training->getKey())
-            ->where('status', RegistrationStatus::Completed)
+        // The same query the controller counted, so the two cannot disagree.
+        CertificateService::awaiting($this->training, $this->type, $this->releasedBy, $this->fieldOfficeId)
+            ->with(['user', 'training', 'payments'])
             // Filtered here as well as guarded in the service: an outstanding
             // fee is an expected, ordinary state, and letting it surface as a
             // logged exception per row would bury the real failures.
-            ->feeCleared()
-            // Same opt-out the controller counts against, applied again here
-            // because the job is what actually mints the documents.
-            ->where('needs_certificate', true)
-            ->whereNot('user_id', $this->releasedBy->getKey())
-            ->when($this->fieldOfficeId !== null, fn ($query) => $query->whereHas(
-                'user.profile',
-                fn ($profile) => $profile->where('field_office_id', $this->fieldOfficeId)
-            ))
+            ->when($this->type->provesCompletion(), fn ($query) => $query->feeCleared())
             ->chunkById(25, function ($registrations) {
                 foreach ($registrations as $registration) {
                     try {
-                        CertificateService::release($registration, $this->releasedBy);
+                        CertificateService::release($registration, $this->releasedBy, $this->type);
                     } catch (\Throwable $e) {
                         Log::error('Could not release a certificate.', [
                             'registration_id' => $registration->getKey(),

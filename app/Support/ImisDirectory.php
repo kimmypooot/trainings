@@ -69,6 +69,17 @@ class ImisDirectory
         return ($row['id'] ?? null) === $imisUserId ? $row : null;
     }
 
+    /**
+     * The Director and the HRD chief with their saved e-signatures, for
+     * CertificateSignatory. Null when IMIS cannot be read.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function signatories(): ?array
+    {
+        return self::read('data', '/signatories');
+    }
+
     /** @return array<mixed>|null */
     private static function read(string $list, string $path = '', int $timeout = 10): ?array
     {

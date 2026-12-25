@@ -94,7 +94,8 @@ class OtrsCarryOverTest extends TestCase
             $table->id();
             $table->integer('participant_id');
             $table->integer('training_id');
-            $table->string('certificate_number');
+            // Null on an Appearance.
+            $table->string('certificate_number')->nullable();
             $table->string('cert_type')->nullable();
             $table->string('qr_code_data')->nullable();
             $table->string('status');
@@ -171,6 +172,21 @@ class OtrsCarryOverTest extends TestCase
         $this->assertSame('Customer Service', $old->training_title);
         $this->assertSame(8, $old->hours);
         $this->assertSame('valid', $old->status);
+    }
+
+    public function test_unnumbered_appearances_are_left_out_of_the_import(): void
+    {
+        $this->fakeOtrs();
+        DB::connection('otrs_fake')->table('otrs_certificates')->insert([
+            'participant_id' => 7, 'training_id' => 3, 'certificate_number' => null, 'cert_type' => 'Appearance',
+            'qr_code_data' => null, 'status' => 'active', 'issued_at' => '2025-06-11 10:00:00',
+        ]);
+
+        $this->artisan('tims:import-otrs-certificates', ['--connection' => 'otrs_fake'])
+            ->expectsOutputToContain('1 unnumbered')
+            ->assertSuccessful();
+
+        $this->assertSame(3, LegacyCertificate::count());
     }
 
     public function test_the_qr_code_otrs_printed_still_verifies(): void

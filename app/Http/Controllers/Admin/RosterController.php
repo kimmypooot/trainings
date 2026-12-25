@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\AttendanceStatus;
+use App\Enums\CertificateType;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\RegistrationStatus;
@@ -15,6 +16,7 @@ use App\Models\Registration;
 use App\Models\ScanLink;
 use App\Models\Training;
 use App\Models\User;
+use App\Support\CertificateService;
 use App\Support\OwnRecord;
 use App\Support\RegistrationService;
 use App\Support\RosterFilter;
@@ -58,7 +60,7 @@ class RosterController extends Controller
         // SmeEvaluationService::progressFor() reads both, and without it the
         // evaluation column would cost a query per participant.
         $registrations = Registration::with([
-            'user.profile.fieldOffice', 'attendances', 'certificate', 'payments',
+            'user.profile.fieldOffice', 'attendances', 'certificate', 'certificates', 'payments',
             'supervisoryDocumentReviewer', 'dayEvaluations',
         ])
             ->where('training_id', $training->getKey())
@@ -103,6 +105,7 @@ class RosterController extends Controller
                 'capacity' => $training->capacity,
                 'status_label' => $training->status->label(),
                 'duration_days' => $training->duration_days,
+                'mode' => $training->mode->value,
                 'is_supervisory' => $training->is_supervisory,
                 // Whether this run collects evaluations at all. A training with
                 // no panel assigned has nothing to chase, so the roster drops
@@ -296,6 +299,7 @@ class RosterController extends Controller
              * session, not the search. Small enough to send whole: a name and a
              * line of text for the few participants who have one.
              */
+            'certificateTypes' => CertificateType::options($training->mode),
             'restrictions' => $registrations
                 ->filter(fn (Registration $r) => filled($r->user->profile?->food_restrictions_details))
                 ->map(fn (Registration $r) => [
@@ -359,6 +363,7 @@ class RosterController extends Controller
                 'certificate_number' => $registration->certificate?->isReleased()
                     ? $registration->certificate->certificate_number
                     : null,
+                'issuable_certificates' => CertificateService::issuableTypes($registration, $training),
                 // Drives the "fee outstanding" note where a promissory note is
                 // still standing in for the money.
                 'fee_cleared' => $registration->hasClearedFee(),

@@ -50,6 +50,7 @@ const form = useForm({
     starts_at: props.training?.starts_at ?? '',
     ends_at: props.training?.ends_at ?? '',
     duration_days: props.training?.duration_days ?? '',
+    training_hours: props.training?.training_hours ?? '',
     registration_opens_at: props.training?.registration_opens_at ?? '',
     registration_closes_at: props.training?.registration_closes_at ?? '',
     capacity: props.training?.capacity ?? '',
@@ -465,9 +466,19 @@ const submit = () => {
                 <AppFormSection title="Audience and Credit" description="Who it is for, and who signs the certificates.">
                     <div class="grid gap-5">
                         <AppInput
+                            v-model="form.training_hours"
+                            label="Training Hours"
+                            type="number"
+                            min="1"
+                            max="999"
+                            hint="Credited on the certificate, e.g. “Credit of Twenty-four [24] Technical Training Hours”. Leave blank to print no hours."
+                            :error="form.errors.training_hours"
+                        />
+
+                        <AppInput
                             v-model="form.signatory_name"
                             label="Certificate Signatory"
-                            hint="Printed on the signature line of this run's certificates. Usually the Regional Director, not an expert above."
+                            hint="Printed on the signature line of this run's certificates. Usually the Regional Director, not an expert above. On an online training their IMIS e-signature is printed too."
                             :error="form.errors.signatory_name"
                         />
 

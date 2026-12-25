@@ -80,7 +80,7 @@ class SpreadsheetExport
      * than a cosmetic one. Anything unexpected yields a null cookie and the
      * caller simply falls back to its timeout.
      */
-    private static function handshakeCookie(): Cookie
+    public static function handshakeCookie(): Cookie
     {
         $token = (string) request()->query('_dl', '');
         $valid = $token !== '' && preg_match('/^[A-Za-z0-9]{1,64}$/', $token) === 1;

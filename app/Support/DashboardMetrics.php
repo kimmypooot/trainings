@@ -428,7 +428,7 @@ final class DashboardMetrics
                 'key' => 'certificates',
                 'label' => 'Certificates not yet emailed',
                 'count' => self::scopeToOffice(
-                    Certificate::whereNotNull('generated_at')->whereNull('email_sent_at'),
+                    Certificate::whereNotNull('generated_at')->awaitingEmail(),
                     'user.profile',
                     $officeId,
                 )->count(),

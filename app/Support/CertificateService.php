@@ -2,13 +2,21 @@
 
 namespace App\Support;
 
+use App\Enums\CertificateType;
 use App\Enums\RegistrationStatus;
+use App\Enums\TrainingMode;
+use App\Jobs\RenderCertificate;
 use App\Models\Certificate;
+use App\Models\CertificateBatch;
 use App\Models\Registration;
+use App\Models\Training;
 use App\Models\User;
 use App\Notifications\CertificateReleased;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonInterface;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -71,11 +79,14 @@ class CertificateService
     /**
      * Issue a certificate for a completed registration.
      *
-     * Idempotent on the registration: calling it twice returns the existing
-     * certificate rather than minting a second number for the same person.
+     * Idempotent on the registration and format: calling it twice returns the
+     * existing certificate rather than minting a second number for the same person.
      */
-    public static function release(Registration $registration, User $releasedBy): Certificate
-    {
+    public static function release(
+        Registration $registration,
+        User $releasedBy,
+        CertificateType $type = CertificateType::Completion,
+    ): Certificate {
         OwnRecord::refuse($releasedBy, $registration->user_id, 'certificate');
 
         $registration->loadMissing(['user', 'training', 'payments']);
@@ -86,6 +97,12 @@ class CertificateService
             ]);
         }
 
+        if (! $type->allowedFor($registration->training->mode)) {
+            throw ValidationException::withMessages([
+                'certificate' => "{$type->label()} is for face-to-face trainings only.",
+            ]);
+        }
+
         /*
          * A promissory note buys a seat, not a certificate. The office lets the
          * participant attend on the strength of the note, but the document that
@@ -93,7 +110,7 @@ class CertificateService
          * it is the only leverage left once the training is over, and a
          * certificate cannot be recalled after it has been handed out.
          */
-        if (! $registration->hasClearedFee()) {
+        if ($type->provesCompletion() && ! $registration->hasClearedFee()) {
             throw ValidationException::withMessages([
                 'certificate' => sprintf(
                     '%s attended on a promissory note. The certificate is held until the fee is paid and verified.',
@@ -102,8 +119,11 @@ class CertificateService
             ]);
         }
 
-        $certificate = DB::transaction(function () use ($registration, $releasedBy) {
+        CertificateSignatory::ensureAvailable($registration->training, $type);
+
+        $certificate = self::numbered(function () use ($registration, $releasedBy, $type) {
             $existing = Certificate::where('registration_id', $registration->getKey())
+                ->where('type', $type)
                 ->lockForUpdate()
                 ->first();
 
@@ -112,10 +132,13 @@ class CertificateService
             }
 
             return $existing ?? Certificate::create([
+                'type' => $type,
                 'registration_id' => $registration->getKey(),
                 'user_id' => $registration->user_id,
                 'training_id' => $registration->training_id,
-                'certificate_number' => self::nextNumber($registration),
+                'certificate_number' => $type->provesCompletion()
+                    ? self::nextNumber($registration->training->starts_at)
+                    : null,
                 // Random, not sequential: this is the public lookup key, and a
                 // guessable one would expose every certificate ever issued.
                 'verification_code' => Str::random(32),
@@ -139,7 +162,7 @@ class CertificateService
         ActivityLogger::record(
             'certificate.released',
             $certificate,
-            "Certificate {$certificate->certificate_number} issued to {$registration->user->name}.",
+            "{$type->label()} {$certificate->certificate_number} issued to {$registration->user->name}.",
             [
                 'training_id' => $registration->training_id,
                 'registration_id' => $registration->getKey(),
@@ -152,6 +175,132 @@ class CertificateService
         $certificate->forceFill(['email_sent_at' => now()])->save();
 
         return $certificate;
+    }
+
+    /**
+     * The completed registrations of a run still waiting for this format, for
+     * the bulk release and the count shown before it.
+     *
+     * @return Builder<Registration>
+     */
+    public static function awaiting(Training $training, CertificateType $type, User $releasedBy, ?int $fieldOfficeId = null): Builder
+    {
+        return Registration::query()
+            ->where('training_id', $training->getKey())
+            ->where('status', RegistrationStatus::Completed)
+            // Said at registration that they do not need one. Individual
+            // release still works if they change their mind.
+            ->where('needs_certificate', true)
+            // Another officer releases their own; see OwnRecord.
+            ->whereNot('user_id', $releasedBy->getKey())
+            ->whereDoesntHave('certificates', fn ($query) => $query->where('type', $type)->whereNotNull('generated_at'))
+            ->when($fieldOfficeId !== null, fn ($query) => $query->whereHas(
+                'user.profile',
+                fn ($profile) => $profile->where('field_office_id', $fieldOfficeId)
+            ));
+    }
+
+    /**
+     * The formats HRD may still issue on a registration, for the roster.
+     * release() decides; this only keeps the screen from offering a refusal.
+     *
+     * @return array<int, string>
+     */
+    public static function issuableTypes(Registration $registration, Training $training): array
+    {
+        if ($registration->status !== RegistrationStatus::Completed) {
+            return [];
+        }
+
+        $issued = $registration->certificates->filter(fn (Certificate $certificate) => $certificate->isReleased())->pluck('type');
+        $cleared = $registration->hasClearedFee();
+
+        return collect(CertificateType::cases())
+            ->filter(fn (CertificateType $type) => $type->allowedFor($training->mode)
+                && ($cleared || ! $type->provesCompletion())
+                && ! $issued->contains($type))
+            ->map->value
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Issue to a list of names, for a training that was never registered here.
+     *
+     * The rows and their numbers are written together; each PDF is then drawn
+     * by its own job, so one failure costs one certificate and not the batch.
+     *
+     * @param  array<string, mixed>  $details  CertificateBatch attributes
+     * @param  array<int, array{name: string, position: string|null, agency: string|null}>  $people
+     */
+    public static function issueBatch(array $details, array $people, User $issuedBy): CertificateBatch
+    {
+        $batch = new CertificateBatch([...$details, 'created_by' => $issuedBy->getKey()]);
+
+        CertificateSignatory::ensureAvailable($batch, $batch->type);
+
+        self::numbered(function () use ($batch, $people, $issuedBy) {
+            $batch->save();
+
+            foreach ($people as $person) {
+                Certificate::create([
+                    'type' => $batch->type,
+                    'certificate_batch_id' => $batch->getKey(),
+                    'recipient_name' => $person['name'],
+                    'recipient_position' => $person['position'],
+                    'recipient_agency' => $person['agency'],
+                    'certificate_number' => $batch->type->provesCompletion() ? self::nextNumber($batch->starts_at) : null,
+                    'verification_code' => Str::random(32),
+                    'generated_by' => $issuedBy->getKey(),
+                ]);
+            }
+        });
+
+        ActivityLogger::record(
+            'certificate.batch_issued',
+            $batch,
+            sprintf('%d × %s issued for “%s”.', count($people), $batch->type->label(), $batch->title),
+            ['certificates' => count($people)],
+            $issuedBy,
+        );
+
+        self::renderBatch($batch);
+
+        return $batch;
+    }
+
+    /** Queue whatever in the batch has no PDF yet. Safe to call again after a failure. */
+    public static function renderBatch(CertificateBatch $batch): int
+    {
+        $waiting = $batch->certificates()->whereNull('generated_at')->pluck('id');
+
+        $waiting->each(fn (int $id) => RenderCertificate::dispatch($id));
+
+        return $waiting->count();
+    }
+
+    /** Draw a batch certificate's PDF, once. */
+    public static function renderIssued(Certificate $certificate): void
+    {
+        if ($certificate->isReleased()) {
+            return;
+        }
+
+        $certificate->forceFill(['file_path' => self::render($certificate), 'generated_at' => now()])->save();
+    }
+
+    /**
+     * Run a transaction that hands out certificate numbers, one at a time:
+     * two officers issuing together would otherwise read the same last number.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $issue
+     * @return T
+     */
+    private static function numbered(Closure $issue): mixed
+    {
+        return Cache::lock('certificate-numbers', 60)->block(30, fn () => DB::transaction($issue));
     }
 
     /**
@@ -191,7 +340,7 @@ class CertificateService
         ActivityLogger::record(
             'certificate.regenerated',
             $certificate,
-            "Certificate {$certificate->certificate_number} PDF regenerated for {$certificate->user->name}.",
+            "{$certificate->reference()} PDF regenerated for {$certificate->holderName()}.",
             [
                 'training_id' => $certificate->training_id,
                 'registration_id' => $certificate->registration_id,
@@ -249,7 +398,7 @@ class CertificateService
             ActivityLogger::record(
                 'certificate.revoked',
                 $locked,
-                "Certificate {$locked->certificate_number} of {$locked->user->name} revoked.",
+                "{$locked->reference()} of {$locked->holderName()} revoked.",
                 [
                     'reason' => $reason,
                     'training_id' => $locked->training_id,
@@ -267,105 +416,148 @@ class CertificateService
      */
     private static function render(Certificate $certificate): string
     {
-        $certificate->loadMissing(['user.profile', 'training']);
+        $certificate->loadMissing(['user.profile', 'training', 'batch']);
 
-        $issuedOn = $certificate->generated_at ?? now();
+        $sheets = array_map(
+            fn (CertificateType $sheet) => self::sheet($certificate, $sheet),
+            $certificate->type->sheets(),
+        );
 
-        /*
-         * The training's own `signatory_name` wins when a run sets one — that
-         * is what lets a training actually presided over by someone else say
-         * so. Otherwise this falls back to the office-wide default from
-         * OfficeSetting, and only then to the generic "Authorized Signatory"
-         * the template always had.
-         *
-         * The title line is shown only alongside the *office default* name,
-         * never alongside a per-training override: `office.default_signatory_title`
-         * is known to pair with `office.default_signatory_name`, but a
-         * training that names a different signatory (a guest facilitator,
-         * say) has told us a name, not a title, and printing the office
-         * default's title under a different person's name would misstate who
-         * they are.
-         */
-        $usingDefaultSignatory = $certificate->training->signatory_name === null
-            && config('office.default_signatory_name');
-
-        $signatoryName = $certificate->training->signatory_name
-            ?: (config('office.default_signatory_name') ?: 'Authorized Signatory');
-
-        $signatoryTitle = $usingDefaultSignatory ? config('office.default_signatory_title') : null;
-
-        $pdf = Pdf::loadView('certificates.default', [
-            'certificate' => $certificate,
-            'participant' => $certificate->user,
-            'training' => $certificate->training,
-            // Small and logo-free: at this size the CSC mark would eat enough
-            // modules to stop the code scanning off a printed page.
-            'qr' => QrCodeBuilder::dataUri($certificate->verificationUrl(), size: 300, withLogo: false),
-            // "Given this 15th day of June 2026." — ported from v1's wording.
-            // Split into pieces here rather than computed in the template:
-            // ordinal-suffix arithmetic is a fact about the date, not a view
-            // concern, and a template has no business doing date math dompdf
-            // then has to render into HTML anyway.
-            'givenDay' => (int) $issuedOn->format('j'),
-            'givenSuffix' => self::ordinalSuffix((int) $issuedOn->format('j')),
-            'givenMonthYear' => $issuedOn->format('F Y'),
-            // v1's own date string for the venue sentence — never "held from
-            // X to Y", which this template invented for a multi-day run
-            // before this pass. A single smart range reads correctly whether
-            // the run is one day or several: see displayDateRange().
-            // A null ends_at means a single-day run — Training's own
-            // convention (see its docblock) — so starts_at stands in as the
-            // end for that purpose here too.
-            'displayDate' => self::displayDateRange(
-                $certificate->training->starts_at,
-                $certificate->training->ends_at ?? $certificate->training->starts_at,
-            ),
-            'signatoryName' => $signatoryName,
-            'signatoryTitle' => $signatoryTitle,
-            // A long name or training title is common enough (agency names,
-            // multi-part course titles) that fixed point sizes either clip or
-            // wrap unpredictably in dompdf, which cannot be asked mid-render
-            // to measure its own text the way TCPDF's GetStringWidth loop in
-            // v1 does. This is that loop's spirit without the capability:
-            // point size is a function of character count, computed once,
-            // ahead of render.
-            //
-            // Base and floor are v1's own point sizes for this category
-            // (26pt→18pt for the name, 24pt→20pt for the training title),
-            // converted to px at 96dpi (×4/3) — not the arbitrary pixel
-            // values an earlier pass of this template picked by eye, which
-            // is why the rendered PDF looked smaller than intended: nothing
-            // was actually wrong with $nameSize/$titleSize being applied,
-            // the numbers going in were just too small.
-            'nameSize' => $nameSize = self::shrinkToFit($certificate->user->name, base: 35, min: 24, threshold: 28),
-            'titleSize' => $titleSize = self::shrinkToFit($certificate->training->title, base: 32, min: 27, threshold: 46),
-            // Wrapped here, once, rather than left as one string inside a
-            // width-constrained box for dompdf to wrap on its own — see
-            // wrapLines() for why that measured wider than it should and
-            // overflowed the box.
-            'trainingTitleLines' => $trainingTitleLines = self::wrapLines(
-                $certificate->training->title,
-                self::MIRANTE_FONT,
-                $titleSize,
-                self::TRAINING_TITLE_BOX_WIDTH,
-            ),
-            // How far to push every element below the training title down,
-            // for the same reason v1's own MultiCell() does: a title that
-            // wraps onto a second line needs the rest of the layout to make
-            // room for it, not print through it. shrinkToFit() above keeps
-            // most titles to one line, but a long one still wraps — and
-            // unlike v1, nothing here has a cursor that naturally reflows
-            // when that happens, so the offset has to be measured and
-            // applied explicitly.
-            'titleWrapOffset' => (count($trainingTitleLines) - 1)
-                * (int) round($titleSize * self::WRAPPED_LINE_HEIGHT_MULTIPLIER),
-        ])->setPaper('a4', 'portrait');
+        $pdf = Pdf::loadView('certificates.default', ['certificate' => $certificate, 'sheets' => $sheets])
+            ->setPaper('a4', count($sheets) > 1 ? 'landscape' : 'portrait')
+            // Only the characters used: whole fonts were most of each file.
+            ->setOption('isFontSubsettingEnabled', true);
 
         $path = "certificates/{$certificate->verification_code}.pdf";
 
         Storage::disk(self::DISK)->put($path, $pdf->output());
 
         return $path;
+    }
+
+    /**
+     * Everything one drawn sheet prints.
+     *
+     * @return array<string, mixed>
+     */
+    private static function sheet(Certificate $certificate, CertificateType $type): array
+    {
+        $source = $certificate->source();
+        $profile = $certificate->user?->profile;
+        $holder = mb_strtoupper($certificate->holderName());
+        $online = $source->mode === TrainingMode::Online;
+
+        // Dated on the training's last day, as OTRS did, not the day it was released.
+        // A null ends_at means a single-day run.
+        $given = $source->ends_at ?? $source->starts_at;
+        $displayDate = self::displayDateRange($source->starts_at, $given);
+
+        $signatory = CertificateSignatory::for($source, $type);
+        $hours = $source->training_hours;
+
+        // Base and floor are v1's own point sizes (26pt→18pt for the name,
+        // 24pt→20pt for the title) in px at 96dpi. dompdf cannot measure its
+        // own text mid-render, so the size is worked out here, once.
+        $titleSize = self::shrinkToFit($source->title, base: 32, min: 27, threshold: 46);
+        // Wrapped here rather than by dompdf — see wrapLines().
+        $titleLines = self::wrapLines($source->title, self::MIRANTE_FONT, $titleSize, self::TRAINING_TITLE_BOX_WIDTH);
+        // A wrapped title and the credit line both push what follows down.
+        $titleWrapOffset = (count($titleLines) - 1) * (int) round($titleSize * self::WRAPPED_LINE_HEIGHT_MULTIPLIER);
+        $offset = $titleWrapOffset + ($hours ? 32 : 0);
+
+        $givenTop = ($online ? 590 : 567) + $offset;
+
+        $heldClause = match ($source->mode) {
+            TrainingMode::Online => "held online via {$source->venue}",
+            TrainingMode::Hybrid => 'held via a hybrid (in-person and online) setup',
+            TrainingMode::FaceToFace => "held at the {$source->venue}",
+        };
+
+        return [
+            'view' => $type->value,
+            'source' => $source,
+            'holder' => $holder,
+            'position' => $certificate->recipient_position ?? $profile?->position_title,
+            'agency' => $certificate->recipient_agency ?? $profile?->organization_name,
+            'number' => $certificate->certificate_number,
+            // Small and logo-free: at this size the CSC mark would eat enough
+            // modules to stop the code scanning off a printed page.
+            'qr' => $type->provesCompletion()
+                ? QrCodeBuilder::dataUri($certificate->verificationUrl(), size: 300, withLogo: false)
+                : null,
+            'given' => $given,
+            'givenSuffix' => self::ordinalSuffix($given->day),
+            'displayDate' => $displayDate,
+            'hours' => $hours,
+            'hoursInWords' => $hours ? self::inWords($hours) : null,
+            'hoursLabel' => trim("{$source->category} Training Hours"),
+            'nameSize' => self::shrinkToFit($holder, base: 35, min: 24, threshold: 28),
+            'titleSize' => $titleSize,
+            'titleLines' => $titleLines,
+            'titleWrapOffset' => $titleWrapOffset,
+            'venueLines' => $online
+                ? [
+                    ['top' => 492 + $offset, 'text' => 'conducted online by the'],
+                    ['top' => 518 + $offset, 'text' => config('office.name').' on'],
+                    ['top' => 545 + $offset, 'text' => "{$displayDate}."],
+                ]
+                : [
+                    ['top' => 492 + $offset, 'text' => "held on {$displayDate} at the"],
+                    ['top' => 522 + $offset, 'text' => "{$source->venue}."],
+                ],
+            'givenTop' => $givenTop,
+            // v1's own floor and ceiling: clear of the text above, and of the
+            // mark at the foot of the artwork.
+            'signatureTop' => min(max(762, $givenTop + 110), 858),
+            'heldClause' => $heldClause,
+            'issuedAt' => $online ? config('office.name').', '.config('office.address') : $source->venue,
+            'letterSize' => self::shrinkToFit(
+                $holder.$source->title.$source->venue,
+                // OTRS's 15pt Calibri and 13pt Roboto. In whole points: dompdf
+                // draws at one decimal but measures exactly, so 17px (12.75pt)
+                // ran a long name into the comma after it.
+                base: $type === CertificateType::Appearance ? 15 : 13,
+                min: $type === CertificateType::Appearance ? 13 : 11,
+                threshold: 160,
+            ),
+            'signatory' => $signatory,
+            'signature' => self::signatureImage($signatory['signature']),
+        ];
+    }
+
+    /**
+     * The e-signature sized to sit over the name without being stretched.
+     *
+     * @return array{src: string, width: int, height: int}|null
+     */
+    private static function signatureImage(?string $png): ?array
+    {
+        if ($png === null) {
+            return null;
+        }
+
+        [$width, $height] = getimagesizefromstring($png);
+        $scale = min(204 / $width, 80 / $height);
+
+        return [
+            'src' => 'data:image/png;base64,'.base64_encode($png),
+            'width' => (int) round($width * $scale),
+            'height' => (int) round($height * $scale),
+        ];
+    }
+
+    /** Training hours spelled out, 1 to 999. */
+    public static function inWords(int $number): string
+    {
+        $ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+            'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+        $tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+        return match (true) {
+            $number < 20 => $ones[$number],
+            $number < 100 => $tens[intdiv($number, 10)].($number % 10 ? '-'.$ones[$number % 10] : ''),
+            default => $ones[intdiv($number, 100)].' hundred'.($number % 100 ? ' '.self::inWords($number % 100) : ''),
+        };
     }
 
     /**
@@ -483,14 +675,11 @@ class CertificateService
      * region-coded prefix (CSC8 for Region VIII, say) sets it explicitly. It
      * defaults to CERT.
      */
-    private static function nextNumber(Registration $registration): string
+    private static function nextNumber(CarbonInterface $startsAt): string
     {
-        $year = $registration->training->starts_at->format('Y');
+        $year = $startsAt->format('Y');
         $prefix = config('office.certificate_prefix');
-        $sequence = Certificate::whereHas(
-            'training',
-            fn ($query) => $query->whereYear('starts_at', $year)
-        )->count() + 1;
+        $sequence = Certificate::where('certificate_number', 'like', "%-{$year}-%")->count() + 1;
 
         do {
             $number = sprintf('%s-%s-%05d', $prefix, $year, $sequence);

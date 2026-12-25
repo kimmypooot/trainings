@@ -36,7 +36,9 @@ import LegalLayout from '@/Layouts/LegalLayout.vue';
                     your date of birth, sex, civil status, mobile number, city and province, employment status, salary
                     grade, position level, and, where recorded, your status as a person with disability. These fill in
                     your participant profile form, and are saved only after you have checked and submitted it. We do
-                    not receive your government ID numbers, pay, or house address.
+                    not receive your government ID numbers, pay, or house address. If you sign certificates as head of
+                    the office or of its Human Resource Division, we read the e-signature you saved in IMIS and print it
+                    on certificates of online trainings.
                 </li>
                 <li>
                     <strong>Employer and location data:</strong> your agency, sector, and workplace region, province,

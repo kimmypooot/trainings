@@ -513,56 +513,28 @@ class ExportController extends Controller
     {
         $this->recordDownload($request, 'the certificate register', $request->query());
 
-        $query = Certificate::query()
-            ->with(['user.profile.fieldOffice', 'training'])
-            // A row with no file is a half-finished release, not a certificate.
-            ->whereNotNull('generated_at')
-            ->when(
-                $request->string('search')->toString(),
-                fn ($inner, $search) => $inner->where(fn ($q) => $q
-                    ->where('certificate_number', 'like', "%{$search}%")
-                    ->orWhereHas('user', fn ($user) => $user
-                        ->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                    )
-                    ->orWhereHas('training', fn ($training) => $training->where('title', 'like', "%{$search}%"))
-                )
-            )
-            ->when(
-                $request->string('training')->toString(),
-                fn ($inner, $id) => $inner->where('training_id', $id)
-            )
-            ->when(
-                $request->string('emailed')->toString() === '1',
-                fn ($inner) => $inner->whereNotNull('email_sent_at')
-            )
-            ->when(
-                $request->string('emailed')->toString() === '0',
-                fn ($inner) => $inner->whereNull('email_sent_at')
-            )
-            ->when(
-                $request->string('year')->toString(),
-                fn ($inner, $year) => $inner->whereYear('generated_at', $year)
-            );
-
-        $query = $this->scoped($request, $query);
+        $query = Certificate::register(
+            $request->only(['search', 'training', 'batch', 'type', 'emailed', 'year']),
+            $request->user()->scopedFieldOfficeId(),
+        )->with(['user', 'training', 'batch']);
 
         return SpreadsheetExport::download(
             'csc-trains-certificates',
             [
-                'Certificate No.', 'Participant', 'Email', 'Training', 'Issued On',
+                'Certificate No.', 'Type', 'Participant', 'Email', 'Training', 'Issued On',
                 'Emailed On', 'Verifications', 'Downloads', 'Verify URL',
             ],
             fn () => $this->rows($query->orderByDesc('generated_at'), fn (Certificate $certificate) => [
                 $certificate->certificate_number,
-                $certificate->user->name,
-                $certificate->user->email,
-                $certificate->training->title,
+                $certificate->type->label(),
+                $certificate->holderName(),
+                $certificate->user?->email,
+                $certificate->source()->title,
                 $certificate->generated_at,
                 $certificate->email_sent_at,
                 $certificate->verification_count,
                 $certificate->download_count,
-                $certificate->verificationUrl(),
+                $certificate->type->provesCompletion() ? $certificate->verificationUrl() : null,
             ]),
             $request->string('format')->toString()
         );

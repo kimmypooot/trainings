@@ -28,11 +28,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $certificate_prefix
  * @property string|null $default_signatory_name
  * @property string|null $default_signatory_title
+ * @property string|null $hrd_signatory_name
+ * @property string|null $hrd_signatory_title
  * @property-read User|null $updatedBy
  */
 #[Fillable([
     'name', 'short_name', 'region', 'psgc_region', 'address', 'phone', 'email',
-    'certificate_prefix', 'default_signatory_name', 'default_signatory_title', 'updated_by',
+    'certificate_prefix', 'default_signatory_name', 'default_signatory_title',
+    'hrd_signatory_name', 'hrd_signatory_title', 'updated_by',
 ])]
 class OfficeSetting extends Model
 {
@@ -48,6 +51,7 @@ class OfficeSetting extends Model
     public const FIELDS = [
         'name', 'short_name', 'region', 'psgc_region', 'address', 'phone',
         'email', 'certificate_prefix', 'default_signatory_name', 'default_signatory_title',
+        'hrd_signatory_name', 'hrd_signatory_title',
     ];
 
     /**

@@ -20,14 +20,18 @@ class CertificateController extends Controller
      */
     public function index(Request $request): Response
     {
-        $completed = Registration::with(['training', 'certificate'])
+        $completed = Registration::with(['training', 'certificate', 'certificates'])
             ->where('user_id', $request->user()->getKey())
             ->where('status', RegistrationStatus::Completed)
             ->get();
 
-        [$released, $awaiting] = $completed->partition(
+        // An Appearance is listed when there is one, and the certificate is still awaited.
+        $awaiting = $completed->reject(
             fn (Registration $registration) => (bool) $registration->certificate?->isReleased()
         );
+        $released = $completed->flatMap(fn (Registration $registration) => $registration->certificates
+            ->filter(fn (Certificate $certificate) => $certificate->isReleased())
+            ->each(fn (Certificate $certificate) => $certificate->setRelation('training', $registration->training)));
 
         return Inertia::render('My/Certificates', [
             'awaitingRelease' => $awaiting->map(fn (Registration $registration) => [
@@ -37,17 +41,18 @@ class CertificateController extends Controller
                 'completed_at' => $registration->attended_at?->format('d M Y')
                     ?? $registration->training->ends_at->format('d M Y'),
             ])->values()->all(),
-            'released' => $released->map(fn (Registration $registration) => [
-                'id' => $registration->certificate->id,
-                'title' => $registration->training->title,
-                'training_url' => route('trainings.show', $registration->training->slug),
-                'number' => $registration->certificate->certificate_number,
-                'issued_at' => $registration->certificate->generated_at->format('d M Y'),
-                'url' => route('certificates.download', $registration->certificate),
-                'verify_url' => $registration->certificate->verificationUrl(),
+            'released' => $released->map(fn (Certificate $certificate) => [
+                'id' => $certificate->id,
+                'type' => $certificate->type->label(),
+                'title' => $certificate->training->title,
+                'training_url' => route('trainings.show', $certificate->training->slug),
+                'number' => $certificate->certificate_number,
+                'issued_at' => $certificate->generated_at->format('d M Y'),
+                'url' => route('certificates.download', $certificate),
+                'verify_url' => $certificate->type->provesCompletion() ? $certificate->verificationUrl() : null,
                 // Withdrawn by HRD: still listed, so the participant is not
                 // left wondering where it went, but no longer downloadable.
-                'revoked' => $registration->certificate->isRevoked(),
+                'revoked' => $certificate->isRevoked(),
             ])->values()->all(),
         ]);
     }
@@ -73,7 +78,7 @@ class CertificateController extends Controller
 
         return Storage::disk(CertificateService::DISK)->download(
             $certificate->file_path,
-            "{$certificate->certificate_number}.pdf"
+            "{$certificate->reference()}.pdf"
         );
     }
 }

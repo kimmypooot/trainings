@@ -62,6 +62,13 @@ describe('RosterActions — the two layouts stay in step', () => {
         ['a completed registration already certificated', {
             registration: registration({ status: 'completed', certificate_number: 'CSC-1' }),
         }],
+        ['a certificated registration with other formats left', {
+            registration: registration({
+                status: 'completed',
+                certificate_number: 'CSC-1',
+                issuable_certificates: ['appearance'],
+            }),
+        }],
         ['a cancelled registration', { registration: registration({ status: 'cancelled' }) }],
         ['a row that may still be cancelled', {
             registration: registration({ status: 'approved' }),
@@ -156,7 +163,18 @@ describe('RosterActions — the actions themselves', () => {
         expect(actions(approved)).toEqual([]);
     });
 
-    it('offers nothing more once the certificate is issued', () => {
+    it('still offers an Appearance while the fee is outstanding, to HRD only', () => {
+        const unpaid = registration({
+            status: 'completed',
+            fee_cleared: false,
+            issuable_certificates: ['appearance'],
+        });
+
+        expect(actions(mountWith({ registration: unpaid, layout: 'row' }))).toEqual(['Other formats']);
+        expect(actions(mountWith({ registration: unpaid, canManage: false, layout: 'row' }))).toEqual([]);
+    });
+
+    it('offers nothing more once every format is issued', () => {
         const wrapper = mountWith({
             registration: registration({ status: 'completed', certificate_number: 'CSC-1' }),
             layout: 'row',

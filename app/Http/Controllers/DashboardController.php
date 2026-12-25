@@ -295,7 +295,7 @@ class DashboardController extends Controller
         foreach ($certificates as $certificate) {
             $events[] = $this->event(
                 'certificate',
-                'Certificate issued',
+                $certificate->type->provesCompletion() ? 'Certificate issued' : 'Certificate of Appearance issued',
                 $certificate->registration->training->title,
                 $certificate->generated_at,
                 route('certificates.index'),

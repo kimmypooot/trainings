@@ -53,6 +53,11 @@ defineProps({
 
 defineEmits(['decide', 'complete', 'issue', 'cancel']);
 
+const offersOtherFormats = (registration, canManage) =>
+    canManage &&
+    Boolean(registration.certificate_number || !registration.fee_cleared) &&
+    Boolean(registration.issuable_certificates?.length);
+
 const link =
     'rounded py-1 text-xs font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-csc-blue';
 </script>
@@ -84,29 +89,42 @@ const link =
         </AppButton>
 
         <template v-else-if="registration.status === 'completed'">
-            <!-- Issued: the number is under the status, and nothing is left to do. -->
-            <span v-if="registration.certificate_number" class="text-xs text-csc-ink-subtle">—</span>
             <!--
                 A promissory note gets someone into the room but not onto a
                 certificate, so the button is replaced by the reason rather
                 than left to fail.
             -->
-            <span v-else-if="canManage && !registration.fee_cleared" class="text-2xs text-warning">
+            <span
+                v-if="canManage && !registration.certificate_number && !registration.fee_cleared"
+                class="text-2xs text-warning"
+            >
                 Fee outstanding
             </span>
             <AppButton
-                v-else-if="canManage"
+                v-else-if="canManage && !registration.certificate_number"
                 size="sm"
                 variant="ghost"
-                @click="$emit('issue', registration.id)"
+                @click="$emit('issue', registration)"
             >
                 Issue Certificate
             </AppButton>
+            <!-- Once certificated, or with the fee still due, an Appearance (say) can still be issued. -->
+            <button
+                v-if="offersOtherFormats(registration, canManage)"
+                type="button"
+                :class="[link, 'text-csc-blue']"
+                @click="$emit('issue', registration)"
+            >
+                Other formats
+            </button>
             <!--
-                Completed, uncertificated, and not this reader's to issue: the
-                cell says so rather than showing a button HRD has to press.
+                Issued in every format, or not this reader's to issue: the cell
+                says so rather than showing a button HRD has to press.
             -->
-            <span v-else class="text-xs text-csc-ink-subtle">—</span>
+            <span
+                v-else-if="registration.certificate_number || !canManage"
+                class="text-xs text-csc-ink-subtle"
+            >—</span>
         </template>
 
         <span v-else-if="!cancellable" class="text-xs text-csc-ink-subtle">—</span>

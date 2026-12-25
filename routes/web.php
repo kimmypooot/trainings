@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AgencyController as AdminAgencyController;
 use App\Http\Controllers\Admin\AgencyRequestController as AdminAgencyRequestController;
 use App\Http\Controllers\Admin\AnalyticsController as AdminAnalyticsController;
 use App\Http\Controllers\Admin\AttendanceController as AdminAttendanceController;
+use App\Http\Controllers\Admin\CertificateBatchController as AdminCertificateBatchController;
 use App\Http\Controllers\Admin\CertificateController as AdminCertificateController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\EmailController as AdminEmailController;
@@ -959,6 +960,9 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
                 ->name('exports.participants');
             Route::get('/exports/certificates', [AdminExportController::class, 'certificates'])
                 ->name('exports.certificates');
+            // The PDFs themselves, for the same filters as the register.
+            Route::get('/certificates/zip', [AdminCertificateController::class, 'zip'])
+                ->name('certificates.zip');
             Route::get('/exports/supervisory', [AdminExportController::class, 'supervisory'])
                 ->name('exports.supervisory');
             Route::get('/exports/registrations', [AdminExportController::class, 'registrations'])
@@ -1036,6 +1040,17 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
          */
         Route::get('/certificates', [AdminCertificateController::class, 'index'])
             ->name('certificates.index');
+        // Certificates for a list of names, with no registration behind them.
+        // Issuing is HRD's, and so is the list: these people belong to no
+        // field office. Declared before /certificates/{certificate}.
+        Route::middleware(EnsureUserIsStaff::class.':admin|superadmin')->group(function () {
+            Route::get('/certificates/batches', [AdminCertificateBatchController::class, 'index'])
+                ->name('certificates.batches');
+            Route::post('/certificates/batches', [AdminCertificateBatchController::class, 'store'])
+                ->name('certificates.batches.store');
+            Route::post('/certificates/batches/{certificateBatch}/retry', [AdminCertificateBatchController::class, 'retry'])
+                ->name('certificates.batches.retry');
+        });
         Route::get('/certificates/{certificate}/download', [AdminCertificateController::class, 'download'])
             ->name('certificates.download');
         Route::get('/certificates/{certificate}/view', [AdminCertificateController::class, 'view'])
@@ -1054,6 +1069,8 @@ Route::middleware(['auth', EnsureUserIsStaff::class, EnsureFieldOfficeChosen::cl
             ->name('supervisory.index');
 
         Route::middleware(EnsureUserIsStaff::class.':admin|superadmin|field-office')->group(function () {
+            Route::post('/certificates/bulk', [AdminCertificateController::class, 'bulk'])
+                ->name('certificates.bulk');
             Route::post('/certificates/{certificate}/resend', [AdminCertificateController::class, 'resend'])
                 ->name('certificates.resend');
             Route::post('/certificates/{certificate}/regenerate', [AdminCertificateController::class, 'regenerate'])

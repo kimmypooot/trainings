@@ -85,14 +85,8 @@ parameters:
 			path: app/Http/Controllers/Admin/CertificateController.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Pagination\\AbstractPaginator\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:through\(\) contains unresolvable type\.$#'
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\Certificate\>\:\:through\(\) contains unresolvable type\.$#'
 			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Controllers/Admin/CertificateController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Pagination\\AbstractPaginator\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:through\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: int, number\: string, participant\: string\|null, email\: string, training\: string, issued_at\: non\-falsy\-string\|null, email_sent_at\: mixed, verifications\: int\<0, max\>, downloads\: int\<0, max\>, last_verified_at\: mixed, revoked\: bool, verify_url\: string, download_url\: string, view_url\: string\}, Closure\(App\\Models\\Certificate\)\: array\{id\: int, number\: string, participant\: string\|null, email\: string, training\: string, issued_at\: non\-falsy\-string\|null, email_sent_at\: mixed, verifications\: int\<0, max\>, downloads\: int\<0, max\>, last_verified_at\: mixed, revoked\: bool, verify_url\: string, download_url\: string, view_url\: string\} given\.$#'
-			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Admin/CertificateController.php
 

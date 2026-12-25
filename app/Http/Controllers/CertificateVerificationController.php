@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CertificateType;
 use App\Models\Certificate;
 use App\Support\CertificateService;
 use Illuminate\Http\RedirectResponse;
@@ -57,6 +58,7 @@ class CertificateVerificationController extends Controller
 
         $exists = Certificate::where('verification_code', $code)
             ->whereNotNull('generated_at')
+            ->whereNot('type', CertificateType::Appearance)
             ->exists();
 
         if (! $exists) {
@@ -83,9 +85,11 @@ class CertificateVerificationController extends Controller
 
     public function show(Request $request, string $code): Response
     {
-        $certificate = Certificate::with(['user', 'training'])
+        $certificate = Certificate::with(['user', 'training', 'batch'])
             ->where('verification_code', $code)
             ->whereNotNull('generated_at')
+            // An Appearance carries no code and proves no completion.
+            ->whereNot('type', CertificateType::Appearance)
             ->first();
 
         if (! $certificate) {
@@ -94,15 +98,19 @@ class CertificateVerificationController extends Controller
 
         CertificateService::recordVerification($certificate, $request->ip(), $request->userAgent());
 
+        $source = $certificate->source();
+        $endsAt = $source->ends_at ?? $source->starts_at;
+
         return Inertia::render('Certificates/Verify', [
             'certificate' => [
                 'number' => $certificate->certificate_number,
-                'participant' => $certificate->user->name,
-                'training' => $certificate->training->title,
-                'venue' => $certificate->training->venue,
-                'starts_at' => $certificate->training->starts_at->format('d F Y'),
-                'ends_at' => $certificate->training->ends_at->format('d F Y'),
-                'duration_days' => $certificate->training->duration_days,
+                'participant' => $certificate->holderName(),
+                'training' => $source->title,
+                'venue' => $source->venue,
+                'starts_at' => $source->starts_at->format('d F Y'),
+                'ends_at' => $endsAt->format('d F Y'),
+                'duration_days' => $certificate->training->duration_days
+                    ?? (int) $source->starts_at->diffInDays($endsAt) + 1,
                 'issued_at' => $certificate->generated_at->format('d F Y'),
                 // Already in the address bar; shown so a printed copy of this
                 // page carries the code it was checked against.

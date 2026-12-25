@@ -49,6 +49,16 @@ export const attendanceStatusValues = [
 
 export type AttendanceStatus = (typeof attendanceStatusValues)[number];
 
+export const certificateTypeValues = [
+    'completion',
+    'certification',
+    'appearance',
+    'merged',
+    'merged_certification',
+] as const;
+
+export type CertificateType = (typeof certificateTypeValues)[number];
+
 export const chargeToValues = [
     'personal',
     'agency',

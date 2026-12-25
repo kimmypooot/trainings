@@ -351,6 +351,7 @@ class TrainingController extends Controller
             'starts_at' => $training->starts_at->format('Y-m-d\TH:i'),
             'ends_at' => $training->ends_at->format('Y-m-d\TH:i'),
             'duration_days' => $training->duration_days,
+            'training_hours' => $training->training_hours,
             'registration_opens_at' => $training->registration_opens_at?->format('Y-m-d\TH:i'),
             'registration_closes_at' => $training->registration_closes_at?->format('Y-m-d\TH:i'),
             'capacity' => $training->capacity,
@@ -570,6 +571,8 @@ class TrainingController extends Controller
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after_or_equal:starts_at'],
             'duration_days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            // The credit printed on the certificate; blank leaves that line off.
+            'training_hours' => ['nullable', 'integer', 'min:1', 'max:999'],
             'registration_opens_at' => ['nullable', 'date', 'before_or_equal:starts_at'],
             'registration_closes_at' => [
                 'nullable', 'date', 'before_or_equal:starts_at', 'after_or_equal:registration_opens_at',

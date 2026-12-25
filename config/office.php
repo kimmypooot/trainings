@@ -78,6 +78,10 @@ return [
     'default_signatory_name' => env('OFFICE_DEFAULT_SIGNATORY_NAME'),
     'default_signatory_title' => env('OFFICE_DEFAULT_SIGNATORY_TITLE'),
 
+    // The HRD chief, who signs a Certification and a Certificate of Appearance.
+    'hrd_signatory_name' => env('OFFICE_HRD_SIGNATORY_NAME'),
+    'hrd_signatory_title' => env('OFFICE_HRD_SIGNATORY_TITLE'),
+
     /*
      * Deliberately null by default. The old number was verifiably the wrong
      * office's, and guessing a replacement would repeat the mistake in a way

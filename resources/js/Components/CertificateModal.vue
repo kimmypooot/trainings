@@ -58,14 +58,14 @@ onBeforeUnmount(clear);
         :open="certificate !== null"
         size="lg"
         :title="certificate?.participant ?? ''"
-        :subtitle="certificate?.number ?? ''"
+        :subtitle="certificate?.number ?? certificate?.type ?? ''"
         @close="$emit('close')"
     >
         <AppAlert v-if="error" tone="danger">{{ error }}</AppAlert>
         <iframe
             v-else-if="pdf"
             :src="`${pdf}#navpanes=0&view=Fit`"
-            :title="`Certificate ${certificate?.number}`"
+            :title="certificate?.number ? `Certificate ${certificate.number}` : certificate?.type"
             tabindex="0"
             class="h-[70dvh] w-full rounded-lg border border-csc-line"
         />

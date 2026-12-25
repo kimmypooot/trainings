@@ -294,7 +294,7 @@ const sections = [
         icon: 'certificate',
         summary: 'Looking one up, releasing them, and why a released one cannot be corrected.',
         roles: ALL_STAFF,
-        keywords: ['certificate', 'release', 'issue', 'resend', 'verify', 'download', 'revoke', 'otrs'],
+        keywords: ['certificate', 'certification', 'appearance', 'release', 'issue', 'resend', 'verify', 'download', 'zip', 'batch', 'e-signature', 'hours', 'revoke', 'otrs'],
         steps: [
             {
                 heading: 'Anyone on staff can look one up',
@@ -302,7 +302,23 @@ const sections = [
             },
             {
                 heading: 'Releasing is HRD\'s',
-                body: 'Release one at a time from a roster row, or the whole training at once. Issuing is idempotent, so pressing it twice does not produce two certificates.',
+                body: 'Release one at a time from a roster row, or the whole training at once, choosing the format. Issuing is idempotent, so pressing it twice does not produce two certificates.',
+            },
+            {
+                heading: 'The formats',
+                body: 'A Certificate of Completion, a Certification (which names the person\'s position and agency), a Certificate of Appearance, and, for face-to-face trainings, either of the first two side by side with the Appearance on one landscape sheet. An Appearance only confirms attendance: it has no number or QR code and can be issued before the fee is paid. The training hours on the training\'s form are credited on the first two.',
+            },
+            {
+                heading: 'E-signatures on online trainings',
+                body: 'Certificates of online trainings carry the signatory\'s e-signature, taken from IMIS. The Director and the HRD chief each save theirs in IMIS under My Employee Record, and their names in Office Details must match IMIS. If the signature cannot be found, nothing is issued and the message says why. Face-to-face and hybrid certificates are signed by hand.',
+            },
+            {
+                heading: 'People who never registered here',
+                body: 'For an agency\'s own training or an activity, HRD opens Certificates, then "Issue to a list of names", enters the details and pastes the names. These go in the same register and verify the same way, but are not emailed: download them as a ZIP and hand them over.',
+            },
+            {
+                heading: 'Downloading many at once',
+                body: 'In the register, filter to a training or a batch and choose PDFs (ZIP), or tick certificates on the page to download, re-send or regenerate only those. Revoked certificates are left out.',
             },
             {
                 heading: 'A released certificate is fixed',

@@ -2,24 +2,33 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\RegistrationStatus;
+use App\Enums\CertificateType;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Jobs\ReleaseCertificates;
 use App\Models\Certificate;
+use App\Models\CertificateBatch;
 use App\Models\CertificateVerification;
 use App\Models\Registration;
 use App\Models\Training;
 use App\Notifications\CertificateReleased;
+use App\Support\ActivityLogger;
 use App\Support\CertificateService;
+use App\Support\CertificateSignatory;
+use App\Support\Exports\SpreadsheetExport;
 use App\Support\QrCodeBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use ZipArchive;
 
 /**
  * HRD's side of certificate issuance, ported from v1's
@@ -27,6 +36,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class CertificateController extends Controller
 {
+    /** One field-office run fits comfortably; the whole register does not. */
+    private const ZIP_LIMIT = 300;
+
+    /** Also the most a bulk action takes: a selection is the page in front of the officer. */
+    private const PER_PAGE = 25;
+
     /**
      * Every certificate issued, ported from v1's `certificates.php`.
      *
@@ -41,37 +56,29 @@ class CertificateController extends Controller
         $filters = [
             'search' => $request->string('search')->toString(),
             'training' => $request->string('training')->toString(),
+            'batch' => $request->string('batch')->toString(),
+            'type' => $request->string('type')->toString(),
             'emailed' => $request->string('emailed')->toString(),
             'year' => $request->string('year')->toString(),
         ];
 
         $officeId = $request->user()->scopedFieldOfficeId();
 
-        $certificates = $this->scoped($officeId)
-            ->with(['user', 'training'])
-            ->when($filters['search'], fn ($query, $search) => $query->where(fn ($inner) => $inner
-                ->where('certificate_number', 'like', "%{$search}%")
-                ->orWhereHas('user', fn ($user) => $user
-                    ->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                )
-                ->orWhereHas('training', fn ($training) => $training->where('title', 'like', "%{$search}%"))
-            ))
-            ->when($filters['training'], fn ($query, $id) => $query->where('training_id', $id))
-            ->when($filters['emailed'] === '1', fn ($query) => $query->whereNotNull('email_sent_at'))
-            ->when($filters['emailed'] === '0', fn ($query) => $query->whereNull('email_sent_at'))
-            ->when($filters['year'], fn ($query, $year) => $query->whereYear('generated_at', $year))
+        $certificates = Certificate::register($filters, $officeId)
+            ->with(['user', 'training', 'batch'])
             ->latest('generated_at')
-            ->paginate(25)
-            ->withQueryString();
+            ->orderByDesc('id')
+            ->paginate(self::PER_PAGE);
+        $certificates->withQueryString();
 
         return Inertia::render('Admin/Certificates/Index', [
             'certificates' => $certificates->through(fn (Certificate $certificate) => [
                 'id' => $certificate->id,
                 'number' => $certificate->certificate_number,
-                'participant' => $certificate->user->name,
-                'email' => $certificate->user->email,
-                'training' => $certificate->training->title,
+                'type' => $certificate->type->label(),
+                'participant' => $certificate->holderName(),
+                'email' => $certificate->user?->email,
+                'training' => $certificate->source()->title,
                 'issued_at' => $certificate->generated_at?->format('d M Y'),
                 'email_sent_at' => $certificate->email_sent_at?->format('d M Y'),
                 'verifications' => $certificate->verification_count,
@@ -80,11 +87,16 @@ class CertificateController extends Controller
                 'revoked' => $certificate->isRevoked(),
                 // The public URL printed on the document, so staff can check
                 // what a caller is looking at without leaving the page.
-                'verify_url' => $certificate->verificationUrl(),
+                'verify_url' => $certificate->type->provesCompletion() ? $certificate->verificationUrl() : null,
                 'download_url' => route('admin.certificates.download', $certificate),
                 'view_url' => route('admin.certificates.view', $certificate),
             ]),
             'filters' => $filters,
+            'types' => CertificateType::options(),
+            // Named, so a register narrowed to one batch says so.
+            'batchTitle' => $filters['batch'] !== '' && $officeId === null
+                ? CertificateBatch::whereKey($filters['batch'])->value('title')
+                : null,
             'stats' => $this->stats($officeId),
             'trainings' => $this->issuingTrainings($officeId),
             // The years that have actually issued something, so the filter never
@@ -100,7 +112,11 @@ class CertificateController extends Controller
             // an already-issued document rather than issuing a new one — so
             // one gate serves both rather than a second copy of the same role
             // list drifting from it.
-            'can' => ['resend' => $this->mayResend($request), 'regenerate' => $this->mayResend($request)],
+            'can' => [
+                'resend' => $this->mayResend($request),
+                'regenerate' => $this->mayResend($request),
+                'issueBatches' => $request->user()->role->managesTrainings(),
+            ],
             'scopedTo' => $request->user()->workingFieldOffice()?->name,
             // The export honours the same filters the register is showing, and
             // the field-office scope, so what staff download is what they see.
@@ -114,7 +130,75 @@ class CertificateController extends Controller
                 'admin.exports.certificates',
                 array_filter($filters, fn (string $value) => $value !== ''),
             ),
+            'zipUrl' => route('admin.certificates.zip', array_filter($filters, fn (string $value) => $value !== '')),
         ]);
+    }
+
+    /**
+     * The PDFs the register is showing, in one ZIP, for printing or sending on
+     * as a set. Same filters and office scope as the list. A revoked
+     * certificate is left out: this must not put one back in circulation.
+     *
+     * `ids` narrows it to the rows ticked on the screen.
+     */
+    public function zip(Request $request): BinaryFileResponse|RedirectResponse
+    {
+        $filters = $request->only(['search', 'training', 'batch', 'type', 'emailed', 'year']);
+        $ids = $request->validate([
+            'ids' => ['sometimes', 'array', 'max:'.self::ZIP_LIMIT],
+            'ids.*' => ['integer'],
+        ])['ids'] ?? null;
+
+        $certificates = Certificate::register($filters, $request->user()->scopedFieldOfficeId())
+            ->when($ids !== null, fn ($query) => $query->whereKey($ids))
+            ->whereNull('revoked_at')
+            ->with(['user', 'batch'])
+            ->orderBy('id')
+            ->limit(self::ZIP_LIMIT + 1)
+            ->get();
+
+        if ($certificates->count() > self::ZIP_LIMIT) {
+            return back()->withErrors(['certificate' => 'A ZIP holds up to '.self::ZIP_LIMIT.' certificates. Narrow the list first, for example to one training.']);
+        }
+
+        $disk = Storage::disk(CertificateService::DISK);
+        $path = (string) tempnam(sys_get_temp_dir(), 'certificates');
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::OVERWRITE);
+
+        foreach ($certificates as $certificate) {
+            if ($disk->exists($certificate->file_path)) {
+                // The id keeps two people of one name apart when there is no number.
+                $name = $certificate->certificate_number ?? "Appearance-{$certificate->id}";
+                $zip->addFromString(
+                    Str::ascii(preg_replace('/[^\pL\pN .,-]+/u', '', "{$name} {$certificate->holderName()}")).'.pdf',
+                    (string) $disk->get($certificate->file_path),
+                );
+            }
+        }
+
+        $files = $zip->count();
+        $zip->close();
+
+        if ($files === 0) {
+            @unlink($path);
+
+            return back()->withErrors(['certificate' => 'There are no certificate files to download for this list.']);
+        }
+
+        ActivityLogger::record('export.downloaded', null, "Downloaded {$files} certificate PDF(s) as a ZIP.", [
+            'export' => 'certificate PDFs',
+            'filters' => array_filter([...$filters, 'ids' => $ids], fn ($value) => $value !== null && $value !== ''),
+            'format' => 'zip',
+            'scoped_to_field_office_id' => $request->user()->scopedFieldOfficeId(),
+        ], $request->user());
+
+        $response = response()->download($path, 'csc-trains-certificates.zip', ['Content-Type' => 'application/zip'])
+            ->deleteFileAfterSend();
+        // What ends the button's waiting state; see useDownload.
+        $response->headers->setCookie(SpreadsheetExport::handshakeCookie());
+
+        return $response;
     }
 
     /**
@@ -131,28 +215,31 @@ class CertificateController extends Controller
     {
         $this->authorizeCertificate($request, $certificate);
 
-        $certificate->load(['user', 'training']);
+        $certificate->load(['user', 'training', 'batch']);
+        $public = $certificate->type->provesCompletion();
+        $editable = $this->mayResend($request) && ! $certificate->isRevoked();
 
         return Inertia::render('Admin/Certificates/Show', [
             'certificate' => [
                 'id' => $certificate->id,
                 'number' => $certificate->certificate_number,
-                'participant' => $certificate->user->name,
-                'email' => $certificate->user->email,
-                'training' => $certificate->training->title,
+                'type' => $certificate->type->label(),
+                'participant' => $certificate->holderName(),
+                'email' => $certificate->user?->email,
+                'training' => $certificate->source()->title,
                 'issued_at' => $certificate->generated_at?->format('d M Y, g:i A'),
                 'email_sent_at' => $certificate->email_sent_at?->format('d M Y, g:i A'),
                 'verifications' => $certificate->verification_count,
                 'downloads' => $certificate->download_count,
                 'last_verified_at' => $certificate->last_verified_at?->format('d M Y, g:i A'),
                 'last_downloaded_at' => $certificate->last_downloaded_at?->format('d M Y, g:i A'),
-                'verify_url' => $certificate->verificationUrl(),
+                'verify_url' => $public ? $certificate->verificationUrl() : null,
                 'download_url' => route('admin.certificates.download', $certificate),
                 'view_url' => route('admin.certificates.view', $certificate),
                 // The same code printed on the document. Rendered server-side
                 // as a data URI so the page stays self-contained — no request
                 // to an external QR service with a certificate code in the URL.
-                'qr' => QrCodeBuilder::dataUri($certificate->verificationUrl(), size: 320),
+                'qr' => $public ? QrCodeBuilder::dataUri($certificate->verificationUrl(), size: 320) : null,
                 'is_released' => $certificate->isReleased(),
                 'revoked' => $certificate->isRevoked() ? [
                     'at' => $certificate->revoked_at?->format('d M Y, g:i A'),
@@ -186,8 +273,9 @@ class CertificateController extends Controller
             // would put a withdrawn document back in somebody's hands. Revoking
             // is HRD's, like releasing: the routes say so.
             'can' => [
-                'resend' => $this->mayResend($request) && ! $certificate->isRevoked(),
-                'regenerate' => $this->mayResend($request) && ! $certificate->isRevoked(),
+                // A batch certificate has no account to email.
+                'resend' => $editable && $certificate->user !== null,
+                'regenerate' => $editable,
                 'revoke' => $request->user()->role->managesTrainings() && ! $certificate->isRevoked(),
             ],
         ]);
@@ -211,7 +299,7 @@ class CertificateController extends Controller
 
         return Storage::disk(CertificateService::DISK)->download(
             $certificate->file_path,
-            "{$certificate->certificate_number}.pdf"
+            "{$certificate->reference()}.pdf"
         );
     }
 
@@ -231,7 +319,7 @@ class CertificateController extends Controller
         return Storage::disk(CertificateService::DISK)->download(
             $certificate->file_path,
             null,
-            ['Content-Disposition' => "inline; filename=\"{$certificate->certificate_number}.pdf\""],
+            ['Content-Disposition' => "inline; filename=\"{$certificate->reference()}.pdf\""],
         );
     }
 
@@ -248,15 +336,13 @@ class CertificateController extends Controller
     {
         $this->authorizeCertificate($request, $certificate);
 
-        abort_unless($certificate->isReleased() && ! $certificate->isRevoked(), 404);
+        abort_unless($certificate->isReleased() && ! $certificate->isRevoked() && $certificate->user !== null, 404);
 
-        $certificate->loadMissing('user');
-        $certificate->user->notify(new CertificateReleased($certificate));
-        $certificate->forceFill(['email_sent_at' => now()])->save();
+        $this->email($certificate);
 
         return back()->with(
             'success',
-            "Certificate {$certificate->certificate_number} re-sent to {$certificate->user->email}."
+            "{$certificate->reference()} re-sent to {$certificate->user->email}."
         );
     }
 
@@ -276,8 +362,73 @@ class CertificateController extends Controller
 
         return back()->with(
             'success',
-            "Certificate {$certificate->certificate_number} PDF regenerated."
+            "{$certificate->reference()} PDF regenerated."
         );
+    }
+
+    /**
+     * Re-send or regenerate the certificates ticked on the register. The same
+     * rules as one at a time; whatever they rule out is skipped and counted.
+     */
+    public function bulk(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'action' => ['required', Rule::in(['resend', 'regenerate'])],
+            'ids' => ['required', 'array', 'max:'.self::PER_PAGE],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+        $resending = $validated['action'] === 'resend';
+
+        $certificates = $this->scoped($request->user()->scopedFieldOfficeId())
+            ->whereKey($validated['ids'])
+            ->whereNull('revoked_at')
+            ->when($resending, fn ($query) => $query->whereNotNull('user_id'))
+            // Nobody regenerates their own; the service refuses it as well.
+            ->unless($resending, fn ($query) => $query->where(fn ($own) => $own
+                ->whereNull('user_id')
+                ->orWhere('user_id', '!=', $request->user()->getKey())))
+            ->with(['user', 'training', 'batch'])
+            ->orderBy('id')
+            ->get();
+
+        $done = 0;
+        $stopped = null;
+
+        foreach ($certificates as $certificate) {
+            // A page of merged PDFs takes over 20 seconds, so the limit is per certificate.
+            // Never where there is none: it would then cut off the rest of the process.
+            if ((int) ini_get('max_execution_time') > 0) {
+                set_time_limit(30);
+            }
+
+            try {
+                $resending
+                    ? $this->email($certificate)
+                    : CertificateService::regenerate($certificate, $request->user());
+                $done++;
+            } catch (ValidationException $e) {
+                // Stop at the first: it is nearly always the e-signature, and
+                // an IMIS that is down would be waited on once per certificate.
+                $stopped = "Stopped at {$certificate->reference()} ({$certificate->holderName()}): {$e->getMessage()}";
+                break;
+            }
+        }
+
+        $skipped = count($validated['ids']) - $certificates->count();
+        $message = $done.' '.Str::plural('certificate', $done).($resending ? ' re-sent.' : ' regenerated.')
+            .($skipped > 0 ? " {$skipped} skipped (".($resending
+                ? 'revoked, or no participant account to email'
+                : 'revoked, or your own certificate').').' : '');
+
+        return $stopped === null && $done > 0
+            ? back()->with('success', $message)
+            : back()->withErrors(['certificate' => trim("{$message} {$stopped}")]);
+    }
+
+    private function email(Certificate $certificate): void
+    {
+        $certificate->user->notify(new CertificateReleased($certificate));
+        $certificate->forceFill(['email_sent_at' => now()])->save();
     }
 
     /**
@@ -296,7 +447,9 @@ class CertificateController extends Controller
 
         return back()->with(
             'success',
-            "Certificate {$certificate->certificate_number} revoked. The verify page now reports it as no longer valid."
+            "{$certificate->reference()} revoked.".($certificate->type->provesCompletion()
+                ? ' The verify page now reports it as no longer valid.'
+                : '')
         );
     }
 
@@ -305,17 +458,12 @@ class CertificateController extends Controller
      *
      * Field-office staff are limited to their own office's participants, the
      * same invariant the roster and the participant directory carry.
+     *
+     * @return Builder<Certificate>
      */
     private function scoped(?int $officeId): Builder
     {
-        return Certificate::query()
-            // A row with no file is a half-finished release, not a certificate
-            // anybody can be shown.
-            ->whereNotNull('generated_at')
-            ->when($officeId !== null, fn (Builder $query) => $query->whereHas(
-                'user.profile',
-                fn (Builder $profile) => $profile->where('field_office_id', $officeId)
-            ));
+        return Certificate::register([], $officeId);
     }
 
     /**
@@ -326,7 +474,7 @@ class CertificateController extends Controller
         return [
             'total' => $this->scoped($officeId)->count(),
             'this_year' => $this->scoped($officeId)->whereYear('generated_at', now()->year)->count(),
-            'not_emailed' => $this->scoped($officeId)->whereNull('email_sent_at')->count(),
+            'not_emailed' => $this->scoped($officeId)->awaitingEmail()->count(),
             'verifications' => (int) $this->scoped($officeId)->sum('verification_count'),
         ];
     }
@@ -355,7 +503,7 @@ class CertificateController extends Controller
 
         abort_if(
             $officeId !== null
-                && $certificate->user->profile?->field_office_id !== $officeId,
+                && $certificate->user?->profile?->field_office_id !== $officeId,
             404
         );
     }
@@ -374,23 +522,25 @@ class CertificateController extends Controller
      */
     public function releaseTraining(Request $request, Training $training): RedirectResponse
     {
-        $awaiting = Registration::where('training_id', $training->getKey())
-            ->where('status', RegistrationStatus::Completed)
-            // A participant who said at registration that they do not need a
-            // certificate is left out of the batch. Printing one anyway is
-            // wasted paper, and worse, it puts a document into circulation
-            // that nobody asked for. Individual release still works for them
-            // if they change their mind.
-            ->where('needs_certificate', true)
-            // Another officer releases their own; see OwnRecord.
-            ->whereNot('user_id', $request->user()->getKey())
-            ->whereDoesntHave('certificate', fn ($query) => $query->whereNotNull('generated_at'));
+        $type = $this->requestedType($request);
+
+        if (! $type->allowedFor($training->mode)) {
+            return back()->withErrors(['certificate' => "{$type->label()} is for face-to-face trainings only."]);
+        }
+
+        // Asked before queueing: in the job a refusal would only reach the log.
+        CertificateSignatory::ensureAvailable($training, $type);
+
+        $officeId = $request->user()->scopedFieldOfficeId();
+        $awaiting = CertificateService::awaiting($training, $type, $request->user(), $officeId);
 
         // Counted separately so the flash message can say what the batch will
         // not cover. Reporting "queued 40" and quietly issuing 37 is how an
         // unpaid fee goes unnoticed until the participant asks where their
         // certificate is.
-        $pending = (clone $awaiting)->feeCleared()->count();
+        $pending = $type->provesCompletion()
+            ? (clone $awaiting)->feeCleared()->count()
+            : (clone $awaiting)->count();
         $held = (clone $awaiting)->count() - $pending;
 
         if ($pending === 0) {
@@ -404,7 +554,8 @@ class CertificateController extends Controller
         ReleaseCertificates::dispatch(
             $training,
             $request->user(),
-            $request->user()->scopedFieldOfficeId(),
+            $officeId,
+            $type,
         );
 
         return back()->with('success', $held === 0
@@ -417,11 +568,19 @@ class CertificateController extends Controller
      */
     public function release(Request $request, Registration $registration): RedirectResponse
     {
-        $certificate = CertificateService::release($registration, $request->user());
+        $certificate = CertificateService::release($registration, $request->user(), $this->requestedType($request));
 
         return back()->with(
             'success',
-            "Certificate {$certificate->certificate_number} issued to {$registration->user->name}."
+            "{$certificate->type->label()} {$certificate->certificate_number} issued to {$registration->user->name}."
         );
+    }
+
+    /** The format asked for; the Certificate of Completion when none is named. */
+    private function requestedType(Request $request): CertificateType
+    {
+        $request->validate(['type' => ['nullable', Rule::enum(CertificateType::class)]]);
+
+        return $request->enum('type', CertificateType::class) ?? CertificateType::Completion;
     }
 }
